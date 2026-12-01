@@ -23,15 +23,15 @@
       },
       {
         "addedAt": "2026-11-22T15:25:44.545Z",
-        "id": "1244013",
-        "reason": "Added by v11y sync at 2026-11-22 15:25:44 UTC",
-        "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4"
-      },
-      {
-        "addedAt": "2026-11-22T15:25:44.545Z",
         "id": "1244623",
         "reason": "Added by v11y sync at 2026-11-22 15:25:44 UTC",
         "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249"
+      },
+      {
+        "addedAt": "2026-12-01T03:21:54.736Z",
+        "id": "1250742",
+        "reason": "Added by v11y sync at 2026-12-01 03:21:54 UTC",
+        "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4"
       }
     ]
   },

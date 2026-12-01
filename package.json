@@ -24,7 +24,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/eslint-plugin": "1.6.28",
-    "@williamthorsen/eslint-config-typescript": "23.1.0",
+    "@williamthorsen/eslint-config-typescript": "23.1.1",
     "@williamthorsen/nmr": "catalog:",
     "@williamthorsen/release-kit": "18.7.1",
     "@williamthorsen/strict-lint": "16.0.1",
@@ -42,7 +42,7 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=24.16.0"
   }
