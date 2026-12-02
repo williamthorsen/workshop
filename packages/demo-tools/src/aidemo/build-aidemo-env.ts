@@ -1,10 +1,5 @@
-import path from 'node:path';
-
 /** The variable that names the Chrome user-data directory on which aidemo records. */
 export const CHROME_PROFILE_VARIABLE = 'AIDEMO_CHROME_PROFILE';
-
-/** The directory, relative to the home directory, that holds the default recording profile of each repository. */
-export const DEFAULT_CHROME_PROFILES_DIR = '.local/share/thor-demo/chrome-profiles';
 
 /** Variables that make aidemo send narration to OpenAI for captions, even when the voice is local. */
 export const OPENAI_VARIABLES: readonly string[] = ['AIDEMO_OPENAI_BASE_URL', 'OPENAI_API_KEY', 'OPENAI_BASE_URL'];
@@ -21,15 +16,20 @@ export function buildAidemoEnv(
   defaultProfileDir: string,
 ): NodeJS.ProcessEnv {
   const inherited = Object.entries(baseEnv).filter(([name]) => !OPENAI_VARIABLES.includes(name));
-  const profile =
-    omitEmpty(declaredEnv[CHROME_PROFILE_VARIABLE]) ?? omitEmpty(baseEnv[CHROME_PROFILE_VARIABLE]) ?? defaultProfileDir;
+  const profile = findProfileOverride(baseEnv, declaredEnv) ?? defaultProfileDir;
 
   return { ...Object.fromEntries(inherited), ...declaredEnv, [CHROME_PROFILE_VARIABLE]: profile };
 }
 
-/** Returns the default recording profile of the repository whose takes are archived under `archiveLabel`. */
-export function resolveDefaultProfileDir(homeDir: string, archiveLabel: string): string {
-  return path.join(homeDir, DEFAULT_CHROME_PROFILES_DIR, archiveLabel);
+/**
+ * Returns the recording profile that the configuration or the environment names, the declared one first, or
+ * `undefined` when neither names a non-empty one.
+ */
+export function findProfileOverride(
+  baseEnv: NodeJS.ProcessEnv,
+  declaredEnv: Readonly<Record<string, string>>,
+): string | undefined {
+  return omitEmpty(declaredEnv[CHROME_PROFILE_VARIABLE]) ?? omitEmpty(baseEnv[CHROME_PROFILE_VARIABLE]);
 }
 
 // region | Helpers

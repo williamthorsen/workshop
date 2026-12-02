@@ -1,7 +1,6 @@
 /* eslint n/hashbang: off -- this is the CLI entrypoint; the build prepends the hashbang. */
 
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -15,6 +14,8 @@ import type { TakeDisposition } from '../archive/plan-take.ts';
 import { findTrackedPaths } from '../clients/git/find-tracked-paths.ts';
 import { findUnignoredPaths } from '../clients/git/find-unignored-paths.ts';
 import { readSourceState } from '../clients/git/read-source-state.ts';
+import { applyProfileSetup } from '../profiles/apply-profile-setup.ts';
+import { performProfileRequest, type ProfileRequest } from '../profiles/perform-profile-request.ts';
 import { runInvocation } from '../voice/invocation.ts';
 import { performRevoice } from '../voice/perform-revoice.ts';
 import { listMicrophones, performVoiceRecord, type VoiceCommandOutcome } from '../voice/perform-voice-record.ts';
@@ -51,17 +52,17 @@ process.exitCode = await completeRequest();
 // region | Helpers
 
 /**
- * Creates the default recording profile, runs aidemo, then, when it succeeds, does what the launch says to do with the
+ * Prepares the recording profile, runs aidemo, then, when it succeeds, does what the launch says to do with the
  * take, resolving to the exit code.
  */
 async function completeLaunch(launch: Launch): Promise<number> {
-  if (launch.profileDir !== undefined) {
-    try {
-      await mkdir(launch.profileDir, { recursive: true });
-    } catch (error) {
-      await writeFully(process.stderr, `thor-demo: cannot create ${launch.profileDir}: ${describeError(error)}\n`);
+  if (launch.profile !== undefined) {
+    const outcome = applyProfileSetup(launch.profile);
+    if (!outcome.ok) {
+      await writeFully(process.stderr, `thor-demo: ${outcome.message}\n`);
       return 1;
     }
+    if (outcome.notice !== undefined) await writeFully(process.stderr, `thor-demo: ${outcome.notice}\n`);
   }
 
   const aidemoExitCode = await runLaunch(launch);
@@ -70,11 +71,24 @@ async function completeLaunch(launch: Launch): Promise<number> {
   return completeTake(launch.take, 'thor-demo render');
 }
 
+/** Prints or resets the recording profiles, resolving to the exit code. */
+async function completeProfile(request: ProfileRequest): Promise<number> {
+  const outcome = performProfileRequest(request);
+  if (!outcome.ok) {
+    await writeFully(process.stderr, `thor-demo profile: ${outcome.message}\n`);
+    return 1;
+  }
+  await writeFully(process.stdout, outcome.output);
+  return 0;
+}
+
 /** Performs what the run requested, resolving to the exit code. */
 async function completeRequest(): Promise<number> {
   switch (request?.kind) {
     case 'launch':
       return completeLaunch(request.launch);
+    case 'profile':
+      return completeProfile(request.profile);
     case 'revoice':
       return completeRevoice(request.revoice);
     case 'voice':

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { resolveDefaultProfileDir } from '../../aidemo/build-aidemo-env.ts';
+import { resolveCloneDir, resolveSeedDir } from '../../profiles/profile-paths.ts';
 import { createDemoRepo, type DemoRepo, FAKE_AIDEMO_STARTED } from '../test-utils/create-demo-repo.ts';
 import { runThorDemo } from '../test-utils/run-thor-demo.ts';
 
@@ -20,7 +20,7 @@ describe('thor-demo with an installed aidemo', () => {
         {
           args: [command, repo.tree.resolve('demos/quickstart'), '--tts', 'local'],
           cwd: repo.tree.dir,
-          env: { AIDEMO_CHROME_PROFILE: resolveProfileDir(repo, repo.tree.resolve('demos')) },
+          env: { AIDEMO_CHROME_PROFILE: resolveQuickstartClone(repo, repo.tree.resolve('demos')) },
         },
       ]);
     },
@@ -34,21 +34,21 @@ describe('thor-demo with an installed aidemo', () => {
     runThorDemo(['probe', 'quickstart'], repo.tree.dir, { OPENAI_API_KEY: 'sk-x', OPENAI_BASE_URL: 'http://remote' });
 
     expect(repo.readCalls()[0]?.env).toStrictEqual({
-      AIDEMO_CHROME_PROFILE: resolveProfileDir(repo, repo.tree.dir),
+      AIDEMO_CHROME_PROFILE: resolveQuickstartClone(repo, repo.tree.dir),
       AIDEMO_TTS_PROVIDER: 'local',
       OPENAI_BASE_URL: 'http://local',
     });
   });
 
-  it('creates the default recording profile before aidemo starts', () => {
+  it("creates the demo's clone before aidemo starts", () => {
     using repo = createDemoRepo();
 
     runThorDemo(['probe', 'quickstart'], repo.tree.dir);
 
-    expect(statSync(resolveProfileDir(repo, repo.tree.dir)).isDirectory()).toBe(true);
+    expect(statSync(resolveQuickstartClone(repo, repo.tree.dir)).isDirectory()).toBe(true);
   });
 
-  it('runs aidemo login on the profile that render records on', () => {
+  it('runs aidemo login on the seed from which each demo is cloned', () => {
     using repo = createDemoRepo();
 
     const { status } = runThorDemo(['login', '--no-wait'], repo.tree.dir);
@@ -58,7 +58,7 @@ describe('thor-demo with an installed aidemo', () => {
       {
         args: ['login', '--no-wait'],
         cwd: repo.tree.dir,
-        env: { AIDEMO_CHROME_PROFILE: resolveProfileDir(repo, repo.tree.dir) },
+        env: { AIDEMO_CHROME_PROFILE: resolveSeedDir(repo.tree.dir, path.basename(repo.tree.dir)) },
       },
     ]);
   });
@@ -116,9 +116,9 @@ describe('thor-demo with an installed aidemo', () => {
 
 // region | Helpers
 
-/** Returns the default recording profile of `repo` for a run whose home is `homeDir`. */
-function resolveProfileDir(repo: DemoRepo, homeDir: string): string {
-  return resolveDefaultProfileDir(homeDir, path.basename(repo.tree.dir));
+/** Returns the clone on which `quickstart` of `repo` records for a run whose home is `homeDir`. */
+function resolveQuickstartClone(repo: DemoRepo, homeDir: string): string {
+  return resolveCloneDir(homeDir, path.basename(repo.tree.dir), 'quickstart');
 }
 
 // endregion | Helpers

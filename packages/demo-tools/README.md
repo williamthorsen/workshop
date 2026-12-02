@@ -60,20 +60,27 @@ To give aidemo's MCP server the same environment, launch it through `thor-demo` 
 
 ## Recording profile
 
-aidemo records in a Chrome profile, which holds any login that a demo needs. `thor-demo` gives each repository its own profile, outside `node_modules`, so that an aidemo upgrade or reinstall keeps it:
+aidemo records in a Chrome profile, which holds any login that a demo needs, and Chrome opens a profile in one browser at a time. `thor-demo` therefore keeps one seed profile per repository, on which `thor-demo login` signs in, and records each demo on its own copy of the seed, so that two demos can be probed or rendered at once. Both live outside `node_modules`, so that an aidemo upgrade or reinstall keeps them:
 
 ```
-~/.local/share/thor-demo/chrome-profiles/<archive.label>/
+~/.local/share/thor-demo/chrome-profiles/<archive.label>/        the seed
+~/.local/share/thor-demo/demo-profiles/<archive.label>/<demo>/   each demo's copy
 ```
 
-`archive.label` defaults to the root directory's name, so worktrees of a repository whose `.config/thor-demo.yaml` is in a package directory share one profile. When the file is at the git root, each worktree has a profile of its own unless `archive.label` is set. A non-empty `AIDEMO_CHROME_PROFILE` in `aidemo.env` takes precedence, and one in the environment comes next.
+`archive.label` defaults to the root directory's name, so worktrees of a repository whose `.config/thor-demo.yaml` is in a package directory share one seed. When the file is at the git root, each worktree has a seed of its own unless `archive.label` is set.
 
-Sign in on the profile, then check or wipe it:
+Before a demo's `probe` or `render`, `thor-demo` copies the seed into the demo's profile, without Chrome's lock files, when the copy does not exist or is older than the seed's last change. `login` and `profile reset` change the seed, so the next probe or render of every demo copies it again. `thor-demo` refuses with exit 1 while a Chrome holds the seed open during a copy, or holds open a demo's out-of-date copy. `thor-demo mcp` records on the seed, because aidemo's MCP server chooses its demo per call.
+
+A non-empty `AIDEMO_CHROME_PROFILE` in `aidemo.env` takes precedence, and one in the environment comes next; aidemo's `--profile` and `--fresh` also choose the profile. With any of them, `thor-demo` does not copy the seed.
+
+Sign in on the seed, then list or reset the profiles:
 
 ```bash
 thor-demo login --url https://app.example.com/
-thor-demo profile
-thor-demo profile reset
+thor-demo profile                       # the seed and each demo's copy
+thor-demo profile path quickstart       # one demo's copy
+thor-demo profile reset quickstart      # remove one copy; the next run copies the seed again
+thor-demo profile reset                 # wipe the seed and remove every copy
 ```
 
 A login made on aidemo's own profile before this default existed does not carry over; sign in once with `thor-demo login`.

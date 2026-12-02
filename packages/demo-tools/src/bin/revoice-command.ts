@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { type Command, createCli, UsageError, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { buildAidemoEnv, resolveDefaultProfileDir } from '../aidemo/build-aidemo-env.ts';
+import { buildAidemoEnv } from '../aidemo/build-aidemo-env.ts';
 import { findEnvFileOverrides } from '../aidemo/find-env-file-overrides.ts';
 import { MIN_AIDEMO_VERSION, resolveAidemo } from '../aidemo/resolve-aidemo.ts';
 import { planTake, type TakeDisposition } from '../archive/plan-take.ts';
@@ -11,6 +11,7 @@ import { readRepoConfig } from '../config/read-repo-config.ts';
 import { resolveArchiveRoot } from '../config/resolve-archive-root.ts';
 import { isDemoRecorded } from '../demos/is-demo-recorded.ts';
 import { resolveDemoDir } from '../demos/resolve-demo-dir.ts';
+import { resolveSeedDir } from '../profiles/profile-paths.ts';
 import { checkVoiceInstall } from '../voice/check-voice-install.ts';
 import type { CommandContext } from './run.ts';
 import { findMissingVoicePrerequisite, readRequiredVoice } from './voice-commands.ts';
@@ -128,7 +129,7 @@ function runRevoice(context: CommandContext, demoArgument: string, stderr: Write
 
   const { model } = voice.voice;
   const env: NodeJS.ProcessEnv = {
-    ...buildAidemoEnv(effects.env, aidemoEnv, resolveDefaultProfileDir(effects.homeDir, archiveLabel)),
+    ...buildAidemoEnv(effects.env, aidemoEnv, resolveSeedDir(effects.homeDir, archiveLabel)),
     AIDEMO_TTS_MODEL: model,
     AIDEMO_TTS_PROVIDER: 'openai',
   };

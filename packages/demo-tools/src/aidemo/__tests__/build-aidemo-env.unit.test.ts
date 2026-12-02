@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildAidemoEnv, resolveDefaultProfileDir } from '../build-aidemo-env.ts';
+import { buildAidemoEnv } from '../build-aidemo-env.ts';
 
 const PROFILE = '/home/demo/.local/share/thor-demo/chrome-profiles/demos';
 
@@ -46,11 +46,5 @@ describe(buildAidemoEnv, () => {
     expect(buildAidemoEnv({ AIDEMO_CHROME_PROFILE: '' }, {}, PROFILE)).toStrictEqual({
       AIDEMO_CHROME_PROFILE: PROFILE,
     });
-  });
-});
-
-describe(resolveDefaultProfileDir, () => {
-  it('keys the profile by the archive label under the home directory', () => {
-    expect(resolveDefaultProfileDir('/home/demo', 'demos')).toBe(PROFILE);
   });
 });
