@@ -236,26 +236,26 @@ describe('thor-chrome output', () => {
         "$ --profile thrive --dry-run
         exit 0
         --- stdout
-        /bin/sh --remote-debugging-port=0 --user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive --disable-search-engine-choice-screen --hide-crash-restore-bubble --no-default-browser-check --no-first-run --no-startup-window
+        /bin/sh --remote-debugging-port=0 --user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive --disable-search-engine-choice-screen --hide-crash-restore-bubble --no-default-browser-check --no-first-run --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --no-startup-window
         Opens: about:blank
         Opens: file://<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html
 
         --- stderr
 
         --- combined
-        /bin/sh --remote-debugging-port=0 --user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive --disable-search-engine-choice-screen --hide-crash-restore-bubble --no-default-browser-check --no-first-run --no-startup-window
+        /bin/sh --remote-debugging-port=0 --user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive --disable-search-engine-choice-screen --hide-crash-restore-bubble --no-default-browser-check --no-first-run --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --no-startup-window
         Opens: about:blank
         Opens: file://<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html
 
         $ --profile thrive --dry-run --json
         exit 0
         --- stdout
-        {"command":["/bin/sh","--remote-debugging-port=0","--user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive","--disable-search-engine-choice-screen","--hide-crash-restore-bubble","--no-default-browser-check","--no-first-run","--no-startup-window"],"pages":["about:blank","file://<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"],"dryRun":true}
+        {"command":["/bin/sh","--remote-debugging-port=0","--user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive","--disable-search-engine-choice-screen","--hide-crash-restore-bubble","--no-default-browser-check","--no-first-run","--disable-background-timer-throttling","--disable-backgrounding-occluded-windows","--disable-renderer-backgrounding","--no-startup-window"],"pages":["about:blank","file://<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"],"dryRun":true}
 
         --- stderr
 
         --- combined
-        {"command":["/bin/sh","--remote-debugging-port=0","--user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive","--disable-search-engine-choice-screen","--hide-crash-restore-bubble","--no-default-browser-check","--no-first-run","--no-startup-window"],"pages":["about:blank","file://<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"],"dryRun":true}
+        {"command":["/bin/sh","--remote-debugging-port=0","--user-data-dir=<home>/.local/share/thor-chrome/profiles/thrive","--disable-search-engine-choice-screen","--hide-crash-restore-bubble","--no-default-browser-check","--no-first-run","--disable-background-timer-throttling","--disable-backgrounding-occluded-windows","--disable-renderer-backgrounding","--no-startup-window"],"pages":["about:blank","file://<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"],"dryRun":true}
         "
       `);
     });
