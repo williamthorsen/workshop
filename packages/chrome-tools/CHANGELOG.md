@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.0 — 2026-12-02
+
+### 🎉 Features
+
+- Disables Chrome's throttling of timers and rendering in background tabs and occluded windows on every `thor-chrome` launch, and adds the `--allow-background-throttling` option to keep that throttling. (#1024)
+
 ## 0.5.1 — 2026-11-27
 
 ### 📦 Dependencies

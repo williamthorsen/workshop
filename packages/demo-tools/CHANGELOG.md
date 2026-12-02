@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2026-12-02
+
+### 🎉 Features
+
+- Gives each demo its own copy of the seed profile, the Chrome profile on which `thor-demo login` signs in, so that `thor-demo probe` and `thor-demo render` can run for two demos in one repository at the same time, and makes `thor-demo` copy the seed again after a sign-in changes it. (#1025)
+- Changes `thor-demo profile` to list the seed profile and every demo's copy, and to show or reset only one demo's copy when it is given that demo's name. (#1025)
+
 ## 0.4.2 — 2026-11-22
 
 ### 📦 Dependencies

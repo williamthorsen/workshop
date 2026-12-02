@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-02",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Gives each demo its own copy of the seed profile, the Chrome profile on which `thor-demo login` signs in, so that `thor-demo probe` and `thor-demo render` can run for two demos in one repository at the same time, and makes `thor-demo` copy the seed again after a sign-in changes it. (#1025)",
+            "hash": "c3376714d2dff4820ea886241fd26d2faa307d5e",
+            "entry": 1
+          },
+          {
+            "description": "Changes `thor-demo profile` to list the seed profile and every demo's copy, and to show or reset only one demo's copy when it is given that demo's name. (#1025)",
+            "hash": "c3376714d2dff4820ea886241fd26d2faa307d5e",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.2",
     "date": "2026-11-22",
     "sections": [

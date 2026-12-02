@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.6.0",
+    "date": "2026-12-02",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Disables Chrome's throttling of timers and rendering in background tabs and occluded windows on every `thor-chrome` launch, and adds the `--allow-background-throttling` option to keep that throttling. (#1024)",
+            "hash": "e96be2af85e149221732be0c68e47b715af2a1a9",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.5.1",
     "date": "2026-11-27",
     "sections": [
