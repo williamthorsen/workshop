@@ -28,6 +28,7 @@ export function prepareDemoProfile({ cloneDir, seedDir }: { cloneDir: string; se
 
   const partialDir = path.join(path.dirname(cloneDir), `.${path.basename(cloneDir)}.partial-${process.pid}`);
   try {
+    mkdirSync(path.dirname(cloneDir), { recursive: true });
     rmSync(partialDir, { force: true, recursive: true });
     copySeed(seedDir, partialDir);
     writeCloneRecord(partialDir, seedMark);

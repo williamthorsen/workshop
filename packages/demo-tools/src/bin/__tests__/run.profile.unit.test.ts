@@ -10,23 +10,23 @@ import { selectLaunch } from '../test-utils/select-request.ts';
 
 describe('run login and profile', () => {
   describe.each([
-    { args: ['login', '--url', 'https://app.example.com/'], command: 'login' },
-    { args: ['profile', 'reset'], command: 'profile' },
-  ])('$command', ({ args, command }) => {
-    it('launches the aidemo command from the repository root on the default profile', async () => {
+    { args: ['login', '--url', 'https://app.example.com/'], command: 'login', markChanged: true },
+    { args: ['profile', 'reset'], command: 'profile', markChanged: false },
+  ])('$command', ({ args, command, markChanged }) => {
+    it('launches the aidemo command from the repository root on the seed', async () => {
       using repo = createDemoRepo();
 
       const { exitCode, request, stderr } = await run(args, buildRunEffects({ cwd: repo.tree.resolve('demos') }));
 
-      const profileDir = resolveSeedDir(STUB_HOME_DIR, path.basename(repo.tree.dir));
+      const seedDir = resolveSeedDir(STUB_HOME_DIR, path.basename(repo.tree.dir));
       expect(exitCode).toBe(0);
       expect(stderr).toBe('');
       expect(selectLaunch(request)).toStrictEqual({
         args,
         bin: repo.tree.resolve('node_modules/@tandryukha/aidemo/bin/aidemo.mjs'),
         cwd: repo.tree.dir,
-        env: { AIDEMO_CHROME_PROFILE: profileDir },
-        profileDir,
+        env: { AIDEMO_CHROME_PROFILE: seedDir },
+        profile: { kind: 'seed', markChanged, seedDir },
       });
     });
 

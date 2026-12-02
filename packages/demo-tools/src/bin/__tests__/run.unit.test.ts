@@ -5,7 +5,7 @@ import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_VOICE_MODEL } from '../../config/read-machine-config.ts';
-import { resolveSeedDir } from '../../profiles/profile-paths.ts';
+import { resolveCloneDir, resolveSeedDir } from '../../profiles/profile-paths.ts';
 import { run, type RunEffects } from '../run.ts';
 import { buildRunEffects, STUB_HOME_DIR, STUB_VERSION } from '../test-utils/build-run-effects.ts';
 import { selectLaunch, selectVoice } from '../test-utils/select-request.ts';
@@ -114,15 +114,40 @@ describe(run, () => {
 
       expect(exitCode).toBe(0);
       expect(stderr).toBe('');
-      const profileDir = resolveSeedDir(STUB_HOME_DIR, path.basename(tree.dir));
+      const cloneDir = resolveCloneDir(STUB_HOME_DIR, path.basename(tree.dir), 'quickstart');
+      const seedDir = resolveSeedDir(STUB_HOME_DIR, path.basename(tree.dir));
       expect(selectLaunch(request)).toStrictEqual({
         args: [command, tree.resolve('demos/quickstart'), '--tts', 'local'],
         bin: tree.resolve('node_modules/@tandryukha/aidemo/bin/aidemo.mjs'),
         cwd: tree.dir,
-        env: { AIDEMO_CHROME_PROFILE: profileDir },
-        profileDir,
+        env: { AIDEMO_CHROME_PROFILE: cloneDir },
+        profile: { kind: 'clone', cloneDir, seedDir },
         ...(command === 'render' && { take: { kind: 'notice', message: noRootNotice } }),
       });
+    });
+
+    it.each([['--fresh'], ['--profile', '/elsewhere'], ['--profile=/elsewhere']])(
+      'leaves the clone alone when aidemo is passed %s',
+      async (...options) => {
+        using tree = createDemoRepo();
+
+        const { request } = await run([command, 'quickstart', ...options], buildRunEffects({ cwd: tree.dir }));
+
+        const seedDir = resolveSeedDir(STUB_HOME_DIR, path.basename(tree.dir));
+        expect(selectLaunch(request)).toMatchObject({
+          env: { AIDEMO_CHROME_PROFILE: seedDir },
+          profile: { kind: 'seed', markChanged: false, seedDir },
+        });
+      },
+    );
+
+    it('records on the profile that the configuration declares, without a clone', async () => {
+      using tree = createDemoRepo({ config: 'aidemo:\n  env:\n    AIDEMO_CHROME_PROFILE: /declared\n' });
+
+      const { request } = await run([command, 'quickstart'], buildRunEffects({ cwd: tree.dir }));
+
+      expect(selectLaunch(request)?.env).toStrictEqual({ AIDEMO_CHROME_PROFILE: '/declared' });
+      expect(selectLaunch(request)?.profile).toBeUndefined();
     });
 
     it('forwards the arguments after a literal --, help flags included', async () => {
@@ -355,13 +380,16 @@ describe(run, () => {
       });
     });
 
-    it('defaults the recording profile to one keyed by the archive label, for the entry point to create', async () => {
+    it('defaults the recording profile to the seed keyed by the archive label, for the entry point to create', async () => {
       using tree = createDemoRepo({ config: 'archive:\n  label: product\n' });
 
       const { request } = await run(['mcp'], buildRunEffects({ cwd: tree.dir, env: { AIDEMO_CHROME_PROFILE: '' } }));
 
-      const profileDir = `${STUB_HOME_DIR}/.local/share/thor-demo/chrome-profiles/product`;
-      expect(selectLaunch(request)).toMatchObject({ env: { AIDEMO_CHROME_PROFILE: profileDir }, profileDir });
+      const seedDir = `${STUB_HOME_DIR}/.local/share/thor-demo/chrome-profiles/product`;
+      expect(selectLaunch(request)).toMatchObject({
+        env: { AIDEMO_CHROME_PROFILE: seedDir },
+        profile: { kind: 'seed', markChanged: false, seedDir },
+      });
     });
 
     it('leaves an inherited profile to aidemo without asking the entry point to create one', async () => {
@@ -371,7 +399,7 @@ describe(run, () => {
       const { request } = await run(['mcp'], effects);
 
       expect(selectLaunch(request)?.env).toStrictEqual({ AIDEMO_CHROME_PROFILE: '/profile' });
-      expect(selectLaunch(request)?.profileDir).toBeUndefined();
+      expect(selectLaunch(request)?.profile).toBeUndefined();
     });
 
     it('reports an invalid configuration with exit 1', async () => {

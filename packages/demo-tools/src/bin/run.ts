@@ -19,6 +19,7 @@ import { MACHINE_CONFIG_PATH } from '../config/read-machine-config.ts';
 import { ARCHIVE_ROOT_VARIABLE, resolveArchiveRoot } from '../config/resolve-archive-root.ts';
 import { AIDEMO_WORKING_PATHS } from '../demos/aidemo-working-paths.ts';
 import { resolveDemoDir } from '../demos/resolve-demo-dir.ts';
+import type { ProfileSetup } from '../profiles/apply-profile-setup.ts';
 import { SEED_PROFILES_DIR } from '../profiles/profile-paths.ts';
 import type { RevoiceRequest } from '../voice/revoice-request.ts';
 import type { VoiceRequest } from '../voice/voice-request.ts';
@@ -124,8 +125,8 @@ export interface Launch {
   readonly bin: string;
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
-  /** The default recording profile, which the entry point creates before it starts aidemo, when `env` names it. */
-  readonly profileDir?: string;
+  /** How the entry point prepares the recording profile before it starts aidemo, when `env` names one of its own. */
+  readonly profile?: ProfileSetup;
   /** What `render` does with the take once aidemo exits 0. */
   readonly take?: TakeDisposition;
 }
@@ -219,7 +220,9 @@ function runDemoCommand(
   }
 
   const params = [...options, ...forwardedArgs];
-  const prepared = prepareLaunch(config, [command, demo.demoDir, ...params], context.effects, stderr, prefix);
+  const prepared = prepareLaunch(config, [command, demo.demoDir, ...params], context.effects, stderr, prefix, {
+    demoName: path.basename(demo.demoDir),
+  });
   if (prepared === undefined) return EXIT_FAILURE;
 
   warnAboutUncoveredWorkingPaths(root, demo.demoDir, context.effects, stderr, prefix);

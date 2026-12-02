@@ -16,10 +16,20 @@ export function buildAidemoEnv(
   defaultProfileDir: string,
 ): NodeJS.ProcessEnv {
   const inherited = Object.entries(baseEnv).filter(([name]) => !OPENAI_VARIABLES.includes(name));
-  const profile =
-    omitEmpty(declaredEnv[CHROME_PROFILE_VARIABLE]) ?? omitEmpty(baseEnv[CHROME_PROFILE_VARIABLE]) ?? defaultProfileDir;
+  const profile = findProfileOverride(baseEnv, declaredEnv) ?? defaultProfileDir;
 
   return { ...Object.fromEntries(inherited), ...declaredEnv, [CHROME_PROFILE_VARIABLE]: profile };
+}
+
+/**
+ * Returns the recording profile that the configuration or the environment names, the declared one first, or
+ * `undefined` when neither names a non-empty one.
+ */
+export function findProfileOverride(
+  baseEnv: NodeJS.ProcessEnv,
+  declaredEnv: Readonly<Record<string, string>>,
+): string | undefined {
+  return omitEmpty(declaredEnv[CHROME_PROFILE_VARIABLE]) ?? omitEmpty(baseEnv[CHROME_PROFILE_VARIABLE]);
 }
 
 // region | Helpers

@@ -56,7 +56,9 @@ function runPassthroughCommand(
   if (config === undefined) return EXIT_FAILURE;
 
   const forwardedArgs = separatorIndex === -1 ? [] : args.slice(separatorIndex + 1);
-  const prepared = prepareLaunch(config, [command, ...ownArgs, ...forwardedArgs], context.effects, stderr, prefix);
+  const prepared = prepareLaunch(config, [command, ...ownArgs, ...forwardedArgs], context.effects, stderr, prefix, {
+    signsIn: command === 'login',
+  });
   if (prepared === undefined) return EXIT_FAILURE;
 
   context.request({ kind: 'launch', launch: prepared.launch });
