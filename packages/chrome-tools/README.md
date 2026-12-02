@@ -30,6 +30,8 @@ thor-chrome --headless http://localhost:4798
 
 No launch brings the browser to the front, and neither does any client of the debugging port: `thor-chrome` serves the port through a proxy that opens new tabs in the background and answers activation requests without passing them on. `thor-chrome --help` lists the requests that it changes.
 
+Background tabs and occluded windows keep running at full speed, so that an agent never needs to raise the window. `thor-chrome --allow-background-throttling` restores Chrome's throttling, and `thor-chrome --help` names the flags that it leaves out.
+
 Ask for the endpoint to attach a client to, as one JSON document, whether or not the browser is running:
 
 ```bash
