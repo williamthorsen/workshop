@@ -11,7 +11,7 @@ import {
   type Writer,
 } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { CHROME_PROFILE_VARIABLE, DEFAULT_CHROME_PROFILES_DIR } from '../aidemo/build-aidemo-env.ts';
+import { CHROME_PROFILE_VARIABLE } from '../aidemo/build-aidemo-env.ts';
 import { planTake, type TakeDisposition } from '../archive/plan-take.ts';
 import type { SourceState } from '../clients/git/read-source-state.ts';
 import { REPO_CONFIG_PATH } from '../config/find-repo-root.ts';
@@ -19,6 +19,7 @@ import { MACHINE_CONFIG_PATH } from '../config/read-machine-config.ts';
 import { ARCHIVE_ROOT_VARIABLE, resolveArchiveRoot } from '../config/resolve-archive-root.ts';
 import { AIDEMO_WORKING_PATHS } from '../demos/aidemo-working-paths.ts';
 import { resolveDemoDir } from '../demos/resolve-demo-dir.ts';
+import { SEED_PROFILES_DIR } from '../profiles/profile-paths.ts';
 import type { RevoiceRequest } from '../voice/revoice-request.ts';
 import type { VoiceRequest } from '../voice/voice-request.ts';
 import { prepareLaunch, readConfig } from './prepare-launch.ts';
@@ -53,7 +54,7 @@ const ROOT = defineGroup({
   demo repository and sets demosDir, aidemo.env, and archive.label.
   aidemo records on the ${CHROME_PROFILE_VARIABLE} that aidemo.env or the
   environment sets, and otherwise on
-  ~/${DEFAULT_CHROME_PROFILES_DIR}/<archive.label>, which login and profile reach.
+  ~/${SEED_PROFILES_DIR}/<archive.label>, which login and profile reach.
   ~/${MACHINE_CONFIG_PATH} sets archive.root, where render and revoice
   archive each take, which ${ARCHIVE_ROOT_VARIABLE} overrides, and the voice
   section, which the voice commands and revoice read.

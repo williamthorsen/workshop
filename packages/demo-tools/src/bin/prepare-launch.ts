@@ -1,14 +1,10 @@
 import type { Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
-import {
-  buildAidemoEnv,
-  CHROME_PROFILE_VARIABLE,
-  OPENAI_VARIABLES,
-  resolveDefaultProfileDir,
-} from '../aidemo/build-aidemo-env.ts';
+import { buildAidemoEnv, CHROME_PROFILE_VARIABLE, OPENAI_VARIABLES } from '../aidemo/build-aidemo-env.ts';
 import { findEnvFileOverrides } from '../aidemo/find-env-file-overrides.ts';
 import { resolveAidemo } from '../aidemo/resolve-aidemo.ts';
 import { readRepoConfig, type RepoConfig } from '../config/read-repo-config.ts';
+import { resolveSeedDir } from '../profiles/profile-paths.ts';
 import type { Launch, RunEffects } from './run.ts';
 
 /**
@@ -35,7 +31,7 @@ export function prepareLaunch(
     );
   }
 
-  const defaultProfileDir = resolveDefaultProfileDir(effects.homeDir, config.archiveLabel);
+  const defaultProfileDir = resolveSeedDir(effects.homeDir, config.archiveLabel);
   const env = buildAidemoEnv(effects.env, config.aidemoEnv, defaultProfileDir);
   const launch: Launch = { args, bin: resolution.aidemo.bin, cwd: config.root, env };
 

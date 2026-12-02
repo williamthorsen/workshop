@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { resolveDefaultProfileDir } from '../../aidemo/build-aidemo-env.ts';
+import { resolveSeedDir } from '../../profiles/profile-paths.ts';
 import { run } from '../run.ts';
 import { buildRunEffects, STUB_HOME_DIR } from '../test-utils/build-run-effects.ts';
 import { createDemoRepo } from '../test-utils/create-demo-repo.ts';
@@ -18,7 +18,7 @@ describe('run login and profile', () => {
 
       const { exitCode, request, stderr } = await run(args, buildRunEffects({ cwd: repo.tree.resolve('demos') }));
 
-      const profileDir = resolveDefaultProfileDir(STUB_HOME_DIR, path.basename(repo.tree.dir));
+      const profileDir = resolveSeedDir(STUB_HOME_DIR, path.basename(repo.tree.dir));
       expect(exitCode).toBe(0);
       expect(stderr).toBe('');
       expect(selectLaunch(request)).toStrictEqual({

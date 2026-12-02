@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { resolveDefaultProfileDir } from '../../aidemo/build-aidemo-env.ts';
+import { resolveSeedDir } from '../../profiles/profile-paths.ts';
 import { createDemoRepo, type DemoRepo, FAKE_AIDEMO_STARTED } from '../test-utils/create-demo-repo.ts';
 import { runThorDemo } from '../test-utils/run-thor-demo.ts';
 
@@ -118,7 +118,7 @@ describe('thor-demo with an installed aidemo', () => {
 
 /** Returns the default recording profile of `repo` for a run whose home is `homeDir`. */
 function resolveProfileDir(repo: DemoRepo, homeDir: string): string {
-  return resolveDefaultProfileDir(homeDir, path.basename(repo.tree.dir));
+  return resolveSeedDir(homeDir, path.basename(repo.tree.dir));
 }
 
 // endregion | Helpers

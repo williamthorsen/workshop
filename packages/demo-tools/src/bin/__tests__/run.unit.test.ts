@@ -4,8 +4,8 @@ import path from 'node:path';
 import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { resolveDefaultProfileDir } from '../../aidemo/build-aidemo-env.ts';
 import { DEFAULT_VOICE_MODEL } from '../../config/read-machine-config.ts';
+import { resolveSeedDir } from '../../profiles/profile-paths.ts';
 import { run, type RunEffects } from '../run.ts';
 import { buildRunEffects, STUB_HOME_DIR, STUB_VERSION } from '../test-utils/build-run-effects.ts';
 import { selectLaunch, selectVoice } from '../test-utils/select-request.ts';
@@ -114,7 +114,7 @@ describe(run, () => {
 
       expect(exitCode).toBe(0);
       expect(stderr).toBe('');
-      const profileDir = resolveDefaultProfileDir(STUB_HOME_DIR, path.basename(tree.dir));
+      const profileDir = resolveSeedDir(STUB_HOME_DIR, path.basename(tree.dir));
       expect(selectLaunch(request)).toStrictEqual({
         args: [command, tree.resolve('demos/quickstart'), '--tts', 'local'],
         bin: tree.resolve('node_modules/@tandryukha/aidemo/bin/aidemo.mjs'),
