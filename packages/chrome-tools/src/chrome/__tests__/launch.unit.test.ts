@@ -18,6 +18,12 @@ import {
 } from '../test-utils/launch-fixtures.ts';
 import { runThorChrome } from '../thor-chrome.ts';
 
+const BACKGROUND_THROTTLING_FLAGS = [
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+];
+
 describe('launch', () => {
   describe('dry run', () => {
     it('prints the command that would launch the derived profile on the derived port, then the pages, a blank tab first', async () => {
@@ -26,7 +32,8 @@ describe('launch', () => {
       const profileDir = `${fake.profilesDir}/widget-321`;
       expect(fake.captured.stdout()).toBe(
         `/bin/sh --remote-debugging-port=0 --user-data-dir=${profileDir} --disable-search-engine-choice-screen ` +
-          '--hide-crash-restore-bubble --no-default-browser-check --no-first-run --no-startup-window\n' +
+          '--hide-crash-restore-bubble --no-default-browser-check --no-first-run --disable-background-timer-throttling ' +
+          '--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --no-startup-window\n' +
           `Opens: about:blank\nOpens: file://${profileDir}/thor-chrome.html\n`,
       );
       expect(fake.calls.some((call) => call.program === 'thor-git')).toBe(false);
@@ -48,6 +55,9 @@ describe('launch', () => {
           '--hide-crash-restore-bubble',
           '--no-default-browser-check',
           '--no-first-run',
+          '--disable-background-timer-throttling',
+          '--disable-backgrounding-occluded-windows',
+          '--disable-renderer-backgrounding',
           '--no-startup-window',
         ],
         pages: ['http://x', `file://${profileDir}/thor-chrome.html`],
@@ -96,6 +106,9 @@ describe('launch', () => {
           '--hide-crash-restore-bubble',
           '--no-default-browser-check',
           '--no-first-run',
+          '--disable-background-timer-throttling',
+          '--disable-backgrounding-occluded-windows',
+          '--disable-renderer-backgrounding',
           '--no-startup-window',
         ],
         pages: ['about:blank', `file://${profileDir}/thor-chrome.html`],
@@ -115,6 +128,23 @@ describe('launch', () => {
         '--headless',
       ]);
       expect(fake.calls.some((call) => call.program === 'codesign')).toBe(false);
+    });
+
+    it('keeps background pages unthrottled in a headless launch', async () => {
+      const fake = makeLaunchFake();
+      await expect(run(fake, ['--json', '--dry-run', '--headless', '--profile', 'thrive'])).resolves.toBe(0);
+      const { command } = fake.readReport();
+      expect(command).toStrictEqual(expect.arrayContaining(BACKGROUND_THROTTLING_FLAGS));
+    });
+
+    it('leaves out the background-throttling flags under --allow-background-throttling', async () => {
+      const fake = makeLaunchFake();
+      await expect(
+        run(fake, ['--json', '--dry-run', '--allow-background-throttling', '--profile', 'thrive']),
+      ).resolves.toBe(0);
+      const { command } = fake.readReport();
+      expect(Array.isArray(command)).toBe(true);
+      for (const flag of BACKGROUND_THROTTLING_FLAGS) expect(command).not.toContain(flag);
     });
 
     it('launches directly when launchctl names no session', async () => {

@@ -31,6 +31,7 @@ import { readLaunchTimeout, type Timeout } from './timeouts.ts';
 /** The options of a launch, as parsed from its command line. */
 export interface LaunchOptions {
   browser: string | undefined;
+  isBackgroundThrottlingAllowed: boolean;
   isCreate: boolean;
   isDryRun: boolean;
   isHeadless: boolean;
@@ -49,6 +50,16 @@ const PROMPT_SUPPRESSION_FLAGS = [
   '--hide-crash-restore-bubble',
   '--no-default-browser-check',
   '--no-first-run',
+];
+
+/**
+ * Every launch passes these unless it allows background throttling: The launch opens its pages as background targets,
+ * and the agent that drives them does not have focus, so a throttled timer or renderer would stall the page.
+ */
+const BACKGROUND_THROTTLING_FLAGS = [
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
 ];
 
 /**
@@ -105,14 +116,7 @@ export async function launchProfile(
   const runningPid = running?.pid;
   const isHeadless = running?.isHeadless ?? options.isHeadless;
   const label = composeInstanceLabel(profile, port);
-  const commandLine = [
-    browserApp,
-    `--remote-debugging-port=${PROXIED_PORT}`,
-    `--user-data-dir=${profileDir}`,
-    ...PROMPT_SUPPRESSION_FLAGS,
-    NO_STARTUP_WINDOW_FLAG,
-    ...(options.isHeadless ? [HEADLESS_FLAG] : []),
-  ];
+  const commandLine = composeCommandLine(browserApp, profileDir, options);
 
   // Only a launch that starts the browser opens the instance page
   const pageFile = runningPid === undefined ? `${profileDir}/${INSTANCE_PAGE_FILE}` : undefined;
@@ -227,6 +231,19 @@ async function awaitCondition(invocation: Invocation, deadline: Deadline, condit
     await deps.sleep(LAUNCH_POLL_INTERVAL_MILLISECONDS);
   }
   return true;
+}
+
+/** Returns the browser's own command line, before any `open` wrapping. */
+function composeCommandLine(browserApp: string, profileDir: string, options: LaunchOptions): string[] {
+  return [
+    browserApp,
+    `--remote-debugging-port=${PROXIED_PORT}`,
+    `--user-data-dir=${profileDir}`,
+    ...PROMPT_SUPPRESSION_FLAGS,
+    ...(options.isBackgroundThrottlingAllowed ? [] : BACKGROUND_THROTTLING_FLAGS),
+    NO_STARTUP_WINDOW_FLAG,
+    ...(options.isHeadless ? [HEADLESS_FLAG] : []),
+  ];
 }
 
 /**

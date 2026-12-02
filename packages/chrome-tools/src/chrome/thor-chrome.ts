@@ -145,6 +145,7 @@ async function dispatchVerb(
           ...JSON_FLAG,
           ...PORT_FLAG,
           ...WORK_FLAGS,
+          allowBackgroundThrottling: { type: 'boolean', description: 'Let Chrome throttle background pages' },
           browser: { type: 'string', description: 'Browser to launch' },
           create: { type: 'boolean', description: 'Permit creating a profile' },
           dryRun: { type: 'boolean', description: 'Print the launch command' },
@@ -155,6 +156,7 @@ async function dispatchVerb(
       });
       return launchProfile(invocation, {
         browser: flags.browser,
+        isBackgroundThrottlingAllowed: flags.allowBackgroundThrottling,
         isCreate: flags.create,
         isDryRun: flags.dryRun,
         isHeadless: flags.headless,

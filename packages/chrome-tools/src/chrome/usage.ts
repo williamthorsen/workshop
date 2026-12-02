@@ -10,7 +10,7 @@ export function formatUsage(name: string, profilesDir: string): string {
 
 Usage:
   ${name} [launch] [--profile <name>] [--port <n>] [--repo <name>] [--branch <name>] [--browser <name>] [--headless]
-      [--create] [--dry-run] [--json] [URL...]
+      [--allow-background-throttling] [--create] [--dry-run] [--json] [URL...]
   ${name} list [--stale] [--json]
   ${name} status [<profile>] [--port <n>] [--repo <name>] [--branch <name>] [--json]
   ${name} quit [<profile>...] [--all|--idle <duration>] [--json]
@@ -82,6 +82,10 @@ Options:
                   serving the same DevTools endpoint. Refused with
                   mode-mismatch against a profile running windowed, and a
                   windowed launch likewise against a headless one
+      --allow-background-throttling
+                  Leave out the flags that keep background pages running (see
+                  Background pages), for Chrome's resource savings. Like every
+                  launch flag, it affects only a launch that starts the browser
       --create    Permit creating a profile that does not exist yet
       --dry-run   Print the resolved launch command and the pages that the
                   launch would open, without running it
@@ -127,6 +131,13 @@ Startup prompts:
   Every launch suppresses the first-run flow, the default-browser offer, the
   search-engine choice screen, and the restore-pages bubble that follows an
   unclean shutdown.
+
+Background pages:
+  Every launch passes --disable-background-timer-throttling,
+  --disable-backgrounding-occluded-windows, and
+  --disable-renderer-backgrounding, so that a page in a background tab or an
+  occluded window keeps running at full speed while an agent drives it,
+  without raising the window. --allow-background-throttling leaves them out.
 
 Window identity:
   A launch that starts a browser writes thor-chrome.html into the profile
