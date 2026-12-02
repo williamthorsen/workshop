@@ -57,6 +57,33 @@ describe('thor-demo recording profiles', () => {
     expect(stderr).toContain(`thor-demo: Chrome is running on ${resolveSeed(repo)} (pid ${process.pid})`);
     expect(repo.readCalls()).toStrictEqual([]);
   });
+
+  it('prints each profile by role, and resets a clone without running aidemo', () => {
+    using repo = createRepoWithTwoDemos();
+    runThorDemo(['probe', 'tour'], repo.tree.dir);
+
+    const listed = runThorDemo(['profile'], repo.tree.dir);
+    const reset = runThorDemo(['profile', 'reset', 'tour'], repo.tree.dir);
+
+    expect(listed).toMatchObject({
+      status: 0,
+      stdout: `seed: ${resolveSeed(repo)} (exists: no)\nclone tour: ${resolveClone(repo, 'tour')}\n`,
+    });
+    expect(reset.status).toBe(0);
+    expect(existsSync(resolveClone(repo, 'tour'))).toBe(false);
+    expect(repo.readCalls()).toHaveLength(1);
+  });
+
+  it('exits 1 when a reset finds a profile open', () => {
+    using repo = createRepoWithTwoDemos();
+    repo.tree.write(seedPath(repo, 'Local State'), '{}');
+    symlinkSync(`host-${process.pid}`, repo.tree.resolve(seedPath(repo, 'SingletonLock')));
+
+    const { status, stderr } = runThorDemo(['profile', 'reset'], repo.tree.dir);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain(`thor-demo profile: Chrome is running on ${resolveSeed(repo)}`);
+  });
 });
 
 // region | Helpers

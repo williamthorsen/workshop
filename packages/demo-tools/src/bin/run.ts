@@ -20,6 +20,7 @@ import { ARCHIVE_ROOT_VARIABLE, resolveArchiveRoot } from '../config/resolve-arc
 import { AIDEMO_WORKING_PATHS } from '../demos/aidemo-working-paths.ts';
 import { resolveDemoDir } from '../demos/resolve-demo-dir.ts';
 import type { ProfileSetup } from '../profiles/apply-profile-setup.ts';
+import type { ProfileRequest } from '../profiles/perform-profile-request.ts';
 import { SEED_PROFILES_DIR } from '../profiles/profile-paths.ts';
 import type { RevoiceRequest } from '../voice/revoice-request.ts';
 import type { VoiceRequest } from '../voice/voice-request.ts';
@@ -155,6 +156,7 @@ export interface RunResult {
 /** The one action that a command asks the entry point to perform. */
 export type RunRequest =
   | { readonly kind: 'launch'; readonly launch: Launch }
+  | { readonly kind: 'profile'; readonly profile: ProfileRequest }
   | { readonly kind: 'revoice'; readonly revoice: RevoiceRequest }
   | { readonly kind: 'voice'; readonly voice: VoiceRequest };
 

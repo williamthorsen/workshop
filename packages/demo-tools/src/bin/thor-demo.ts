@@ -15,6 +15,7 @@ import { findTrackedPaths } from '../clients/git/find-tracked-paths.ts';
 import { findUnignoredPaths } from '../clients/git/find-unignored-paths.ts';
 import { readSourceState } from '../clients/git/read-source-state.ts';
 import { applyProfileSetup } from '../profiles/apply-profile-setup.ts';
+import { performProfileRequest, type ProfileRequest } from '../profiles/perform-profile-request.ts';
 import { runInvocation } from '../voice/invocation.ts';
 import { performRevoice } from '../voice/perform-revoice.ts';
 import { listMicrophones, performVoiceRecord, type VoiceCommandOutcome } from '../voice/perform-voice-record.ts';
@@ -70,11 +71,24 @@ async function completeLaunch(launch: Launch): Promise<number> {
   return completeTake(launch.take, 'thor-demo render');
 }
 
+/** Prints or resets the recording profiles, resolving to the exit code. */
+async function completeProfile(request: ProfileRequest): Promise<number> {
+  const outcome = performProfileRequest(request);
+  if (!outcome.ok) {
+    await writeFully(process.stderr, `thor-demo profile: ${outcome.message}\n`);
+    return 1;
+  }
+  await writeFully(process.stdout, outcome.output);
+  return 0;
+}
+
 /** Performs what the run requested, resolving to the exit code. */
 async function completeRequest(): Promise<number> {
   switch (request?.kind) {
     case 'launch':
       return completeLaunch(request.launch);
+    case 'profile':
+      return completeProfile(request.profile);
     case 'revoice':
       return completeRevoice(request.revoice);
     case 'voice':
