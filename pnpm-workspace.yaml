@@ -15,7 +15,7 @@ catalog:
   '@tandryukha/aidemo': 0.20.6
   '@types/ws': 8.18.2
   '@vitest/coverage-v8': 5.1.2
-  '@williamthorsen/nmr': 2.3.1
+  '@williamthorsen/nmr': 2.4.0
   '@williamthorsen/readout': 0.2.0
   '@williamthorsen/toolbelt.arrays': 7.0.0
   '@williamthorsen/toolbelt.atlassian': 0.9.4

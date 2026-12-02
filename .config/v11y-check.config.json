@@ -32,6 +32,114 @@
         "id": "1250742",
         "reason": "Added by v11y sync at 2026-12-01 03:21:54 UTC",
         "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251034",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251052",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-25mm-r35j-6hgm"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251100",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251101",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-jmj2-9c5q-vw73"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251102",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251103",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-gvrf-jx37-rjv5"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251104",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-6wwr-g865-f46r"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251105",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251106",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-3wwj-8j6r-q339"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251107",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-98v3-7xjr-fg83"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251110",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-wpwg-r92p-fjjh"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251111",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-rgjp-p5j7-w36x"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251112",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-qv2w-fc3h-pm27"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251113",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-p96f-8xj2-g85p"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251114",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251115",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251116",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-7c32-79xj-j3jp"
+      },
+      {
+        "addedAt": "2026-12-02T04:22:05.910Z",
+        "id": "1251117",
+        "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
+        "url": "https://github.com/advisories/GHSA-72fp-85cc-g945"
       }
     ]
   },
