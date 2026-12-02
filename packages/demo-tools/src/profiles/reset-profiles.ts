@@ -1,10 +1,12 @@
 import { mkdirSync, rmSync } from 'node:fs';
 
+import { describeError } from '@williamthorsen/toolbelt.errors';
+
 import { describeLiveLock, findLiveLock } from './find-live-lock.ts';
 import { listClones } from './list-clones.ts';
 import { markSeedChanged } from './seed-mark.ts';
 
-/** The outcome of a reset: done, or refused before anything was removed. */
+/** The outcome of a reset: done, refused before anything was removed, or failed with the filesystem's reason. */
 export type ResetOutcome = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 /** Removes one demo's clone, which its next probe or render copies again from the seed. */
@@ -12,8 +14,7 @@ export function removeClone(cloneDir: string): ResetOutcome {
   const refusal = findRefusal([cloneDir]);
   if (refusal !== undefined) return refusal;
 
-  rmSync(cloneDir, { force: true, recursive: true });
-  return { ok: true };
+  return performReset(cloneDir, () => rmSync(cloneDir, { force: true, recursive: true }));
 }
 
 /** Wipes a profile that `AIDEMO_CHROME_PROFILE` names, leaving it empty. */
@@ -21,9 +22,10 @@ export function resetProfileDir(profileDir: string): ResetOutcome {
   const refusal = findRefusal([profileDir]);
   if (refusal !== undefined) return refusal;
 
-  rmSync(profileDir, { force: true, recursive: true });
-  mkdirSync(profileDir, { recursive: true });
-  return { ok: true };
+  return performReset(profileDir, () => {
+    rmSync(profileDir, { force: true, recursive: true });
+    mkdirSync(profileDir, { recursive: true });
+  });
 }
 
 /**
@@ -34,10 +36,11 @@ export function resetSeedAndClones({ cloneRoot, seedDir }: { cloneRoot: string; 
   const refusal = findRefusal([seedDir, ...listClones(cloneRoot).map((clone) => clone.dir)]);
   if (refusal !== undefined) return refusal;
 
-  rmSync(seedDir, { force: true, recursive: true });
-  markSeedChanged(seedDir);
-  rmSync(cloneRoot, { force: true, recursive: true });
-  return { ok: true };
+  return performReset(seedDir, () => {
+    rmSync(seedDir, { force: true, recursive: true });
+    markSeedChanged(seedDir);
+    rmSync(cloneRoot, { force: true, recursive: true });
+  });
 }
 
 // region | Helpers
@@ -49,6 +52,16 @@ function findRefusal(profileDirs: readonly string[]): ResetOutcome | undefined {
     if (pid !== undefined) return { ok: false, message: describeLiveLock(profileDir, pid) };
   }
   return undefined;
+}
+
+/** Runs `reset` on `profileDir`, reporting a filesystem failure as an outcome. */
+function performReset(profileDir: string, reset: () => void): ResetOutcome {
+  try {
+    reset();
+  } catch (error) {
+    return { ok: false, message: `cannot reset ${profileDir}: ${describeError(error)}` };
+  }
+  return { ok: true };
 }
 
 // endregion | Helpers

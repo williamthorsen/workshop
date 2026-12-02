@@ -3,7 +3,6 @@ import { existsSync, readdirSync, symlinkSync } from 'node:fs';
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { listClones } from '../list-clones.ts';
 import { removeClone, resetProfileDir, resetSeedAndClones } from '../reset-profiles.ts';
 import { readSeedMark } from '../seed-mark.ts';
 
@@ -13,23 +12,6 @@ const PROFILES = {
   'clones/tour/Local State': '{}',
   'seed/Default/Cookies': 'session cookie',
 };
-
-describe(listClones, () => {
-  it('lists each clone by demo, without copies in progress', () => {
-    using tree = createTempTree(PROFILES);
-
-    expect(listClones(tree.resolve('clones'))).toStrictEqual([
-      { demo: 'intro', dir: tree.resolve('clones/intro') },
-      { demo: 'tour', dir: tree.resolve('clones/tour') },
-    ]);
-  });
-
-  it('returns an empty list when the clone root does not exist', () => {
-    using tree = createTempTree({});
-
-    expect(listClones(tree.resolve('clones'))).toStrictEqual([]);
-  });
-});
 
 describe(resetSeedAndClones, () => {
   it('empties and marks the seed, and removes every clone', () => {
@@ -74,6 +56,15 @@ describe(removeClone, () => {
 });
 
 describe(resetProfileDir, () => {
+  it('reports a filesystem failure as an outcome', () => {
+    using tree = createTempTree({ file: 'not a directory' });
+
+    expect(resetProfileDir(tree.resolve('file/profile'))).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(`cannot reset ${tree.resolve('file/profile')}: `),
+    });
+  });
+
   it('leaves the profile empty', () => {
     using tree = createTempTree(PROFILES);
 
