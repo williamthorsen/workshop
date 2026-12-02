@@ -21,7 +21,7 @@ import { AIDEMO_WORKING_PATHS } from '../demos/aidemo-working-paths.ts';
 import { resolveDemoDir } from '../demos/resolve-demo-dir.ts';
 import type { ProfileSetup } from '../profiles/apply-profile-setup.ts';
 import type { ProfileRequest } from '../profiles/perform-profile-request.ts';
-import { SEED_PROFILES_DIR } from '../profiles/profile-paths.ts';
+import { CLONE_PROFILES_DIR, SEED_PROFILES_DIR } from '../profiles/profile-paths.ts';
 import type { RevoiceRequest } from '../voice/revoice-request.ts';
 import type { VoiceRequest } from '../voice/voice-request.ts';
 import { prepareLaunch, readConfig } from './prepare-launch.ts';
@@ -35,7 +35,7 @@ const { defineCommand, defineGroup } = createCli<CommandContext>();
 
 const RENDER: Command<CommandContext> = defineCommand({
   summary: 'Render a demo with the configured aidemo environment',
-  description: `Run aidemo render on one demo, from the root of the demo repository, with the environment that ${REPO_CONFIG_PATH} declares, after a warning about each of aidemo's working paths in the demo that git does not ignore or that git tracks. When aidemo succeeds, copy the take to <archive root>/<archive.label>/<demo>/<take>/ with a provenance.json that records the commit and dirty state, the aidemo version, the voice, the options, the storyboard's checksum, and each file's checksum, unless the render is a --lang, --langs, or --variants render. ${ARCHIVE_ROOT_VARIABLE}, or archive.root in ~/${MACHINE_CONFIG_PATH}, sets the archive root.`,
+  description: `Run aidemo render on one demo, from the root of the demo repository, with the environment that ${REPO_CONFIG_PATH} declares, after a warning about each of aidemo's working paths in the demo that git does not ignore or that git tracks. When aidemo succeeds, copy the take to <archive root>/<archive.label>/<demo>/<take>/ with a provenance.json that records the commit and dirty state, the aidemo version, the voice, the options, the storyboard's checksum, and each file's checksum, unless the render is a --lang, --langs, or --variants render. ${ARCHIVE_ROOT_VARIABLE}, or archive.root in ~/${MACHINE_CONFIG_PATH}, sets the archive root. The demo records on its own copy of the repository's seed profile, which thor-demo makes before aidemo starts when the copy is missing or older than the seed's last login or reset, unless ${CHROME_PROFILE_VARIABLE}, --profile, or --fresh chooses the profile.`,
   epilog: formatDemoCommandEpilog('render', 'thor-demo render quickstart --tts local'),
   passthrough: true,
   run: (input) => runDemoCommand('render', RENDER, input),
@@ -43,7 +43,7 @@ const RENDER: Command<CommandContext> = defineCommand({
 
 const PROBE: Command<CommandContext> = defineCommand({
   summary: 'Probe a demo with the configured aidemo environment',
-  description: `Run aidemo probe on one demo, from the root of the demo repository, with the environment that ${REPO_CONFIG_PATH} declares, after a warning about each of aidemo's working paths in the demo that git does not ignore or that git tracks.`,
+  description: `Run aidemo probe on one demo, from the root of the demo repository, with the environment that ${REPO_CONFIG_PATH} declares, after a warning about each of aidemo's working paths in the demo that git does not ignore or that git tracks. The demo records on its own copy of the repository's seed profile, which thor-demo makes before aidemo starts when the copy is missing or older than the seed's last login or reset, unless ${CHROME_PROFILE_VARIABLE}, --profile, or --fresh chooses the profile.`,
   epilog: formatDemoCommandEpilog('probe', 'thor-demo probe quickstart --golden'),
   passthrough: true,
   run: (input) => runDemoCommand('probe', PROBE, input),
@@ -55,8 +55,10 @@ const ROOT = defineGroup({
   ${REPO_CONFIG_PATH}, found in the working directory or a parent, marks the root of the
   demo repository and sets demosDir, aidemo.env, and archive.label.
   aidemo records on the ${CHROME_PROFILE_VARIABLE} that aidemo.env or the
-  environment sets, and otherwise on
-  ~/${SEED_PROFILES_DIR}/<archive.label>, which login and profile reach.
+  environment sets. Otherwise, login signs in on the seed profile,
+  ~/${SEED_PROFILES_DIR}/<archive.label>, and probe and
+  render record on the demo's copy of it, under
+  ~/${CLONE_PROFILES_DIR}/<archive.label>.
   ~/${MACHINE_CONFIG_PATH} sets archive.root, where render and revoice
   archive each take, which ${ARCHIVE_ROOT_VARIABLE} overrides, and the voice
   section, which the voice commands and revoice read.
