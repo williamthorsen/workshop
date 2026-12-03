@@ -12,7 +12,9 @@ import { resolveArchiveRoot } from '../config/resolve-archive-root.ts';
 import { isDemoRecorded } from '../demos/is-demo-recorded.ts';
 import { resolveDemoDir } from '../demos/resolve-demo-dir.ts';
 import { resolveSeedDir } from '../profiles/profile-paths.ts';
+import { checkModelFits } from '../voice/check-model-fits.ts';
 import { checkVoiceInstall } from '../voice/check-voice-install.ts';
+import { formatModelDir } from '../voice/mlx-audio/format-model-dir.ts';
 import type { CommandContext } from './run.ts';
 import { findMissingVoicePrerequisite, readRequiredVoice } from './voice-commands.ts';
 
@@ -41,6 +43,7 @@ export const REVOICE: Command<CommandContext> = defineCommand({
   epilog: `Requires:
   Apple Silicon, and a voice clone installed by thor-demo voice setup from the
   current voice section of ~/${MACHINE_CONFIG_PATH}
+  More physical memory than voice.model's estimated peak
   A demo already recorded by thor-demo render
   @tandryukha/aidemo ${MIN_AIDEMO_VERSION} or later in the demo repository
 
@@ -109,6 +112,14 @@ function runRevoice(context: CommandContext, demoArgument: string, stderr: Write
   const install = checkVoiceInstall(voice.voice);
   if (!install.ok) return fail(stderr, install.problem);
 
+  const { home, model } = voice.voice;
+  const fit = checkModelFits({
+    model,
+    modelDir: formatModelDir(home, model),
+    totalMemoryBytes: effects.totalMemoryBytes,
+  });
+  if (!fit.ok) return fail(stderr, fit.message);
+
   const aidemo = resolveAidemo(root);
   if (!aidemo.ok) return fail(stderr, aidemo.message);
 
@@ -127,7 +138,6 @@ function runRevoice(context: CommandContext, demoArgument: string, stderr: Write
   const archiveRoot = resolveArchiveRoot(effects);
   if (!archiveRoot.ok) return fail(stderr, archiveRoot.message);
 
-  const { model } = voice.voice;
   const env: NodeJS.ProcessEnv = {
     ...buildAidemoEnv(effects.env, aidemoEnv, resolveSeedDir(effects.homeDir, archiveLabel)),
     AIDEMO_TTS_MODEL: model,

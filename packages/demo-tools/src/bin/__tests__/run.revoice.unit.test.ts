@@ -123,6 +123,19 @@ describe('run revoice', () => {
     );
   });
 
+  it('stops when the model is estimated to need more memory than the machine has', async () => {
+    using home = createVoiceHome();
+    using repo = createDemoRepo({ aidemoVersion: '0.20.3', recorded: true });
+
+    const result = await run(['revoice', 'quickstart'], { ...buildEffects(home, repo), totalMemoryBytes: 2 ** 30 });
+
+    expect(summarizeRefusal(result)).toStrictEqual(
+      buildRefusalSummary(
+        `${DEFAULT_VOICE_MODEL} needs an estimated 2.7 GiB to load, more than this machine's 1.0 GiB`,
+      ),
+    );
+  });
+
   it('stops on an aidemo older than 0.20.3, naming the version required', async () => {
     using home = createVoiceHome();
     using repo = createDemoRepo({ aidemoVersion: '0.20.2', recorded: true });
@@ -169,6 +182,7 @@ describe('run revoice', () => {
     expect(own.exitCode).toBe(0);
     expect(own.stdout).toContain('@tandryukha/aidemo 0.20.3 or later');
     expect(own.stdout).toContain('ignores voice.speed and voice.instructions');
+    expect(own.stdout).toContain("More physical memory than voice.model's estimated peak");
   });
 });
 

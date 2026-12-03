@@ -145,6 +145,7 @@ export interface RunEffects {
   readonly platform: string;
   readonly readSourceState: (dir: string) => SourceState | undefined;
   readonly resolveVersion: () => string;
+  readonly totalMemoryBytes: number;
 }
 
 /** What the caller should write to each stream, what to perform, and what to exit with when it performs nothing. */
