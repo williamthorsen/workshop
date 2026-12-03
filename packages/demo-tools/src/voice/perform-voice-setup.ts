@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { VoiceConfig } from '../config/read-machine-config.ts';
 import { findFreePort } from '../portable/find-free-port.ts';
 import { buildVoiceProfile, readProfileSources, resolveVoiceProfilePaths } from './build-voice-profile.ts';
+import { checkModelFits } from './check-model-fits.ts';
 import type { RunInvocation } from './invocation.ts';
 import { buildServerLaunch, SERVER_HOST } from './mlx-audio/build-server-launch.ts';
 import { buildSpeechRequest } from './mlx-audio/build-speech-request.ts';
@@ -30,10 +31,11 @@ export interface VoiceSetupRequest {
   readonly voice: VoiceConfig;
 }
 
-/** What setup reports through and runs programs with. */
+/** What setup reports through, runs programs with, and checks the model's size against. */
 export interface VoiceSetupEffects {
   readonly report: (line: string) => void;
   readonly run: RunInvocation;
+  readonly totalMemoryBytes: number;
 }
 
 /** The outcome of setup: the verification recording, or what stopped setup. */
@@ -51,7 +53,7 @@ const VERIFY_TIMEOUT_MS = 10 * 60 * 1000;
  */
 export async function performVoiceSetup(
   { voice }: VoiceSetupRequest,
-  { report, run }: VoiceSetupEffects,
+  { report, run, totalMemoryBytes }: VoiceSetupEffects,
 ): Promise<VoiceSetupOutcome> {
   const { home, model } = voice;
   const statePath = path.join(home, 'state.json');
@@ -97,6 +99,9 @@ export async function performVoiceSetup(
   } else {
     report(`${model} is downloaded; skipping`);
   }
+
+  const fit = checkModelFits({ model, modelDir, totalMemoryBytes });
+  if (!fit.ok) return fit;
 
   if (steps.profile) {
     report(`building the voice profile in ${profilePaths.dir}`);

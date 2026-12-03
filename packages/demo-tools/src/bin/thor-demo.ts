@@ -40,6 +40,7 @@ const { exitCode, request, stderr, stdout } = await run(process.argv.slice(2), {
   platform: process.platform,
   readSourceState,
   resolveVersion: () => resolveSelfVersion(import.meta.url),
+  totalMemoryBytes: os.totalmem(),
 });
 
 // Wait for each write to flush, so that a warning reaches a pipe before anything that aidemo writes.
@@ -140,6 +141,7 @@ async function completeVoice(request: VoiceRequest): Promise<number> {
     report: (line: string) => process.stderr.write(`${prefix}: ${line}\n`),
     run: runInvocation,
     show: (text: string) => process.stderr.write(text),
+    totalMemoryBytes: os.totalmem(),
   };
 
   let outcome: VoiceCommandOutcome;
