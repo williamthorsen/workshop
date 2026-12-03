@@ -227,7 +227,7 @@ Aim for 10 to 30 seconds read in a quiet room, in the tone wanted for narration,
 thor-demo voice setup
 ```
 
-Under `voice.home`, setup creates a Python virtual environment with a pinned mlx-audio, downloads the model into `models/` and any repository that it loads besides its own into the Hugging Face cache in `hf/`, and builds a voice profile in `profile/`: the recording converted to mono WAV and the transcript. It then verifies the install by starting mlx-audio's server on 127.0.0.1 with Hugging Face's offline mode on, synthesizing a phrase in the cloned voice to `verify.mp3`, and stopping the server. That first request loads the model, under a limit that grows with the model's size, and then has 10 minutes to synthesize the phrase. It prints that file's path; listen to it to judge the clone.
+Under `voice.home`, setup creates a Python virtual environment with a pinned mlx-audio, downloads the model into `models/` and any repository that it loads besides its own into the Hugging Face cache in `hf/`, and builds a voice profile in `profile/`: the recording converted to mono WAV and the transcript. Before it builds the profile, it refuses a model too large for the machine's memory, as [Memory check](#memory-check) describes. It then verifies the install by starting mlx-audio's server on 127.0.0.1 with Hugging Face's offline mode on, synthesizing a phrase in the cloned voice to `verify.mp3`, and stopping the server. That first request loads the model, under a limit that grows with the model's size, and then has 10 minutes to synthesize the phrase. It prints that file's path; listen to it to judge the clone.
 
 Installing and downloading are the only steps that use the network. Setup stops a download whose files on disk do not change for 5 minutes, and runs a failed or stopped download up to 3 times; when every attempt fails, rerunning setup resumes the download. A rerun skips each step whose inputs are unchanged and verifies again; a changed recording or transcript rebuilds the profile, a changed model downloads it and rebuilds the profile, and a changed `voice.sampling` changes only the verification.
 
@@ -242,10 +242,23 @@ thor-demo revoice quickstart
 
 A revoice reaches its peak memory in the `voice` stage, while the voice-clone server holds the model: Revoicing a 9-scene demo with `mlx-community/higgs-audio-v2-3B-mlx-q8` peaks at 9.5 GiB across every process that it starts, and `compose` peaks under 1 GiB once the server has stopped. A larger model needs correspondingly more. The server caps the memory that MLX keeps cached for reuse at 1 GiB, because mlx-audio does not clear that cache after a generation; without the cap, the server alone grows with each scene and reaches 32 GiB voicing the same demo.
 
+### Memory check
+
+`voice setup`, once the model is downloaded, and `revoice`, before anything else runs, refuse a model whose estimated peak exceeds the machine's physical memory, naming the estimate and the memory. The estimate is the size of the model's directory under `models/` plus 2.9 GB, a line that lies at or below every peak measured for the voice-clone server while it loads a model and synthesizes the verification phrase, with MLX's cache capped:
+
+| Model                                    | Directory | Peak    |
+| ---------------------------------------- | --------- | ------- |
+| `mlx-community/higgs-audio-v2-3B-mlx-q8` | 6.2 GB    | 9.4 GB  |
+| `mlx-community/MOSS-TTS-8B-8bit`         | 10.5 GB   | 19.8 GB |
+| `higgs-audio-v2-3B`, converted to bf16   | 11.6 GB   | 14.5 GB |
+| `OpenMOSS-Team/MOSS-TTS-v1.5`            | 17.0 GB   | 26.3 GB |
+
+These were measured with mlx-audio 0.6.3 on an M5 Max. The estimate is a lower bound, so the check refuses only a model that cannot load at all: A model whose estimate is just under the machine's memory may still load slowly while macOS swaps, and a model that holds much more than its weights, as both MOSS-TTS models do, needs more than its estimate.
+
 aidemo separates scenes by a fixed 300 ms of silence and fits each scene's footage to its narration plus that gap, so a storyboard's `pause` actions lengthen the footage that the voice speaks over but never the silence between scenes. The proxy therefore appends `revoice.extraGapMs` of silence to each clip that passes its checks, and `revoice` counts that silence as part of the gap in aidemo's `audio/voice.json` before the captions run, so that each scene's footage holds through the gap and no caption spans it.
 
 The proxy measures each clip with ffmpeg before aidemo receives it. It refuses a clip that is silent throughout, one that contains more than 3 s of silence at its start, inside it, or at its end, and one whose speech is far shorter than its text requires. It synthesizes a refused clip again, up to 3 takes in all, and `revoice` reports each retake. The proxy abandons a request whose takes together run past 9 minutes, a limit that excludes the model's load. When the last take is refused, the time runs out, or the server fails, `revoice` stops, naming the scene's text, the reason, and the voice-clone server's log. A clip that has normal levels but sounds wrong passes these checks.
 
-It refuses to start when the profile does not match the voice section, when the demo has not been rendered, or when the repository's `.env` sets a variable that would send the narration elsewhere. `thor-demo revoice --help` names each prerequisite.
+It refuses to start when the profile does not match the voice section, when the model fails the [memory check](#memory-check), when the demo has not been rendered, or when the repository's `.env` sets a variable that would send the narration elsewhere. `thor-demo revoice --help` names each prerequisite.
 
 The cloned voice ignores the storyboard's `voice.speed` and `voice.instructions`. A later `render` re-voices the demo in its configured voice, because aidemo keys its voice cache by the TTS server and model.

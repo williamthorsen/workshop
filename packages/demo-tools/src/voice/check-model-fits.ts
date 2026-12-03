@@ -13,7 +13,7 @@ export interface ModelFitRequest {
 export type ModelFitOutcome = { ok: true } | { ok: false; message: string };
 
 /**
- * The least memory that the voice-clone server holds beyond the model's weights. The README's "Voice clone" section
+ * The least memory that the voice-clone server holds beyond the model's weights. The README's "Memory check" section
  * lists the measured peaks, each of which lies at or above the model directory's size plus this overhead.
  */
 const PEAK_OVERHEAD_BYTES = 2.9e9;
