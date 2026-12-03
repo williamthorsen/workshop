@@ -126,6 +126,20 @@ describe(runRmModules, () => {
       expect(stdout).toContain(`${tree.resolve('linked/keep.live/node_modules')} (protected by ${pattern})`);
     });
 
+    it('protects a project that a pattern names through a symlink, when run from its real path', async () => {
+      using tree = createProjects();
+      tree.symlink('linked', tree.resolve('repos'));
+      tree.write(PROTECT_LIST, '~/linked/*.live\n');
+
+      const { stdout } = await runWithBuffers(
+        ['rm-modules', '--protect-list', '../protect.txt'],
+        buildEffects(tree, 'repos'),
+      );
+
+      expect(stdout).toContain(`${tree.resolve('repos/keep.live/node_modules')} (protected by ~/linked/*.live)`);
+      expect(listRemaining(tree)).toStrictEqual(['keep.live']);
+    });
+
     it('rejects a missing file and deletes nothing', async () => {
       using tree = createProjects();
       const missing = tree.resolve('absent.txt');

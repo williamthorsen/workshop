@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 import { captureError } from '@williamthorsen/toolbelt.testing';
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
@@ -44,6 +46,21 @@ describe(readProtectList, () => {
     expect(readProtectList({ filePath: tree.resolve('list.txt'), homeDir: HOME })).toStrictEqual({
       entries: [{ glob: '/Users/me/repos/keep', pattern: '~/repos/keep' }],
     });
+  });
+
+  it('adds the glob with its leading directories resolved through a symlink', () => {
+    using tree = createTempTree({ 'real/repos/.keep': '' });
+    tree.symlink('linked', tree.resolve('real/repos'));
+    tree.write('list.txt', `${tree.resolve('linked')}/*.live\n`);
+    const realRepos = fs.realpathSync(tree.resolve('real/repos'));
+
+    expect(readProtectList({ filePath: tree.resolve('list.txt'), homeDir: HOME }).entries).toStrictEqual([
+      {
+        glob: `${tree.resolve('linked')}/*.live`,
+        pattern: `${tree.resolve('linked')}/*.live`,
+        resolvedGlob: `${realRepos}/*.live`,
+      },
+    ]);
   });
 
   it('rejects a missing file', async () => {
