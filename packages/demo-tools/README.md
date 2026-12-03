@@ -238,7 +238,7 @@ thor-demo render quickstart
 thor-demo revoice quickstart
 ```
 
-`revoice` keeps the demo's last recording and replaces its narration: It starts the voice-clone server offline on 127.0.0.1, loads the model by synthesizing the verification phrase under the same size-scaled limit as setup, runs aidemo's `voice`, `captions`, and `compose` stages with each speech request sent through a proxy on 127.0.0.1 that adds the voice profile and `voice.sampling`, stops the server, and archives the take as `render` does. Captions are timed from the script, because the clone does not transcribe. Every revoice re-voices every scene.
+`revoice` keeps the demo's last recording and replaces its narration: It starts the voice-clone server offline on 127.0.0.1, loads the model by synthesizing the verification phrase under the same size-scaled limit as setup, runs aidemo's `voice` stage with each speech request sent through a proxy on 127.0.0.1 that adds the voice profile and `voice.sampling`, stops the server, runs the `captions` and `compose` stages, and archives the take as `render` does. Captions are timed from the script, because the clone does not transcribe. Every revoice re-voices every scene.
 
 aidemo separates scenes by a fixed 300 ms of silence and fits each scene's footage to its narration plus that gap, so a storyboard's `pause` actions lengthen the footage that the voice speaks over but never the silence between scenes. The proxy therefore appends `revoice.extraGapMs` of silence to each clip that passes its checks, and `revoice` counts that silence as part of the gap in aidemo's `audio/voice.json` before the captions run, so that each scene's footage holds through the gap and no caption spans it.
 

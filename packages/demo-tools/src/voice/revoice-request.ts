@@ -1,7 +1,10 @@
 import type { TakeDisposition } from '../archive/plan-take.ts';
 import type { VoiceConfig } from '../config/read-machine-config.ts';
 
-/** A validated `revoice` for the entry point to perform: the aidemo stages to run against the proxy, and the take. */
+/**
+ * A validated `revoice` for the entry point to perform: the aidemo stage that voices the narration through the proxy,
+ * the stages that follow it, and the take.
+ */
 export interface RevoiceRequest {
   /** The aidemo bin, which the entry point runs with the node that runs `thor-demo`. */
   readonly bin: string;
@@ -12,8 +15,10 @@ export interface RevoiceRequest {
   readonly env: NodeJS.ProcessEnv;
   /** The silence, in milliseconds, that the proxy appends to each scene's clip. */
   readonly extraGapMs: number;
-  /** The arguments of each aidemo stage, run in order. */
-  readonly stages: readonly (readonly string[])[];
+  /** The arguments of each aidemo stage that runs once the server has stopped, in order. */
+  readonly laterStages: readonly (readonly string[])[];
   readonly take: TakeDisposition;
   readonly voice: VoiceConfig;
+  /** The arguments of the aidemo stage that voices the narration, the only stage that the server serves. */
+  readonly voiceStage: readonly string[];
 }

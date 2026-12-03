@@ -41,12 +41,12 @@ describe('run revoice', () => {
       cwd: repo.tree.dir,
       demoDir,
       extraGapMs: 700,
-      stages: [
-        ['voice', demoDir, '--force'],
+      laterStages: [
         ['captions', demoDir, '--offline'],
         ['compose', demoDir],
       ],
       voice: readVoiceConfig(home),
+      voiceStage: ['voice', demoDir, '--force'],
       take: {
         kind: 'archive',
         plan: {

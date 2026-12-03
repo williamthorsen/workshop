@@ -35,12 +35,37 @@ export interface RevoiceEffects {
 export type RevoiceOutcome = { ok: true } | { ok: false; exitCode: number; message: string };
 
 /**
- * Starts the voice-clone server, loads the model with a first speech request, starts the speech proxy in front of the
- * server, runs the aidemo stages in order with aidemo's speech requests sent to the proxy, and stops both, whether the
- * stages succeed, fail, or throw. After the `voice` stage, it moves the silence that the proxy padded onto each clip
- * into the voice manifest's gap.
+ * Voices the narration with the voice-clone server behind the speech proxy, stops both, and then runs the stages that
+ * follow, so that the server's memory is free before they start.
  */
 export async function performRevoice(request: RevoiceRequest, effects: RevoiceEffects): Promise<RevoiceOutcome> {
+  const voiced = await voiceNarration(request, effects);
+  if (!voiced.ok) return voiced;
+
+  for (const args of request.laterStages) {
+    effects.report(`running aidemo ${args.join(' ')}`);
+    const exitCode = await effects.runStage({ args, bin: request.bin, cwd: request.cwd, env: request.env });
+    if (exitCode !== 0) return { ok: false, exitCode, message: `aidemo ${args[0] ?? ''} exited with code ${exitCode}` };
+  }
+  return { ok: true };
+}
+
+// region | Helpers
+
+/** Describes why an aidemo stage failed, blaming the speech proxy's failure when it recorded one. */
+function describeStageFailure(failure: SpeechFailure | undefined, stage: string, exitCode: number): string {
+  if (failure === undefined) return `aidemo ${stage} exited with code ${exitCode}`;
+  if (failure.input === undefined) return failure.reason;
+  return `the voice clone could not speak "${failure.input}" (${failure.reason})`;
+}
+
+/**
+ * Starts the voice-clone server, loads the model with a first speech request, starts the speech proxy in front of the
+ * server, runs the voice stage with aidemo's speech requests sent to the proxy, and moves the silence that the proxy
+ * padded onto each clip into the voice manifest's gap. It stops the proxy and the server on return, whether the stage
+ * succeeds, fails, or throws.
+ */
+async function voiceNarration(request: RevoiceRequest, effects: RevoiceEffects): Promise<RevoiceOutcome> {
   const { report, runStage, startServer } = effects;
   const { home, model, sampling } = request.voice;
   const launch = buildServerLaunch(home, await findFreePort(SERVER_HOST));
@@ -78,33 +103,21 @@ export async function performRevoice(request: RevoiceRequest, effects: RevoiceEf
     sampling,
     upstreamUrl: server.baseUrl,
   });
+  const args = request.voiceStage;
+  report(`running aidemo ${args.join(' ')}`);
   const env = { ...request.env, AIDEMO_OPENAI_BASE_URL: `${proxy.baseUrl}/v1` };
-
-  for (const args of request.stages) {
-    report(`running aidemo ${args.join(' ')}`);
-    const exitCode = await runStage({ args, bin: request.bin, cwd: request.cwd, env });
-    if (exitCode !== 0) {
-      const cause = describeStageFailure(proxy.readFailure(), args[0] ?? '', exitCode);
-      return { ok: false, exitCode, message: `${cause}; the voice-clone server's log is ${launch.logPath}` };
-    }
-    if (args[0] !== 'voice' || request.extraGapMs === 0) continue;
-
-    const shift = shiftGapIntoManifest(request.demoDir, request.extraGapMs);
-    if (!shift.ok) {
-      return { ok: false, exitCode: 1, message: `${shift.message}; the voice-clone server's log is ${launch.logPath}` };
-    }
+  const exitCode = await runStage({ args, bin: request.bin, cwd: request.cwd, env });
+  if (exitCode !== 0) {
+    const cause = describeStageFailure(proxy.readFailure(), args[0] ?? '', exitCode);
+    return { ok: false, exitCode, message: `${cause}; the voice-clone server's log is ${launch.logPath}` };
   }
+  if (request.extraGapMs === 0) return { ok: true };
 
+  const shift = shiftGapIntoManifest(request.demoDir, request.extraGapMs);
+  if (!shift.ok) {
+    return { ok: false, exitCode: 1, message: `${shift.message}; the voice-clone server's log is ${launch.logPath}` };
+  }
   return { ok: true };
-}
-
-// region | Helpers
-
-/** Describes why an aidemo stage failed, blaming the speech proxy's failure when it recorded one. */
-function describeStageFailure(failure: SpeechFailure | undefined, stage: string, exitCode: number): string {
-  if (failure === undefined) return `aidemo ${stage} exited with code ${exitCode}`;
-  if (failure.input === undefined) return failure.reason;
-  return `the voice clone could not speak "${failure.input}" (${failure.reason})`;
 }
 
 // endregion | Helpers
