@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/demo-tools",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": false,
   "description": "Render and archive aidemo demos",
   "keywords": [

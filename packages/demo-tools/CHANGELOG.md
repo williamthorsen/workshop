@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.0 — 2026-12-03
+
+### 🎉 Features
+
+- Makes `thor-demo voice setup` and `thor-demo revoice` refuse a `voice.model` whose estimated peak memory, the size of its directory under `models/` plus 2.9 GB, exceeds the machine's physical memory, with a message that names the estimate and the machine's memory. (#1029)
+
+### 🐛 Bug fixes
+
+- Fixes the issue that the voice-clone server started by `thor-demo revoice` grew with every scene until the machine ran out of memory, by capping at 1 GiB the memory that MLX keeps cached for reuse, a cache that mlx-audio never clears. (#1028)
+
+### ⚡ Performance
+
+- Stops the voice-clone server before `thor-demo revoice` runs the `captions` and `compose` stages, which therefore run without the model in memory, and `compose` peaks under 1 GiB. (#1028)
+
+### 🧪 Tests
+
+- Replaces the `Array#reduce` in the `sumTrack` test helper with a `for...of` loop, which clears the `unicorn/no-array-reduce` warning. (#1031)
+
 ## 0.5.0 — 2026-12-02
 
 ### 🎉 Features
