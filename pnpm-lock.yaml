@@ -253,8 +253,8 @@ catalogs:
       specifier: 6.0.3
       version: 6.0.3
     vite:
-      specifier: 8.4.0
-      version: 8.4.0
+      specifier: 8.4.1
+      version: 8.4.1
     vitest:
       specifier: 5.1.2
       version: 5.1.2
@@ -292,7 +292,7 @@ importers:
         version: 23.1.1(@typescript-eslint/utils@8.74.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(@vitest/eslint-plugin@1.6.28(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)(vitest@5.1.2))(eslint@10.16.0(jiti@2.7.0))(readyup@packages+readyup)(typescript@6.0.3)
       '@williamthorsen/nmr':
         specifier: 'catalog:'
-        version: 2.4.0(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2)
+        version: 2.4.0(typescript@6.0.3)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2)
       '@williamthorsen/release-kit':
         specifier: 18.7.3
         version: 18.7.3
@@ -309,8 +309,8 @@ importers:
         specifier: 0.14.1
         version: 0.14.1(readyup@packages+readyup)
       codeassembly:
-        specifier: 0.21.0
-        version: 0.21.0(esbuild@0.28.2)
+        specifier: 0.22.0
+        version: 0.22.0(esbuild@0.28.2)
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
@@ -334,10 +334,10 @@ importers:
         version: 1.0.5
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/atlassian-tools:
     dependencies:
@@ -359,10 +359,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/chrome-tools:
     dependencies:
@@ -396,10 +396,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/compositor:
     dependencies:
@@ -430,10 +430,10 @@ importers:
         version: 0.14.0(vitest@5.1.2)
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/demo-tools:
     dependencies:
@@ -464,10 +464,10 @@ importers:
         version: 1.2.1
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/git-tools:
     dependencies:
@@ -489,10 +489,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/image-tools:
     dependencies:
@@ -523,10 +523,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/launchd-agent:
     dependencies:
@@ -536,10 +536,10 @@ importers:
     devDependencies:
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/nodejs-tools:
     dependencies:
@@ -567,10 +567,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/npm-tools:
     dependencies:
@@ -601,10 +601,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/overlay:
     dependencies:
@@ -626,10 +626,10 @@ importers:
         version: 0.14.0(vitest@5.1.2)
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/readyup:
     dependencies:
@@ -669,7 +669,7 @@ importers:
         version: 4.0.3
       '@williamthorsen/nmr':
         specifier: 'catalog:'
-        version: 2.4.0(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2)
+        version: 2.4.0(typescript@6.0.3)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2)
       '@williamthorsen/toolbelt.filesystem':
         specifier: 'catalog:'
         version: 0.12.0
@@ -693,10 +693,10 @@ importers:
         version: 6.0.3
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/repo-tools:
     dependencies:
@@ -721,10 +721,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/secret-tools:
     dependencies:
@@ -746,10 +746,10 @@ importers:
         version: 0.9.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/systemd-service:
     dependencies:
@@ -759,10 +759,10 @@ importers:
     devDependencies:
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/tank-redis:
     devDependencies:
@@ -780,10 +780,10 @@ importers:
         version: 12.2.2(bare-buffer@3.7.4)
       vite:
         specifier: 'catalog:'
-        version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+        version: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
 
@@ -1853,10 +1853,6 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@williamthorsen/change-grammar@0.4.1':
-    resolution: {integrity: sha512-31WDuWOLI8iZkwp+BnWU7cm5kk1PF9Zqoe3rmZykJbScqSC6tZVzCyipUod/9QmlfGncLYuEbBsLw/RT0fCT6Q==}
-    engines: {node: '>=24.16.0'}
-
   '@williamthorsen/change-grammar@0.4.2':
     resolution: {integrity: sha512-W+dmHqj7Z9+lsMwzMOPoE9uyd8pC7wrLMQXN0zUsOrPh4tRIB6gGL5zwRidW57ofcZxmt0i92DmHmb9HR4lM2A==}
     engines: {node: '>=24.16.0'}
@@ -1893,10 +1889,6 @@ packages:
         optional: true
       readyup:
         optional: true
-
-  '@williamthorsen/nmr-core@0.16.2':
-    resolution: {integrity: sha512-fh3bRAiePLh3J+IMFiASQbBWHdVkxGhSZg9JpSdREBlZP1htQCDvOlkr21cP+9XfNZ0V2bqQkTsFM+H+3R720A==}
-    engines: {node: '>=24.16.0'}
 
   '@williamthorsen/nmr-core@0.16.5':
     resolution: {integrity: sha512-ZBPZqgfiA/MqspIbhZ1qoT8YlV+cDEPnDXpz/Us3huJLZFH2OWtl+zftJF9tLXLypgOmbLOi4b0z6/SGLetNkA==}
@@ -1943,10 +1935,6 @@ packages:
       vitest:
         optional: true
 
-  '@williamthorsen/toolbelt.arrays@6.4.2':
-    resolution: {integrity: sha512-PnmYJ8Zoh50qNVe1OvhXg+EnI/m0M+oHe5csCnQCNlerWRRghyeHxFYsWrgz9Xg8UfLcnSjVMc0ear5Ag54THA==}
-    engines: {node: '>=24.0.0'}
-
   '@williamthorsen/toolbelt.arrays@7.0.0':
     resolution: {integrity: sha512-dTi2D2kZ2Y1lUhilELaRew7DCEsU6qNr3MMQK+gB2pL343iiO/A21wo+P5eVFgiahMtJno92AJo+x6xQLmbrjw==}
     engines: {node: '>=24.0.0'}
@@ -1959,32 +1947,12 @@ packages:
     resolution: {integrity: sha512-RePgKEhLKQc4+cSQW+io/8EqP9NakBNjR5dNaXmDxsAtMY8Wu4hPGq14w6McbXJwvsCTaTgchwKttkAWiDyPnw==}
     engines: {node: '>=24.0.0'}
 
-  '@williamthorsen/toolbelt.cli@0.8.1':
-    resolution: {integrity: sha512-OZ2xRbMrjfVCwVyV/G5wbpHZEHTohWucMYWsggFk89x4a959yXk+0xu1NVn28+IfE5satyWXeQXBiE4wsSNC8Q==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.datetime@4.1.2':
-    resolution: {integrity: sha512-kiPRSXhfvnaQPoaQr0LyJhbQ0Y+OJpueuVrif/kxfE7VpSi74plo6jSEiv3nNwPNu3lIgUDk6gjsATMORQ9eOA==}
-    engines: {node: '>=24.0.0'}
-
   '@williamthorsen/toolbelt.datetime@5.2.0':
     resolution: {integrity: sha512-EC+mAS2AoPMWXOL2oQWnzrM9wFqh2GTcidRAKCVue8tuuOjv0yPLfRPL0dPU+35Py6YoPjZYP2ds9nc+F7aKvg==}
     engines: {node: '>=24.0.0'}
 
-  '@williamthorsen/toolbelt.errors@0.11.1':
-    resolution: {integrity: sha512-NhtNX5WsDj4Wf9CPFIvXAWACQdgGQtTF4d0mPXKa5BBjN+cIkXlCKykRa77Xhulv2SMbI/y+SuxmIBYCUfij3w==}
-    engines: {node: '>=24.0.0'}
-
   '@williamthorsen/toolbelt.errors@0.11.4':
     resolution: {integrity: sha512-wJ2ds/wysrrmPZeKPXUvKYTAZ3d29d9W4jpNfWrH4r2uF0vE3D/FGbyOItN4rbrfhh4sy9wD3Sgkrqd+bCdZ6A==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.errors@0.9.1':
-    resolution: {integrity: sha512-LxWnTFhxBlM97ZJZ9uCIGP7jdtPxluKjJDAp8CkSCccVMVKY+V5zF2UsXqHwC98w/epoQDX3UZHKpd17u9+v3A==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.filesystem@0.10.1':
-    resolution: {integrity: sha512-yLCU0s7bmYJWyaKhRxHIjOMZe5lO51k7nfi82zGLva0aN2g2xoG4YrAbrOp0PK0/luwYhX2Yqw272E3mprI8Tg==}
     engines: {node: '>=24.0.0'}
 
   '@williamthorsen/toolbelt.filesystem@0.12.0':
@@ -1995,10 +1963,6 @@ packages:
     resolution: {integrity: sha512-Md1z6Of7QD9GjZeVEeKlmcff/uAzVlb1mOdyxB9ndtP1YkDtU3JY/m2ZaK0YTVwGwRXkIG+0HxLzMbTPHOVHnA==}
     engines: {node: '>=24.0.0'}
 
-  '@williamthorsen/toolbelt.guards@4.2.1':
-    resolution: {integrity: sha512-Q30HjPOmMSbOOh/RCeagpyxn+OSf4k5hVAlT8qWPAdSAgDzR1iat8IP2OK/5sXTpN5713Wf5GR2zA9XjW2cgag==}
-    engines: {node: '>=24.0.0'}
-
   '@williamthorsen/toolbelt.guards@4.2.7':
     resolution: {integrity: sha512-zonnfNXeFYOsOf95NXFp/fMROSYp7Wgo9mw86zMkl1VfZtiVNiQTf/cYgFdl7dqknlzjwTMqOhgP8IvhhFLtAw==}
     engines: {node: '>=24.0.0'}
@@ -2007,16 +1971,8 @@ packages:
     resolution: {integrity: sha512-6EO07R17cVGjwFLiBktu5pzjV9X8UVa0ohITC1mRBbRaDJpWU1iLkQse95RE8zsREv1Tfjb072i40tPKcjJwtQ==}
     engines: {node: '>=24.0.0'}
 
-  '@williamthorsen/toolbelt.numbers@7.3.2':
-    resolution: {integrity: sha512-dnKYZ8jEOC9q9aAsr39bs3i+o6A2wW8O3s9s91JJ/P8Breao/dO79uzqeNE+M09fh6LWwOrYSFP3qW6XgD0teg==}
-    engines: {node: '>=24.0.0'}
-
   '@williamthorsen/toolbelt.numbers@9.0.0':
     resolution: {integrity: sha512-+BRYAqkHmZxL0rJbxyH0Pfd0pBif2KvFzW1rWgO4wSxhYq7lBKKgLrxl9Dw/W/n2ibXjndUQmNINcG6Z7TYE0Q==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.objects@4.4.1':
-    resolution: {integrity: sha512-2+80LsqvdhMrVl3XIj7jrdBVCvxnBG9Ymz8o6rPPllIUo+QYL8BrwM1mFpOx71XK7bEef3OVCYUWHI9ZkrEs8A==}
     engines: {node: '>=24.0.0'}
 
   '@williamthorsen/toolbelt.objects@5.0.0':
@@ -2027,16 +1983,8 @@ packages:
     resolution: {integrity: sha512-Ghq5TgFz7vw9DEuy3ttDkGUiKUzcEmsJBW1K7XEaMy541QS2VmSjbRW8OwFCYzzsq2RxJz7nnjTWd9CZrp1Weg==}
     engines: {node: '>=24.0.0'}
 
-  '@williamthorsen/toolbelt.packaging@0.7.1':
-    resolution: {integrity: sha512-nHCDZu620rVqXVpj/TSDyUHjiQlMGC+AgWXQmVUASDXfNT61iGfdRHqyFmWmmB/H6BJO9O+lIWABSjmrZkd+mQ==}
-    engines: {node: '>=24.0.0'}
-
   '@williamthorsen/toolbelt.secrets@0.8.0':
     resolution: {integrity: sha512-cZRv09VkJc9Jgn7SVa6lMViEEFB41ychcHDV2Xd0ndvNU+74Hh0BPhH2ZklPvCJXHi730oQnOh05JaDhBWbZUA==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.sets@3.1.0':
-    resolution: {integrity: sha512-LQDYMoL+qA+ui01VHke2oMLkrcZeaeiC4Do/3Y2AAaIyTU7RpKN2lvc5X5Rph9DF9Ns4+5aEXuVSQ4iWr6Y/+w==}
     engines: {node: '>=24.0.0'}
 
   '@williamthorsen/toolbelt.sets@3.1.1':
@@ -2045,18 +1993,6 @@ packages:
 
   '@williamthorsen/toolbelt.strings@11.0.0':
     resolution: {integrity: sha512-fzoKJVcYJpEUfV6ZNmWvTwTWn4cz8zbyEQYqLac9YIemd1Vt2VhaqHIUh48htpLkGgUELziOEZ5EFZp8s6uoBg==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.strings@8.2.2':
-    resolution: {integrity: sha512-/Cf213JsdRzL1+0WI6DprJ8GBDo2m/PR9k3swBVIa5cIh0ZaHNuNqMyj45eZvc7p2+sm8sk3dIYnG7RlJfxE1Q==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.terminal@0.3.0':
-    resolution: {integrity: sha512-ks9fVSnUW9B6JR+sa126jRK/tWD+aMPhXEYc4Uyqe77Xz1ZDRa53qlqjUZDIW985eE4Kz+vfthQveNa9zV3l3Q==}
-    engines: {node: '>=24.0.0'}
-
-  '@williamthorsen/toolbelt.terminal@0.3.2':
-    resolution: {integrity: sha512-o1KKmDqNFT7eMXbOy6oQlOAky7+0f6YIC1gKKQKAk6LzGGGE1p5x1uanLH6hSENGeIxZhHkUDMTkdQbv/9wCmQ==}
     engines: {node: '>=24.0.0'}
 
   '@williamthorsen/toolbelt.terminal@0.4.0':
@@ -2173,8 +2109,8 @@ packages:
     resolution: {integrity: sha512-J7JAMtFcCrE9/5BtnexA+iyxoZB23YYmY0UHxtAyYMt531pex700+phkJ0ofqczoJAzBYVo10ZivEkKgq/7dSQ==}
     engines: {bare: '>=1.20.0'}
 
-  bare-events@2.10.2:
-    resolution: {integrity: sha512-0ztZmAVHMID0CDy0ubK19kSKm6SmCGkeQbefrl9EIKn/rU6RmbtSMRvxtGaq+1oWyRlZIsQPmLMpotluyOSazg==}
+  bare-events@2.10.3:
+    resolution: {integrity: sha512-FA6flBh37AHHzhKco3xneGIfGYaMiPw1D5mn7SlWkqV/QLLqi46ZOSzULnaiATntxshiB1OAdte+B1bHnIw38Q==}
     peerDependencies:
       bare-abort-controller: '*'
     peerDependenciesMeta:
@@ -2296,10 +2232,6 @@ packages:
   cjs-module-lexer@2.3.0:
     resolution: {integrity: sha512-lmNyBzi6iYiqyrExTctfmjd8tInx+dHu9PBomTfH5RXS53c27JMFJgzNv5TyAnm3PgGf+MLy0+Ws41/HlVxdKQ==}
 
-  cli-truncate@6.1.1:
-    resolution: {integrity: sha512-06p9vyLahLa4zkGcgsGxU6iEkSOiuI4fhCH6Emhe2lPAcoUv73n72DnODsnHA+5wwXGnV0n9M9/qOQJSjYhFhw==}
-    engines: {node: '>=22'}
-
   cli-truncate@6.2.0:
     resolution: {integrity: sha512-5uyZew3nYoDgyltqSI8OER6DuyecorYOSVDAXl9wQ9Y8Re/HaQ/5qP0HmTUOUQqmvtpB+mlsf1gG/FUS3U1gLQ==}
     engines: {node: '>=22'}
@@ -2308,8 +2240,8 @@ packages:
     resolution: {integrity: sha512-BSeNnyus75C4//NQ9gQt1/csTXyo/8Sb+afLAkzAptFuMsod9HFokGNudZpi/oQV73hnVK+sR+5PVRMd+Dr7YQ==}
     engines: {node: '>=12'}
 
-  codeassembly@0.21.0:
-    resolution: {integrity: sha512-1Unr5jNUbXWUx3I/nKgrbVK3LbbDBDOZWkUV2Nhb3OUyORLJsnbWEYsA0gkiS1YiFggPdK0tBbWgofQ0xC/k4A==}
+  codeassembly@0.22.0:
+    resolution: {integrity: sha512-RrZ6u2e1Y4YfArYgKppoBkOHaqT0eOwWTg0n0sPNkoM7eHluEH42a6+iMiuEc+El0saQFUXSb4oshANhYPPf2g==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -2711,8 +2643,8 @@ packages:
   flatbuffers@25.9.23:
     resolution: {integrity: sha512-MI1qs7Lo4Syw0EOzUl0xjs2lsoeqFku44KpngfIduHBYvzm8h2+7K8YMQh1JtVVVrUvhLpNwqVi4DERegUJhPQ==}
 
-  flatted@3.5.0:
-    resolution: {integrity: sha512-H1rcmGe7Uf0PeYcuqKoc+/0+b1QX5QEya1kPyJhx4JnZcQateq0R0MGBi6aHSPuptJ/EtnnP94/saw0M3pOJTw==}
+  flatted@3.5.1:
+    resolution: {integrity: sha512-qzp88St5qssOkS6hnWEvsFqE6SGoQtamMc6ghNo2s2idGn3rvHl/mdmLKQr5egZeVcqHfVCXtPoY+DP0flzPTg==}
 
   foreground-child@3.3.1:
     resolution: {integrity: sha512-gIXjKqtFuWEgzFRJA9WCQeSJLZDjgJUOMCMzxtvFq/37KojM1BFGufqsCy0r4qSQmYLsZYMeyRqzIWOMup03sw==}
@@ -2846,10 +2778,6 @@ packages:
   is-fullwidth-code-point@3.0.0:
     resolution: {integrity: sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg==}
     engines: {node: '>=8'}
-
-  is-fullwidth-code-point@5.1.0:
-    resolution: {integrity: sha512-5XHYaSyiqADb4RnZ1Bdad6cPp8Toise4TzEjcOYDHZkTCbKgiUl7WTUCpNWHuxmDt91wnsZBc9xinNzopv3JMQ==}
-    engines: {node: '>=18'}
 
   is-glob@4.0.3:
     resolution: {integrity: sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg==}
@@ -3222,8 +3150,8 @@ packages:
   node-fetch-native@1.6.7:
     resolution: {integrity: sha512-g9yhqoedzIUm0nTnTqAQvueMPVOuIY16bqgAJJC8XOOubYFNwz6IER9qs0Gq2Xd0+CecCKFjtdDTMA4u4xG06Q==}
 
-  node-releases@2.0.66:
-    resolution: {integrity: sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg==}
+  node-releases@2.0.67:
+    resolution: {integrity: sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg==}
     engines: {node: '>=18'}
 
   normalize-path@3.0.0:
@@ -3265,8 +3193,8 @@ packages:
   onnxruntime-web@1.22.0-dev.20250409-89f8206ba4:
     resolution: {integrity: sha512-0uS76OPgH0hWCPrFKlL8kYVV7ckM7t/36HfbgoFw6Nd0CZVVbQC4PkrR8mBX8LtNUFZO25IQBqV2Hx2ho3FlbQ==}
 
-  openai@7.66.0:
-    resolution: {integrity: sha512-AXfQi48W5iEJkDrIy5eJbrHTQ47bq+3FNkGQ/9IvrZW5Iu3ySRiFooX0EvKbYntNc7QeiMY/GqzaenacsYEjXA==}
+  openai@7.68.0:
+    resolution: {integrity: sha512-39mz1phfi3O0VplxCnHXHnW7BE+yhcveF7RsLEn9s5zEXdhoknrxd56xErTNVj7NbBsuzPIM1YYCUY6zj+a8OQ==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
@@ -3352,13 +3280,13 @@ packages:
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
 
-  playwright-core@1.65.1:
-    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.1:
-    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -3536,10 +3464,6 @@ packages:
 
   slice-ansi@10.0.1:
     resolution: {integrity: sha512-CJKEH3zwVX4bOnE+bFbmh+JK/YMT9VAazqBsVBTesnYKXlNtz6oVmrhNp1jHrxHzscuUkWiKZpzNzFraZcrorg==}
-    engines: {node: '>=22'}
-
-  slice-ansi@9.0.1:
-    resolution: {integrity: sha512-aBY19bn/XA+hKOKX0qL7Z0UfdBsbQvc9hn993U8ALUjzxCvDcuZqLoRXjGJrUARWAlwMnsRVD9sw2AFNOYvalA==}
     engines: {node: '>=22'}
 
   sort-object-keys@2.1.0:
@@ -3788,8 +3712,8 @@ packages:
     resolution: {integrity: sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g==}
     engines: {node: '>=18.12.0'}
 
-  vite@8.4.0:
-    resolution: {integrity: sha512-X2nUJg+9cutlz3hzqyO6p+WTwk9H257DjwAEf9EQYUFrQbDItmetadi9gYmb+l7VDy4r3VXLUnmLTwuPmzejDw==}
+  vite@8.4.1:
+    resolution: {integrity: sha512-2bl8n3+GkKBKQQR8CZC+t+3NvjWCBNh9S0Dbfu7hr7+Jjeg71jcZk7uKF6mo8GZXjIws+Nl6jhvAfHUO320VuQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -4434,8 +4358,8 @@ snapshots:
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
       commander: 15.1.0
-      openai: 7.66.0(undici@8.14.0)(ws@8.23.1)(zod@4.6.7)
-      playwright: 1.65.1
+      openai: 7.68.0(undici@8.14.0)(ws@8.23.1)(zod@4.6.7)
+      playwright: 1.65.2
       re2js: 2.9.1
       tsx: 4.23.15
       zod: 4.6.7
@@ -4756,7 +4680,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@vitest/eslint-plugin@1.6.28(@typescript-eslint/eslint-plugin@8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)(vitest@5.1.2)':
     dependencies:
@@ -4766,7 +4690,7 @@ snapshots:
     optionalDependencies:
       '@typescript-eslint/eslint-plugin': 8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
       typescript: 6.0.3
-      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
@@ -4777,18 +4701,16 @@ snapshots:
     dependencies:
       '@vitest/istanbul-lib-coverage': 2.1.1
 
-  '@vitest/mocker@5.1.2(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.2(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
-
-  '@williamthorsen/change-grammar@0.4.1': {}
 
   '@williamthorsen/change-grammar@0.4.2': {}
 
@@ -4819,17 +4741,6 @@ snapshots:
       - supports-color
       - ts-declaration-location
 
-  '@williamthorsen/nmr-core@0.16.2':
-    dependencies:
-      '@williamthorsen/toolbelt.cli': 0.8.1
-      '@williamthorsen/toolbelt.datetime': 4.1.2
-      '@williamthorsen/toolbelt.errors': 0.9.1
-      '@williamthorsen/toolbelt.filesystem': 0.10.1
-      '@williamthorsen/toolbelt.packaging': 0.7.1
-      '@williamthorsen/toolbelt.terminal': 0.3.0
-      diff: 9.0.0
-      yaml: 2.9.1
-
   '@williamthorsen/nmr-core@0.16.5':
     dependencies:
       '@williamthorsen/toolbelt.cli': 0.14.0
@@ -4841,7 +4752,7 @@ snapshots:
       diff: 9.0.0
       yaml: 2.9.1
 
-  '@williamthorsen/nmr@2.4.0(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2)':
+  '@williamthorsen/nmr@2.4.0(typescript@6.0.3)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@williamthorsen/nmr-core': 0.16.5
       '@williamthorsen/toolbelt.errors': 0.11.4
@@ -4853,8 +4764,8 @@ snapshots:
       unconfig: 7.5.0
     optionalDependencies:
       typescript: 6.0.3
-      vite: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@williamthorsen/readout@0.2.0': {}
 
@@ -4878,12 +4789,7 @@ snapshots:
 
   '@williamthorsen/tank@0.4.0(vitest@5.1.2)':
     optionalDependencies:
-      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
-  '@williamthorsen/toolbelt.arrays@6.4.2':
-    dependencies:
-      '@williamthorsen/toolbelt.guards': 4.2.1
-      '@williamthorsen/toolbelt.numbers': 7.3.2
+      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@williamthorsen/toolbelt.arrays@7.0.0':
     dependencies:
@@ -4901,28 +4807,11 @@ snapshots:
       '@williamthorsen/toolbelt.errors': 0.11.4
       '@williamthorsen/toolbelt.strings': 11.0.0
 
-  '@williamthorsen/toolbelt.cli@0.8.1':
-    dependencies:
-      '@williamthorsen/toolbelt.errors': 0.9.1
-      '@williamthorsen/toolbelt.strings': 8.2.2
-
-  '@williamthorsen/toolbelt.datetime@4.1.2':
-    dependencies:
-      '@williamthorsen/toolbelt.numbers': 7.3.2
-
   '@williamthorsen/toolbelt.datetime@5.2.0':
     dependencies:
       '@williamthorsen/toolbelt.numbers': 9.0.0
 
-  '@williamthorsen/toolbelt.errors@0.11.1': {}
-
   '@williamthorsen/toolbelt.errors@0.11.4': {}
-
-  '@williamthorsen/toolbelt.errors@0.9.1': {}
-
-  '@williamthorsen/toolbelt.filesystem@0.10.1':
-    dependencies:
-      '@williamthorsen/toolbelt.errors': 0.9.1
 
   '@williamthorsen/toolbelt.filesystem@0.12.0':
     dependencies:
@@ -4933,8 +4822,6 @@ snapshots:
       '@williamthorsen/toolbelt.numbers': 9.0.0
       '@williamthorsen/toolbelt.strings': 11.0.0
 
-  '@williamthorsen/toolbelt.guards@4.2.1': {}
-
   '@williamthorsen/toolbelt.guards@4.2.7': {}
 
   '@williamthorsen/toolbelt.nodejs@4.2.5':
@@ -4943,11 +4830,7 @@ snapshots:
       '@williamthorsen/toolbelt.filesystem': 0.12.0
       '@williamthorsen/toolbelt.packaging': 0.10.0
 
-  '@williamthorsen/toolbelt.numbers@7.3.2': {}
-
   '@williamthorsen/toolbelt.numbers@9.0.0': {}
-
-  '@williamthorsen/toolbelt.objects@4.4.1': {}
 
   '@williamthorsen/toolbelt.objects@5.0.0': {}
 
@@ -4956,16 +4839,9 @@ snapshots:
       '@williamthorsen/toolbelt.filesystem': 0.12.0
       '@williamthorsen/toolbelt.objects': 5.0.0
 
-  '@williamthorsen/toolbelt.packaging@0.7.1':
-    dependencies:
-      '@williamthorsen/toolbelt.filesystem': 0.10.1
-      '@williamthorsen/toolbelt.objects': 4.4.1
-
   '@williamthorsen/toolbelt.secrets@0.8.0':
     dependencies:
       '@williamthorsen/toolbelt.errors': 0.11.4
-
-  '@williamthorsen/toolbelt.sets@3.1.0': {}
 
   '@williamthorsen/toolbelt.sets@3.1.1': {}
 
@@ -4974,26 +4850,6 @@ snapshots:
       '@williamthorsen/toolbelt.arrays': 7.0.0
       '@williamthorsen/toolbelt.numbers': 9.0.0
       '@williamthorsen/toolbelt.sets': 3.1.1
-
-  '@williamthorsen/toolbelt.strings@8.2.2':
-    dependencies:
-      '@williamthorsen/toolbelt.arrays': 6.4.2
-      '@williamthorsen/toolbelt.numbers': 7.3.2
-      '@williamthorsen/toolbelt.sets': 3.1.0
-
-  '@williamthorsen/toolbelt.terminal@0.3.0':
-    dependencies:
-      cli-truncate: 6.1.1
-      slice-ansi: 9.0.1
-      string-width: 8.3.0
-      wrap-ansi: 10.0.2
-
-  '@williamthorsen/toolbelt.terminal@0.3.2':
-    dependencies:
-      cli-truncate: 6.2.0
-      slice-ansi: 10.0.1
-      string-width: 9.0.0
-      wrap-ansi: 10.0.2
 
   '@williamthorsen/toolbelt.terminal@0.4.0':
     dependencies:
@@ -5010,7 +4866,7 @@ snapshots:
   '@williamthorsen/toolbelt.vitest@0.14.0(vitest@5.1.2)':
     dependencies:
       '@williamthorsen/toolbelt.objects': 5.0.0
-      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   '@williamthorsen/tsconfig@0.14.1(readyup@packages+readyup)':
     optionalDependencies:
@@ -5114,13 +4970,13 @@ snapshots:
 
   bare-buffer@3.7.4: {}
 
-  bare-events@2.10.2: {}
+  bare-events@2.10.3: {}
 
   bare-fs@4.8.8(bare-buffer@3.7.4):
     dependencies:
-      bare-events: 2.10.2
+      bare-events: 2.10.3
       bare-path: 3.1.3
-      bare-stream: 2.13.4(bare-buffer@3.7.4)(bare-events@2.10.2)
+      bare-stream: 2.13.4(bare-buffer@3.7.4)(bare-events@2.10.3)
       bare-url: 2.5.8
     optionalDependencies:
       bare-buffer: 3.7.4
@@ -5130,14 +4986,14 @@ snapshots:
 
   bare-path@3.1.3: {}
 
-  bare-stream@2.13.4(bare-buffer@3.7.4)(bare-events@2.10.2):
+  bare-stream@2.13.4(bare-buffer@3.7.4)(bare-events@2.10.3):
     dependencies:
       b4a: 1.9.0
       streamx: 2.28.1
       teex: 1.0.1
     optionalDependencies:
       bare-buffer: 3.7.4
-      bare-events: 2.10.2
+      bare-events: 2.10.3
     transitivePeerDependencies:
       - react-native-b4a
 
@@ -5175,7 +5031,7 @@ snapshots:
       baseline-browser-mapping: 2.11.41
       caniuse-lite: 1.0.30001829
       electron-to-chromium: 1.5.496
-      node-releases: 2.0.66
+      node-releases: 2.0.67
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
   buffer-crc32@1.0.0: {}
@@ -5223,11 +5079,6 @@ snapshots:
 
   cjs-module-lexer@2.3.0: {}
 
-  cli-truncate@6.1.1:
-    dependencies:
-      slice-ansi: 9.0.1
-      string-width: 8.3.0
-
   cli-truncate@6.2.0:
     dependencies:
       slice-ansi: 10.0.1
@@ -5239,12 +5090,12 @@ snapshots:
       strip-ansi: 6.0.1
       wrap-ansi: 7.0.0
 
-  codeassembly@0.21.0(esbuild@0.28.2):
+  codeassembly@0.22.0(esbuild@0.28.2):
     dependencies:
-      '@williamthorsen/change-grammar': 0.4.1
-      '@williamthorsen/nmr-core': 0.16.2
-      '@williamthorsen/toolbelt.errors': 0.11.1
-      '@williamthorsen/toolbelt.terminal': 0.3.2
+      '@williamthorsen/change-grammar': 0.4.2
+      '@williamthorsen/nmr-core': 0.16.5
+      '@williamthorsen/toolbelt.errors': 0.11.4
+      '@williamthorsen/toolbelt.terminal': 0.4.0
       yaml: 2.9.1
       zod: 4.6.7
     optionalDependencies:
@@ -5659,7 +5510,7 @@ snapshots:
 
   events-universal@1.0.1:
     dependencies:
-      bare-events: 2.10.2
+      bare-events: 2.10.3
     transitivePeerDependencies:
       - bare-abort-controller
 
@@ -5695,12 +5546,12 @@ snapshots:
   flat-cache@6.1.23:
     dependencies:
       cacheable: 2.5.0
-      flatted: 3.5.0
+      flatted: 3.5.1
       hookified: 1.15.1
 
   flatbuffers@25.9.23: {}
 
-  flatted@3.5.0: {}
+  flatted@3.5.1: {}
 
   foreground-child@3.3.1:
     dependencies:
@@ -5811,10 +5662,6 @@ snapshots:
   is-extglob@2.1.1: {}
 
   is-fullwidth-code-point@3.0.0: {}
-
-  is-fullwidth-code-point@5.1.0:
-    dependencies:
-      get-east-asian-width: 1.7.0
 
   is-glob@4.0.3:
     dependencies:
@@ -6186,7 +6033,7 @@ snapshots:
 
   node-fetch-native@1.6.7: {}
 
-  node-releases@2.0.66: {}
+  node-releases@2.0.67: {}
 
   normalize-path@3.0.0: {}
 
@@ -6234,7 +6081,7 @@ snapshots:
       platform: 1.3.6
       protobufjs: 7.6.6
 
-  openai@7.66.0(undici@8.14.0)(ws@8.23.1)(zod@4.6.7):
+  openai@7.68.0(undici@8.14.0)(ws@8.23.1)(zod@4.6.7):
     optionalDependencies:
       undici: 8.14.0
       ws: 8.23.1
@@ -6297,11 +6144,11 @@ snapshots:
 
   platform@1.3.6: {}
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.65.2: {}
 
-  playwright@1.65.1:
+  playwright@1.65.2:
     dependencies:
-      playwright-core: 1.65.1
+      playwright-core: 1.65.2
 
   pluralize@8.0.0: {}
 
@@ -6527,11 +6374,6 @@ snapshots:
     dependencies:
       ansi-styles: 7.0.0
       string-width: 8.3.0
-
-  slice-ansi@9.0.1:
-    dependencies:
-      ansi-styles: 6.2.3
-      is-fullwidth-code-point: 5.1.0
 
   sort-object-keys@2.1.0: {}
 
@@ -6874,7 +6716,7 @@ snapshots:
 
   verkit@0.5.0: {}
 
-  vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1):
+  vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -6890,10 +6732,10 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -6904,7 +6746,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
-      vite: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.4

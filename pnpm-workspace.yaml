@@ -35,7 +35,7 @@ catalog:
   esbuild: 0.28.2
   kokoro-js: 1.2.1
   typescript: 6.0.3
-  vite: 8.4.0
+  vite: 8.4.1
   vitest: 5.1.2
   ws: 8.23.1
   yaml: 2.9.1

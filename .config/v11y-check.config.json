@@ -140,6 +140,18 @@
         "id": "1251117",
         "reason": "Added by v11y sync at 2026-12-02 04:22:05 UTC",
         "url": "https://github.com/advisories/GHSA-72fp-85cc-g945"
+      },
+      {
+        "addedAt": "2026-12-03T04:19:19.401Z",
+        "id": "1251319",
+        "reason": "Added by v11y sync at 2026-12-03 04:19:19 UTC",
+        "url": "https://github.com/advisories/GHSA-xm6h-2993-3ch9"
+      },
+      {
+        "addedAt": "2026-12-03T04:19:19.401Z",
+        "id": "1251320",
+        "reason": "Added by v11y sync at 2026-12-03 04:19:19 UTC",
+        "url": "https://github.com/advisories/GHSA-9hmx-4f52-v64x"
       }
     ]
   },
