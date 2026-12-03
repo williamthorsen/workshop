@@ -36,7 +36,7 @@ describe('thor-demo voice setup', () => {
       ['hf', 'download'],
       ['hf', 'download'],
       ['ffmpeg', '-nostdin'],
-      ['python', '-m'],
+      ['python', '-c'],
     ]);
 
     const server = machine.readCalls().at(-1);

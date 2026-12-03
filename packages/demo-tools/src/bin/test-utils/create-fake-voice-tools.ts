@@ -68,7 +68,7 @@ export function buildVoiceConfig({ model, sampling }: VoiceConfigOptions = {}): 
 /**
  * Creates a machine whose home has a machine configuration with a `voice` section and a reference recording, and
  * whose `PATH` holds fake `afplay`, `ffmpeg`, `swiftc`, and `uv`. The fake `uv venv` writes a fake `python` and `hf`
- * into the virtual environment, the fake `python -m mlx_audio.server` serves the speech endpoint, and the fake
+ * into the virtual environment, the fake `python` serves the speech endpoint, and the fake
  * `swiftc` writes a fake recorder. Each fake appends its call to a
  * log. `NODE_OPTIONS` makes `thor-demo` report Apple Silicon whatever the host.
  */
