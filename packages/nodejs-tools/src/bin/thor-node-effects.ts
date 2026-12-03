@@ -1,13 +1,13 @@
 import type { findPackageManagerPin, listStrandedAsdfShims } from '@williamthorsen/toolbelt.nodejs/candidate';
 
 import type { resolvePnpmProvider } from './resolvePnpmProvider.ts';
-import type { PruneModulesEffects } from './runPruneModules.ts';
+import type { RmModulesEffects } from './runRmModules.ts';
 
 /** What running `pnpm --version` produced: the version that it printed, or why it produced none. */
 export type PnpmVersionResult = { readonly failure: string } | { readonly version: string };
 
 /** The effects deferred to the entry point, which keeps the runner free of I/O. */
-export interface ThorNodeEffects extends PruneModulesEffects {
+export interface ThorNodeEffects extends RmModulesEffects {
   /** The working directory, from which the pin and the `.tool-versions` lookups ascend. */
   readonly cwd: string;
   /** The path of the node binary running the command, from which its asdf install is read. */

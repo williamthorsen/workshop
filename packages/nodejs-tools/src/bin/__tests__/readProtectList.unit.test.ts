@@ -41,26 +41,16 @@ describe(readProtectList, () => {
   it('reads and parses an existing file', () => {
     using tree = createTempTree({ 'list.txt': '~/repos/keep\n' });
 
-    expect(readProtectList({ explicit: true, filePath: tree.resolve('list.txt'), homeDir: HOME })).toStrictEqual({
+    expect(readProtectList({ filePath: tree.resolve('list.txt'), homeDir: HOME })).toStrictEqual({
       entries: [{ glob: '/Users/me/repos/keep', pattern: '~/repos/keep' }],
-      found: true,
     });
   });
 
-  it('treats a missing default file as an empty list', () => {
-    using tree = createTempTree({});
-
-    expect(readProtectList({ explicit: false, filePath: tree.resolve('absent.txt'), homeDir: HOME })).toStrictEqual({
-      entries: [],
-      found: false,
-    });
-  });
-
-  it('rejects a missing file that the user named', async () => {
+  it('rejects a missing file', async () => {
     using tree = createTempTree({});
     const filePath = tree.resolve('absent.txt');
 
-    const error = await captureError(UsageError, () => readProtectList({ explicit: true, filePath, homeDir: HOME }));
+    const error = await captureError(UsageError, () => readProtectList({ filePath, homeDir: HOME }));
 
     expect(error.message).toBe(`Protect-list not found: ${filePath}`);
   });
@@ -69,7 +59,7 @@ describe(readProtectList, () => {
     using tree = createTempTree({ 'dir/.keep': '' });
     const filePath = tree.resolve('dir');
 
-    const error = await captureError(UsageError, () => readProtectList({ explicit: false, filePath, homeDir: HOME }));
+    const error = await captureError(UsageError, () => readProtectList({ filePath, homeDir: HOME }));
 
     expect(error.message).toMatch(new RegExp(`^Cannot read protect-list ${filePath}: `));
   });

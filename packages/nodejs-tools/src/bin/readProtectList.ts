@@ -36,35 +36,30 @@ export interface ProtectEntry {
 
 export interface ProtectList {
   readonly entries: readonly ProtectEntry[];
-  /** Whether the file exists. */
-  readonly found: boolean;
 }
 
 /**
- * Reads a protect-list file. A missing file yields no entries when it is the default path and is a usage error when
- * the caller named it, since a mistyped path would otherwise remove every protection.
+ * Reads a protect-list file. A missing file is a usage error, since a mistyped path would otherwise remove every
+ * protection.
  *
  * @internal
  */
 export function readProtectList(options: ReadProtectListOptions): ProtectList {
-  const { explicit, filePath, homeDir } = options;
+  const { filePath, homeDir } = options;
 
   let text: string;
   try {
     text = fs.readFileSync(filePath, 'utf8');
   } catch (error) {
-    if (isNotFoundError(error) && !explicit) return { entries: [], found: false };
     if (isNotFoundError(error)) throw new UsageError(`Protect-list not found: ${filePath}`, { cause: error });
 
     throw new UsageError(`Cannot read protect-list ${filePath}: ${describeError(error)}`, { cause: error });
   }
 
-  return { entries: parseProtectList(text, homeDir), found: true };
+  return { entries: parseProtectList(text, homeDir) };
 }
 
 export interface ReadProtectListOptions {
-  /** Whether the user named the file, rather than it being the default path. */
-  readonly explicit: boolean;
   readonly filePath: string;
   readonly homeDir: string;
 }
