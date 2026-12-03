@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2026-12-03
+
+### 🎉 Features
+
+- 🚨 **Breaking:** Replaces `thor-node prune-modules` with `thor-node rm-modules [path]`, which deletes every `node_modules` directory under `path` without asking, reports what it would delete under `--dry-run`, deletes the lockfiles in `path` itself under `--with-lockfile`, and keeps directories by protect-list or recent activity only when `--protect-list` or `--active-days` is passed. (#1033)
+- Makes `thor-node rm-modules` keep every `node_modules` directory that contains files tracked by git, such as a committed test fixture, and report it with the `tracked` status. (#1033)
+
+### 🧪 Tests
+
+- Splits `run.unit.test.ts` by subcommand into `run.asdf-shims.unit.test.ts` and `run.pnpm.unit.test.ts`, with the asdf fixtures that the three files share in `test-utils/buildAsdfEffects.ts`, which brings each file under the `max-lines` limit. (#1031)
+
 ## 0.4.2 — 2026-11-22
 
 ### 📦 Dependencies

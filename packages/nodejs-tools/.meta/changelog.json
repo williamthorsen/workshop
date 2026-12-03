@@ -1,5 +1,40 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-03",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Replaces `thor-node prune-modules` with `thor-node rm-modules [path]`, which deletes every `node_modules` directory under `path` without asking, reports what it would delete under `--dry-run`, deletes the lockfiles in `path` itself under `--with-lockfile`, and keeps directories by protect-list or recent activity only when `--protect-list` or `--active-days` is passed. (#1033)",
+            "breaking": true,
+            "migration": "Replace `thor-node prune-modules --apply` with `thor-node rm-modules ~/repos --protect-list ~/.config/thor-node/protected-node-modules.txt --active-days 30`, add `--dry-run` to each call that omitted `--apply`, and in `--json` output read `path` in place of `root` and `protectList` as a path string or null, because `rm-modules` searches the working directory by default, deletes without asking, and reads a protect-list only when `--protect-list` names one.",
+            "hash": "058a1dceb9dc8516a7948db98e671c20859a908c",
+            "entry": 1
+          },
+          {
+            "description": "Makes `thor-node rm-modules` keep every `node_modules` directory that contains files tracked by git, such as a committed test fixture, and report it with the `tracked` status. (#1033)",
+            "hash": "058a1dceb9dc8516a7948db98e671c20859a908c",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "🧪 Tests",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Splits `run.unit.test.ts` by subcommand into `run.asdf-shims.unit.test.ts` and `run.pnpm.unit.test.ts`, with the asdf fixtures that the three files share in `test-utils/buildAsdfEffects.ts`, which brings each file under the `max-lines` limit. (#1031)",
+            "hash": "e7c61a09c0aea21a6cddc4535a86c6031482046c",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.2",
     "date": "2026-11-22",
     "sections": [
