@@ -21,6 +21,7 @@ import {
   assertProfileNotUnderived,
   composeProfileEntry,
   resolveDefaultProfile,
+  resolveProfileFacts,
   type WorkOverrides,
   writeProfileRecord,
 } from './profiles.ts';
@@ -106,7 +107,9 @@ export async function launchProfile(
   requireCommand(invocation, 'pgrep');
   requireCommand(invocation, 'lsof');
 
-  const port = resolvePort(invocation, options.port);
+  // Only a named profile records a port, and reading a derived profile's facts would probe its branch for staleness
+  const recordedPort = invocation.origin === 'named' ? resolveProfileFacts(invocation, profileDir).port : undefined;
+  const port = resolvePort(invocation, options.port, recordedPort);
   const browser = resolveBrowserName(invocation, options.browser);
   const browserApp = resolveBrowserApp(invocation, browser);
 

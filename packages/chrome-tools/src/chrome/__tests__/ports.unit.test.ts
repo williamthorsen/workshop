@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { derivePort, HASH_PORT_RANGE } from '../ports.ts';
+import { DEFAULT_PORT, derivePort, HASH_PORT_RANGE, resolvePort } from '../ports.ts';
+import { makeFakeThorChrome } from '../test-utils/fake-thor-chrome.ts';
 
 describe(derivePort, () => {
   it.each([
@@ -35,5 +36,17 @@ describe(derivePort, () => {
   it('does not read a digit-led repository name as a ticket', () => {
     expect(derivePort('main', '701-widgets')).toBe(36_972);
     expect(derivePort('42', '701-widgets')).toBe(20_042);
+  });
+});
+
+describe(resolvePort, () => {
+  it('prefers the given port, then the recorded one, then the derived one, then the default', () => {
+    const invocation = makeFakeThorChrome().makeInvocation();
+    invocation.work = { branch: '321', repo: 'widget', repoDir: undefined };
+    expect(resolvePort(invocation, '9444', 9333)).toBe('9444');
+    expect(resolvePort(invocation, undefined, 9333)).toBe('9333');
+    expect(resolvePort(invocation, undefined, undefined)).toBe('20321');
+    invocation.work = { branch: undefined, repo: undefined, repoDir: undefined };
+    expect(resolvePort(invocation, undefined, undefined)).toBe(DEFAULT_PORT);
   });
 });

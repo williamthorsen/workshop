@@ -17,6 +17,20 @@ describe('status', () => {
     expect(fs.existsSync(`${fake.profilesDir}/widget-321`)).toBe(false);
   });
 
+  it("reports a stopped named profile's recorded port from a worktree that derives another", async () => {
+    const fake = makeFakeThorChrome({ results: { 'git branch --show-current': { stdout: 'main\n' } } });
+    fake.makeProfile('shared', { origin: 'named', port: '9333' });
+    await expect(run(fake, ['status', 'shared'])).resolves.toBe(0);
+    expect(fake.captured.stdout()).toBe('shared: stopped, endpoint http://127.0.0.1:9333\n');
+  });
+
+  it("prefers --port to a named profile's recorded port", async () => {
+    const fake = makeFakeThorChrome();
+    fake.makeProfile('shared', { origin: 'named', port: '9333' });
+    await expect(run(fake, ['status', 'shared', '--port', '9444'])).resolves.toBe(0);
+    expect(fake.captured.stdout()).toBe('shared: stopped, endpoint http://127.0.0.1:9444\n');
+  });
+
   it("reports the running browser's port in place of the derived one", async () => {
     const fake = makeFakeThorChrome({
       results: {

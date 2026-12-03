@@ -286,6 +286,26 @@ describe('launch', () => {
       );
     });
 
+    it("reuses a named profile's recorded port from a worktree that derives another", async () => {
+      const fake = makeLaunchFake({ results: { 'git branch --show-current': { stdout: 'main\n' } } });
+      fake.makeProfile('shared', { origin: 'named', port: '9333' });
+      await expect(run(fake, ['--profile', 'shared'])).resolves.toBe(0);
+      expect(fake.captured.stdout()).toContain("profile 'shared' on port 9333");
+      expect(fs.readFileSync(`${fake.profilesDir}/shared/.thor-chrome.record`, 'utf8')).toBe(
+        'origin=named\nport=9333\n',
+      );
+    });
+
+    it("overrides a named profile's recorded port with --port and records the new one", async () => {
+      const fake = makeLaunchFake();
+      fake.makeProfile('shared', { origin: 'named', port: '9333' });
+      await expect(run(fake, ['--profile', 'shared', '--port', '9444'])).resolves.toBe(0);
+      expect(fake.captured.stdout()).toContain("profile 'shared' on port 9444");
+      expect(fs.readFileSync(`${fake.profilesDir}/shared/.thor-chrome.record`, 'utf8')).toBe(
+        'origin=named\nport=9444\n',
+      );
+    });
+
     it('derives the profile and port from --repo and --branch where git resolves nothing, recording no directory', async () => {
       const outside = makeLaunchFake({
         results: { 'git branch': { status: 128 }, 'git rev-parse': { status: 128 } },

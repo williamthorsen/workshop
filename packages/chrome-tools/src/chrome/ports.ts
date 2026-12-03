@@ -48,11 +48,13 @@ export function derivePort(branch: string, repo: string | undefined): number {
 }
 
 /**
- * Returns the port that a launch would use: the one given on the command line, already validated, else the one derived
- * from the working context's repository and branch, else the default when no branch resolved.
+ * Returns the port that a launch would use: the one given on the command line, already validated, else the one that a
+ * named profile recorded at its last launch, else the one derived from the working context's repository and branch,
+ * else the default when no branch resolved.
  */
-export function resolvePort(invocation: Invocation, given: string | undefined): string {
+export function resolvePort(invocation: Invocation, given: string | undefined, recorded: number | undefined): string {
   if (given !== undefined) return given;
+  if (recorded !== undefined) return String(recorded);
   const { branch, repo } = invocation.work;
   if (branch === undefined) return DEFAULT_PORT;
   return String(derivePort(branch, repo));
