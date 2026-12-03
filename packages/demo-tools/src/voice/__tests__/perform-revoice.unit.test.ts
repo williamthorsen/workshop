@@ -22,7 +22,7 @@ const MANIFEST = {
 const NO_GAP = { demoDir: '/demo', extraGapMs: 0 };
 
 describe(performRevoice, () => {
-  it('runs the stages in order with the proxy URL in the environment, then stops the server and the proxy', async () => {
+  it('runs the voice stage against the proxy, then the later stages without it', async () => {
     using home = createVoiceHome();
     const harness = createHarness({ exitCodes: [0, 0, 0] });
 
@@ -32,11 +32,33 @@ describe(performRevoice, () => {
     expect(harness.stages.map(({ args }) => args)).toStrictEqual(STAGES);
     for (const stage of harness.stages) {
       expect(stage).toMatchObject({ bin: '/repo/aidemo.mjs', cwd: '/repo', env: { PATH: '/bin' } });
-      expect(stage.env['AIDEMO_OPENAI_BASE_URL']).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/v1$/);
     }
+    expect(harness.stages[0]?.env['AIDEMO_OPENAI_BASE_URL']).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/v1$/);
+    expect(harness.stages.slice(1).map(({ env }) => env['AIDEMO_OPENAI_BASE_URL'])).toStrictEqual([
+      undefined,
+      undefined,
+    ]);
     expect(harness.launches).toHaveLength(1);
+  });
+
+  it('stops the server and the proxy before the captions stage starts', async () => {
+    using home = createVoiceHome();
+    let stopsAtCaptions: number | undefined;
+    let proxyAtCaptions: boolean | undefined;
+    const harness = createHarness({
+      exitCodes: [0, 0, 0],
+      onStage: async (stage, current) => {
+        if (stage.args[0] !== 'captions') return;
+        stopsAtCaptions = current.stopCount();
+        proxyAtCaptions = await isProxyAnswering(current);
+      },
+    });
+
+    await performRevoice(buildRequest(home), harness.effects);
+
+    expect(stopsAtCaptions).toBe(1);
+    expect(proxyAtCaptions).toBe(false);
     expect(harness.stopCount()).toBe(1);
-    await expect(isProxyAnswering(harness)).resolves.toBe(false);
   });
 
   it('loads the model with a first speech request to the server before the first stage', async () => {
@@ -76,20 +98,30 @@ describe(performRevoice, () => {
     expect(harness.stages).toStrictEqual([]);
   });
 
-  it('stops at a stage that exits non-zero, naming the stage and the log, and stops the server and the proxy', async () => {
+  it('stops at a voice stage that exits non-zero, naming the stage and the log, and stops the server and the proxy', async () => {
     using home = createVoiceHome();
-    const harness = createHarness({ exitCodes: [0, 4] });
+    const harness = createHarness({ exitCodes: [4] });
 
     const outcome = await performRevoice(buildRequest(home), harness.effects);
 
     expect(outcome).toStrictEqual({
       ok: false,
       exitCode: 4,
-      message: `aidemo captions exited with code 4; the voice-clone server's log is ${home.resolve('logs/server.log')}`,
+      message: `aidemo voice exited with code 4; the voice-clone server's log is ${home.resolve('logs/server.log')}`,
     });
-    expect(harness.stages.map(({ args }) => args[0])).toStrictEqual(['voice', 'captions']);
+    expect(harness.stages.map(({ args }) => args[0])).toStrictEqual(['voice']);
     expect(harness.stopCount()).toBe(1);
     await expect(isProxyAnswering(harness)).resolves.toBe(false);
+  });
+
+  it('stops at a later stage that exits non-zero, naming the stage', async () => {
+    using home = createVoiceHome();
+    const harness = createHarness({ exitCodes: [0, 4] });
+
+    const outcome = await performRevoice(buildRequest(home), harness.effects);
+
+    expect(outcome).toStrictEqual({ ok: false, exitCode: 4, message: 'aidemo captions exited with code 4' });
+    expect(harness.stages.map(({ args }) => args[0])).toStrictEqual(['voice', 'captions']);
   });
 
   it('names the text that the proxy refused when a stage fails after a refusal', async () => {
@@ -149,7 +181,7 @@ describe(performRevoice, () => {
     expect(harness.stopCount()).toBe(1);
   });
 
-  it('stops the server and the proxy when a stage throws', async () => {
+  it('stops the server and the proxy when the voice stage throws', async () => {
     using home = createVoiceHome();
     const harness = createHarness({ exitCodes: [new Error('spawn failed')] });
 
@@ -181,7 +213,7 @@ interface HarnessOptions {
   readonly exitCodes: readonly (Error | number)[];
   readonly firstSpeech?: FirstSpeechOutcome;
   /** Runs when a stage starts, before it exits. */
-  readonly onStage?: (stage: AidemoStage) => void;
+  readonly onStage?: (stage: AidemoStage, harness: Harness) => Promise<void> | void;
   /** Text that the first stage asks the proxy to speak before it exits. */
   readonly speak?: string;
   readonly startResult?: StartVoiceServerResult;
@@ -194,7 +226,7 @@ function buildRequest(home: TempTree, gap: { demoDir: string; extraGapMs: number
     cwd: '/repo',
     ...gap,
     env: { PATH: '/bin' },
-    stages: STAGES,
+    laterStages: STAGES.slice(1),
     take: { kind: 'notice', message: 'not archived' },
     voice: {
       home: home.dir,
@@ -203,6 +235,7 @@ function buildRequest(home: TempTree, gap: { demoDir: string; extraGapMs: number
       referenceTranscript: '/ref.txt',
       sampling: {},
     },
+    voiceStage: STAGES[0],
   };
 }
 
@@ -221,7 +254,7 @@ function createHarness({ exitCodes, firstSpeech, onStage, speak, startResult }: 
     return Promise.resolve();
   }
 
-  return {
+  const harness: Harness = {
     effects: {
       report: () => {},
       requestFirstSpeech: (request) => {
@@ -232,7 +265,7 @@ function createHarness({ exitCodes, firstSpeech, onStage, speak, startResult }: 
       runStage: async (stage) => {
         events.push('stage');
         stages.push(stage);
-        onStage?.(stage);
+        await onStage?.(stage, harness);
         if (speak !== undefined && stages.length === 1) await postSpeech(stage, speak);
         const exitCode = exitCodes[stages.length - 1];
         if (exitCode === undefined) throw new Error(`no exit code scripted for stage ${stages.length}`);
@@ -252,6 +285,7 @@ function createHarness({ exitCodes, firstSpeech, onStage, speak, startResult }: 
     stages,
     stopCount: () => stops,
   };
+  return harness;
 }
 
 /** Creates a voice home containing the profile files that the speech proxy reads. */
@@ -259,7 +293,7 @@ function createVoiceHome(): TempTree {
   return createTempTree({ 'profile/reference.wav': 'RIFF', 'profile/transcript.txt': 'Hello there.\n' });
 }
 
-/** Reports whether the proxy of the first stage still accepts connections. */
+/** Reports whether the proxy named in the voice stage's environment still accepts connections. */
 async function isProxyAnswering({ stages }: Harness): Promise<boolean> {
   const baseUrl = stages[0]?.env['AIDEMO_OPENAI_BASE_URL'];
   if (baseUrl === undefined) throw new Error('no stage ran');
