@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 import { captureError } from '@williamthorsen/toolbelt.testing';
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
@@ -41,26 +43,31 @@ describe(readProtectList, () => {
   it('reads and parses an existing file', () => {
     using tree = createTempTree({ 'list.txt': '~/repos/keep\n' });
 
-    expect(readProtectList({ explicit: true, filePath: tree.resolve('list.txt'), homeDir: HOME })).toStrictEqual({
+    expect(readProtectList({ filePath: tree.resolve('list.txt'), homeDir: HOME })).toStrictEqual({
       entries: [{ glob: '/Users/me/repos/keep', pattern: '~/repos/keep' }],
-      found: true,
     });
   });
 
-  it('treats a missing default file as an empty list', () => {
-    using tree = createTempTree({});
+  it('adds the glob with its leading directories resolved through a symlink', () => {
+    using tree = createTempTree({ 'real/repos/.keep': '' });
+    tree.symlink('linked', tree.resolve('real/repos'));
+    tree.write('list.txt', `${tree.resolve('linked')}/*.live\n`);
+    const realRepos = fs.realpathSync(tree.resolve('real/repos'));
 
-    expect(readProtectList({ explicit: false, filePath: tree.resolve('absent.txt'), homeDir: HOME })).toStrictEqual({
-      entries: [],
-      found: false,
-    });
+    expect(readProtectList({ filePath: tree.resolve('list.txt'), homeDir: HOME }).entries).toStrictEqual([
+      {
+        glob: `${tree.resolve('linked')}/*.live`,
+        pattern: `${tree.resolve('linked')}/*.live`,
+        resolvedGlob: `${realRepos}/*.live`,
+      },
+    ]);
   });
 
-  it('rejects a missing file that the user named', async () => {
+  it('rejects a missing file', async () => {
     using tree = createTempTree({});
     const filePath = tree.resolve('absent.txt');
 
-    const error = await captureError(UsageError, () => readProtectList({ explicit: true, filePath, homeDir: HOME }));
+    const error = await captureError(UsageError, () => readProtectList({ filePath, homeDir: HOME }));
 
     expect(error.message).toBe(`Protect-list not found: ${filePath}`);
   });
@@ -69,7 +76,7 @@ describe(readProtectList, () => {
     using tree = createTempTree({ 'dir/.keep': '' });
     const filePath = tree.resolve('dir');
 
-    const error = await captureError(UsageError, () => readProtectList({ explicit: false, filePath, homeDir: HOME }));
+    const error = await captureError(UsageError, () => readProtectList({ filePath, homeDir: HOME }));
 
     expect(error.message).toMatch(new RegExp(`^Cannot read protect-list ${filePath}: `));
   });

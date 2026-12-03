@@ -3,7 +3,7 @@ import { type ReadoutData, serializeReadout } from '@williamthorsen/readout';
 /** The name of corepack, as a command and as an npm package. */
 export const COREPACK = 'corepack';
 
-/** The exit code of a run that failed, such as a deletion that did not complete or a declined confirmation. */
+/** The exit code of a run that failed, such as a deletion that did not complete. */
 export const EXIT_FAILED = 1;
 
 /** The exit code of a check that found something to fix. */

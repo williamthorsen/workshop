@@ -1,3 +1,4 @@
+import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { run } from '../run.ts';
@@ -18,25 +19,23 @@ describe(run, () => {
       expect(stdout).toContain('Exit codes:');
       expect(stdout).toContain('asdf-shims');
       expect(stdout).toContain('pnpm');
-      expect(stdout).toContain('prune-modules');
+      expect(stdout).toContain('rm-modules');
+      expect(stdout).not.toContain('prune');
     });
 
-    it('prints the prune-modules help with its flags, protect-list, and exit codes', async () => {
-      const { exitCode, stdout } = await runWithBuffers(['prune-modules', '--help'], buildThorNodeEffects());
+    it('prints the rm-modules help with its flags, protect-list, lockfiles, and exit codes', async () => {
+      const { exitCode, stdout } = await runWithBuffers(['rm-modules', '--help'], buildThorNodeEffects());
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain('Usage: thor-node prune-modules');
-      for (const flag of [
-        '--active-days',
-        '--apply',
-        '--no-active-guard',
-        '--no-confirm',
-        '--protect-list',
-        '--root',
-      ]) {
+      expect(stdout).toContain('Usage: thor-node rm-modules');
+      for (const flag of ['--active-days', '--dry-run', '--protect-list', '--with-lockfile']) {
         expect(stdout).toContain(flag);
       }
-      expect(stdout).toContain('~/.config/thor-node/protected-node-modules.txt');
+      for (const removed of ['prune-modules', '--root', '--apply', '--no-confirm', '--no-active-guard']) {
+        expect(stdout).not.toContain(removed);
+      }
+      expect(stdout).toContain('tracked by git is always kept');
+      expect(stdout).toContain('bun.lockb');
       expect(stdout).toContain('It exits 0 when it completes');
     });
 
@@ -57,7 +56,7 @@ describe(run, () => {
       expect(stdout).toContain('asdf reshim nodejs');
     });
 
-    it.each([['asdf-shims'], ['pnpm'], ['prune-modules']])(
+    it.each([['asdf-shims'], ['pnpm'], ['rm-modules']])(
       'documents --json and its fields in the %s help',
       async (command) => {
         const { stdout } = await runWithBuffers([command, '--help'], buildThorNodeEffects());
@@ -98,6 +97,7 @@ describe(run, () => {
     it.each([
       [[], 'thor-node: A command is required.'],
       [['frobnicate'], 'thor-node: Unknown command: frobnicate'],
+      [['prune-modules'], 'thor-node: Unknown command: prune-modules'],
       [['--frobnicate'], 'thor-node: Unknown option: --frobnicate'],
     ])('exits 2 pointing at the root help: %o', async (args, message) => {
       await expect(runWithBuffers(args, buildThorNodeEffects())).resolves.toStrictEqual({
@@ -112,11 +112,17 @@ describe(run, () => {
     it.each([
       [['asdf-shims'], { listStrandedShims: throwBug }],
       [['pnpm'], { findPin: throwBug }],
-      [['prune-modules', '--apply'], { isStdinTty: throwBug }],
     ])('lets it propagate from %o', async (args, override) => {
       const effects: ThorNodeEffects = { ...buildAsdfEffects(), ...override };
 
       await expect(runWithBuffers(args, effects)).rejects.toBe(BUG);
+    });
+
+    it('lets it propagate from rm-modules', async () => {
+      using tree = createTempTree({ 'project/node_modules/pkg/index.js': '' });
+      const effects = buildThorNodeEffects({ cwd: tree.resolve('project'), findTrackedFiles: throwBug });
+
+      await expect(runWithBuffers(['rm-modules'], effects)).rejects.toBe(BUG);
     });
   });
 });

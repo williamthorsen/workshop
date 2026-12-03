@@ -1,9 +1,11 @@
+import path from 'node:path';
+
 import type { ReadoutData } from '@williamthorsen/readout';
 import { createCli, type FlagDefinition, runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { renderAsdfShimsText, resolveAsdfShimsExitCode, runAsdfShims } from './runAsdfShims.ts';
 import { renderPnpmText, resolvePnpmExitCode, runPnpm } from './runPnpm.ts';
-import { DEFAULT_PROTECT_LIST, DEFAULT_ROOT, parseActiveDays, runPruneModules } from './runPruneModules.ts';
+import { LOCKFILES, parseActiveDays, runRmModules } from './runRmModules.ts';
 import type { ThorNodeEffects } from './thor-node-effects.ts';
 import { PNPM, type RenderedText, serializeResult } from './thor-node-result.ts';
 
@@ -15,9 +17,8 @@ const JSON_FLAG = {
 const { defineCommand, defineGroup } = createCli<ThorNodeEffects>();
 
 const EXIT_CODES = `Exit codes:
-  0  A check found nothing to fix, or prune-modules completed
-  1  A check found something to fix, prune-modules failed to delete a directory or was declined, or thor-node hit an
-     internal error
+  0  A check found nothing to fix, or rm-modules completed
+  1  A check found something to fix, rm-modules failed to delete an entry, or thor-node hit an internal error
   2  Usage or validation error
   3  The command does not apply; the reason is on stderr`;
 
@@ -57,40 +58,48 @@ match; and 3, with the reason on stderr, when no pin is in reach or the pin name
 and path, with the fields of that kind), pin (manifestPath, dir, version), version, failure, reason, and repairs. A
 field that does not apply is null, and the exit codes do not change.`;
 
-const PRUNE_MODULES_DESCRIPTION = `Find every node_modules directory under a root and report, or with --apply delete, each one that the
-protect-list does not match and that is not recently active. The scan follows no symlinks and does not search
-inside a node_modules directory, and nothing outside the matched node_modules trees is touched. Without --apply,
-nothing is deleted.`;
+const PATH_OPERAND = {
+  name: 'path',
+  description: 'The directory to search; the working directory when omitted',
+  optional: true,
+} as const;
 
-const PRUNE_MODULES_EPILOG = `Protect-list: ~/${DEFAULT_PROTECT_LIST} unless --protect-list names another file. A missing
-default file protects nothing; a missing named file is an error. One glob per line (*, **, ?), absolute or
-starting with ~, with # comments. A pattern protects every node_modules whose parent directory it matches or lies
-beneath a directory that it matches:
+const RM_MODULES_DESCRIPTION = `Delete every node_modules directory under a path, without asking. The search follows no symlinks and does not
+search inside a node_modules directory, and nothing outside the matched node_modules trees is touched, apart from
+the lockfiles that --with-lockfile names. --dry-run reports what would be deleted and deletes nothing.`;
+
+const RM_MODULES_EPILOG = `A node_modules that contains files tracked by git is always kept, so a committed fixture survives. One that git
+cannot inspect, or whose project cannot be read, is kept, with a warning on stderr.
+
+--with-lockfile also deletes ${LOCKFILES.join(', ')} from the path itself, and from none of its
+subdirectories.
+
+--protect-list names a file that keeps each node_modules whose parent directory a pattern matches or lies beneath.
+No protect-list applies without it, and a missing file is an error. One glob per line (*, **, ?), absolute or
+starting with ~, with # comments:
 
   ~/repos/atlassian/mcp-*
   ~/repos/*/*.live
 
-Active guard: a node_modules is kept when the git index of its enclosing work tree, or outside a work tree its
-parent directory, was modified within the last --active-days days (30 by default). A linked worktree is judged by
-its own index.
-
-A node_modules whose project cannot be read is kept, with a warning on stderr.
+--active-days keeps a node_modules when the git index of its enclosing work tree, or outside a work tree its
+parent directory, was modified within that many days. A linked worktree is judged by its own index. No active guard
+applies without it.
 
 Sizes are allocated disk space, as du reports it. A pnpm project shares files with the pnpm store, so deleting its
 node_modules frees less until \`pnpm store prune\` runs.
 
-It exits 0 when it completes; 1 when a deletion fails or the confirmation is declined; and 3, with the reason on
-stderr, when the root is not an existing directory.
+It exits 0 when it completes; 1 when a deletion fails; and 3, with the reason on stderr, when the path is not an
+existing directory.
 
---json prints one document with outcome (planned, applied, declined, or not-applicable), reason, root, protectList
-(path, found), activeDays, warnings (path, message), and directories, each with path, status (candidate, deleted,
-failed, protected, active, or unreadable), bytes, pattern, lastActivityAt, and message. A field that does not apply
-is null, and the exit codes do not change. Since the listing is not shown for review, --json --apply requires
---no-confirm.`;
+--json prints one document with outcome (planned, applied, or not-applicable), reason, path, protectList,
+activeDays, warnings (path, message), directories, each with path, status (candidate, deleted, failed, tracked,
+protected, active, or unreadable), bytes, pattern, lastActivityAt, and message, and lockfiles, each with path,
+status (candidate, deleted, or failed), and message. A field that does not apply is null, and the exit codes do
+not change.`;
 
 const ROOT = defineGroup({
   summary:
-    'Utilities for inspecting the Node.js runtime and the commands that it installs, and for pruning node_modules directories.',
+    'Utilities for inspecting the Node.js runtime and the commands that it installs, and for deleting node_modules directories.',
   epilog: EXIT_CODES,
   commands: {
     'asdf-shims': defineCommand({
@@ -121,29 +130,25 @@ const ROOT = defineGroup({
         return writeResult({ exitCode: resolvePnpmExitCode(result), json: flags.json, result, text }, stdout, stderr);
       },
     }),
-    'prune-modules': defineCommand({
-      summary: 'Delete the node_modules directories that the protect-list and the active guard do not keep',
-      description: PRUNE_MODULES_DESCRIPTION,
-      epilog: PRUNE_MODULES_EPILOG,
+    'rm-modules': defineCommand({
+      summary: 'Delete every node_modules directory under a path',
+      description: RM_MODULES_DESCRIPTION,
+      epilog: RM_MODULES_EPILOG,
+      operands: [PATH_OPERAND],
       flags: {
         activeDays: {
           type: 'string',
-          description: 'Keep a directory whose project was active within this many days (default 30)',
+          description: 'Keep a directory whose project was active within this many days',
           valueHint: 'n',
           parse: parseActiveDays,
         },
-        apply: { type: 'boolean', description: 'Delete the directories, after confirmation' },
+        dryRun: { type: 'boolean', description: 'Report what would be deleted, and delete nothing' },
         json: JSON_FLAG,
-        noActiveGuard: { type: 'boolean', description: 'Do not keep recently active directories' },
-        noConfirm: { type: 'boolean', description: 'Delete without asking for confirmation' },
-        protectList: {
-          type: 'path',
-          description: `The protect-list file (default ~/${DEFAULT_PROTECT_LIST})`,
-          valueHint: 'path',
-        },
-        root: { type: 'path', description: `The directory to scan (default ~/${DEFAULT_ROOT})`, valueHint: 'path' },
+        protectList: { type: 'path', description: 'Keep the directories that this file matches', valueHint: 'file' },
+        withLockfile: { type: 'boolean', description: "Also delete the path's own lockfiles" },
       },
-      run: ({ context, flags, stderr, stdout }) => runPruneModules(flags, context, { stderr, stdout }),
+      run: ({ context, flags, operands, stderr, stdout }) =>
+        runRmModules({ ...flags, path: path.resolve(context.cwd, operands.path ?? '.') }, context, { stderr, stdout }),
     }),
   },
 });

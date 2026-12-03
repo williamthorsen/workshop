@@ -4,10 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
-import { ignoreBrokenPipes, installCrashHandler, readAnswer } from '@williamthorsen/toolbelt.cli/candidate';
+import { ignoreBrokenPipes, installCrashHandler } from '@williamthorsen/toolbelt.cli/candidate';
 import { findPackageManagerPin, listStrandedAsdfShims } from '@williamthorsen/toolbelt.nodejs/candidate';
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 
+import { findTrackedFiles } from './findTrackedFiles.ts';
 import { resolvePnpmProvider } from './resolvePnpmProvider.ts';
 import { run } from './run.ts';
 import { runPnpmVersion } from './runPnpmVersion.ts';
@@ -22,12 +23,11 @@ process.exitCode = await run(
     cwd: process.cwd(),
     execPath: process.execPath,
     findPin: findPackageManagerPin,
+    findTrackedFiles,
     homeDir: os.homedir(),
-    isStdinTty: () => process.stdin.isTTY,
     listStrandedShims: listStrandedAsdfShims,
     now: Date.now,
     pathDirs: (process.env['PATH'] ?? '').split(path.delimiter),
-    readAnswer,
     resolvePnpmProvider,
     resolveVersion: () => resolveSelfVersion(import.meta.url),
     runPnpmVersion,
