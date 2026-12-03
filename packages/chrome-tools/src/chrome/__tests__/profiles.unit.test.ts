@@ -74,8 +74,8 @@ describe(resolveProfileFacts, () => {
       branch: '9',
       lastUsed: 1000,
       origin: 'derived',
-      repo: 'widget',
       port: undefined,
+      repo: 'widget',
       repoDir: `${fake.home}/gone`,
       stale: true,
     });
