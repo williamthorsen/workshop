@@ -78,12 +78,12 @@ describe('thor-chrome output', () => {
         $ list --json
         exit 0
         --- stdout
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"debugging","headless":true,"pid":11,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"bravo","path":"<home>/.local/share/thor-chrome/profiles/bravo","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"debugging","headless":true,"pid":11,"port":9333,"derivedPort":null,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"bravo","path":"<home>/.local/share/thor-chrome/profiles/bravo","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"recordedPort":null,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"debugging","headless":true,"pid":11,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"bravo","path":"<home>/.local/share/thor-chrome/profiles/bravo","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"debugging","headless":true,"pid":11,"port":9333,"derivedPort":null,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"bravo","path":"<home>/.local/share/thor-chrome/profiles/bravo","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"recordedPort":null,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
         "
       `);
       await expect(transcribeBoth(fake, ['list', '--stale'])).resolves.toMatchInlineSnapshot(`
@@ -100,12 +100,12 @@ describe('thor-chrome output', () => {
         $ list --stale --json
         exit 0
         --- stdout
-        {"profiles":[{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"recordedPort":null,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"widget-9","path":"<home>/.local/share/thor-chrome/profiles/widget-9","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":20009,"recordedPort":null,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
         "
       `);
     });
@@ -131,12 +131,12 @@ describe('thor-chrome output', () => {
         $ list --json
         exit 0
         --- stdout
-        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
         "
       `);
     });
@@ -159,12 +159,12 @@ describe('thor-chrome output', () => {
         $ status thrive --json
         exit 0
         --- stdout
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":true,"pid":4242,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:9333"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":true,"pid":4242,"port":9333,"derivedPort":null,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:9333"}
 
         --- stderr
 
         --- combined
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":true,"pid":4242,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:9333"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":true,"pid":4242,"port":9333,"derivedPort":null,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:9333"}
         "
       `);
     });
@@ -189,12 +189,12 @@ describe('thor-chrome output', () => {
         $ status thrive --json
         exit 0
         --- stdout
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:20321"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:20321"}
 
         --- stderr
 
         --- combined
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:20321"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:20321"}
         "
       `);
     });
@@ -218,12 +218,12 @@ describe('thor-chrome output', () => {
         $ show-instance-page thrive --json
         exit 0
         --- stdout
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":4242,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"page":"<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":4242,"port":9333,"derivedPort":null,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"page":"<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"}
 
         --- stderr
 
         --- combined
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":4242,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"page":"<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":4242,"port":9333,"derivedPort":null,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"page":"<home>/.local/share/thor-chrome/profiles/thrive/thor-chrome.html"}
         "
       `);
     });
@@ -305,12 +305,12 @@ describe('thor-chrome output', () => {
         $ --profile thrive --port 9333 --json
         exit 0
         --- stdout
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":5150,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},"browser":"chrome"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":5150,"port":9333,"derivedPort":null,"recordedPort":9333,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},"browser":"chrome"}
 
         --- stderr
 
         --- combined
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":5150,"port":9333,"derivedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},"browser":"chrome"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"debugging","headless":false,"pid":5150,"port":9333,"derivedPort":null,"recordedPort":9333,"devtools":"http://127.0.0.1:9333/json/version","origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"},"browser":"chrome"}
         "
       `);
     });
@@ -337,12 +337,12 @@ describe('thor-chrome output', () => {
         "$ quit thrive --json
         exit 1
         --- stdout
-        {"error":{"code":"process-list-unavailable","message":"could not read the process list, so the state of profile 'thrive' is unknown"},"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}}
+        {"error":{"code":"process-list-unavailable","message":"could not read the process list, so the state of profile 'thrive' is unknown"},"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}}
 
         --- stderr
 
         --- combined
-        {"error":{"code":"process-list-unavailable","message":"could not read the process list, so the state of profile 'thrive' is unknown"},"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}}
+        {"error":{"code":"process-list-unavailable","message":"could not read the process list, so the state of profile 'thrive' is unknown"},"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}}
         "
       `);
     });

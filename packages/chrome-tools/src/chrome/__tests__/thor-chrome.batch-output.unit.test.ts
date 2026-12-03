@@ -36,12 +36,12 @@ describe('thor-chrome output for verbs that act on several profiles', () => {
         "$ quit atlas scratch thrive --json
         exit 1
         --- stdout
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"scratch","path":"<home>/.local/share/thor-chrome/profiles/scratch","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":null,"error":{"code":"profile-missing","message":"profile 'scratch' does not exist at <home>/.local/share/thor-chrome/profiles/scratch"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"scratch","path":"<home>/.local/share/thor-chrome/profiles/scratch","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":null,"error":{"code":"profile-missing","message":"profile 'scratch' does not exist at <home>/.local/share/thor-chrome/profiles/scratch"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"scratch","path":"<home>/.local/share/thor-chrome/profiles/scratch","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":null,"error":{"code":"profile-missing","message":"profile 'scratch' does not exist at <home>/.local/share/thor-chrome/profiles/scratch"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"scratch","path":"<home>/.local/share/thor-chrome/profiles/scratch","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":null,"error":{"code":"profile-missing","message":"profile 'scratch' does not exist at <home>/.local/share/thor-chrome/profiles/scratch"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
         "
       `);
     });
@@ -89,12 +89,12 @@ describe('thor-chrome output for verbs that act on several profiles', () => {
         "$ quit thrive --json
         exit 1
         --- stdout
-        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"quit-failed","message":"not permitted to signal PID 4242 for profile 'thrive'; end it from a terminal outside the sandbox, or as the user who owns it"}}]}
+        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"quit-failed","message":"not permitted to signal PID 4242 for profile 'thrive'; end it from a terminal outside the sandbox, or as the user who owns it"}}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"quit-failed","message":"not permitted to signal PID 4242 for profile 'thrive'; end it from a terminal outside the sandbox, or as the user who owns it"}}]}
+        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"quit-failed","message":"not permitted to signal PID 4242 for profile 'thrive'; end it from a terminal outside the sandbox, or as the user who owns it"}}]}
         "
       `);
     });
@@ -148,12 +148,12 @@ describe('thor-chrome output for verbs that act on several profiles', () => {
         $ quit --idle 1s --json
         exit 0
         --- stdout
-        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"stopped","headless":null,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
         "
       `);
     });
@@ -188,12 +188,12 @@ describe('thor-chrome output for verbs that act on several profiles', () => {
         "$ delete atlas thrive --json
         exit 1
         --- stdout
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-running","message":"profile 'atlas' is running (PID 4242)"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-running","message":"profile 'atlas' is running (PID 4242)"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-running","message":"profile 'atlas' is running (PID 4242)"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-running","message":"profile 'atlas' is running (PID 4242)"}},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
         "
       `);
     });
@@ -224,12 +224,12 @@ describe('thor-chrome output for verbs that act on several profiles', () => {
         "$ delete atlas thrive --force --dry-run --json
         exit 0
         --- stdout
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"deleted","headless":null,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}],"dryRun":true}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"deleted","headless":null,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}],"dryRun":true}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"deleted","headless":null,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}],"dryRun":true}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"deleted","headless":null,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}],"dryRun":true}
         "
       `);
     });
@@ -280,12 +280,12 @@ describe('thor-chrome output for verbs that act on several profiles', () => {
         "$ delete --derived --json
         exit 1
         --- stdout
-        {"profiles":[{"name":"widget-321","path":"<home>/.local/share/thor-chrome/profiles/widget-321","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-not-derived","message":"profile 'widget-321' is not recorded as derived from <home>/work/widget on branch '321', so --derived keeps it"}}]}
+        {"profiles":[{"name":"widget-321","path":"<home>/.local/share/thor-chrome/profiles/widget-321","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-not-derived","message":"profile 'widget-321' is not recorded as derived from <home>/work/widget on branch '321', so --derived keeps it"}}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"widget-321","path":"<home>/.local/share/thor-chrome/profiles/widget-321","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-not-derived","message":"profile 'widget-321' is not recorded as derived from <home>/work/widget on branch '321', so --derived keeps it"}}]}
+        {"profiles":[{"name":"widget-321","path":"<home>/.local/share/thor-chrome/profiles/widget-321","state":"stopped","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z","error":{"code":"profile-not-derived","message":"profile 'widget-321' is not recorded as derived from <home>/work/widget on branch '321', so --derived keeps it"}}]}
         "
       `);
     });
@@ -316,12 +316,12 @@ describe('thor-chrome output for verbs that act on several profiles', () => {
         "$ delete --all --json
         exit 0
         --- stdout
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","retained":"running"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","retained":"running"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
 
         --- stderr
 
         --- combined
-        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","retained":"running"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
+        {"profiles":[{"name":"atlas","path":"<home>/.local/share/thor-chrome/profiles/atlas","state":"running-without-port","headless":false,"pid":4242,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z","retained":"running"},{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"deleted","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}
         "
       `);
       await expect(transcribeBoth(makeFakeThorChrome(), ['delete', '--stale'])).resolves.toMatchInlineSnapshot(`

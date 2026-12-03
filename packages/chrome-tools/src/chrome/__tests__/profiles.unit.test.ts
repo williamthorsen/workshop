@@ -74,10 +74,31 @@ describe(resolveProfileFacts, () => {
       branch: '9',
       lastUsed: 1000,
       origin: 'derived',
+      port: undefined,
       repo: 'widget',
       repoDir: `${fake.home}/gone`,
       stale: true,
     });
+  });
+
+  it('reads the port that a named record holds, and ignores one in a derived record', () => {
+    const fake = makeFakeThorChrome();
+    const named = fake.makeProfile('named', { origin: 'named', port: '9333' });
+    const derived = fake.makeProfile('widget-9', {
+      origin: 'derived',
+      branch: '9',
+      port: '9333',
+      repo: 'widget',
+      repo_dir: fake.home,
+    });
+    expect(resolveProfileFacts(fake.makeInvocation(), named)).toMatchObject({ origin: 'named', port: 9333 });
+    expect(resolveProfileFacts(fake.makeInvocation(), derived)).toMatchObject({ origin: 'derived', port: undefined });
+  });
+
+  it.each(['0', '65536', 'abc', '93.3'])('ignores the invalid recorded port %s', (value) => {
+    const fake = makeFakeThorChrome();
+    const dir = fake.makeProfile('named', { origin: 'named', port: value });
+    expect(resolveProfileFacts(fake.makeInvocation(), dir)).toMatchObject({ origin: 'named', port: undefined });
   });
 
   it('reports a derived record without a branch as unrecorded, and a named one as never stale', () => {

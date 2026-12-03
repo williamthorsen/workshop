@@ -96,7 +96,7 @@ describe('list', () => {
     expect(fake.captured.stdout()).toBe(
       "  INFO   widget-9: stopped, port 20009, last used 2026-01-02, stale: branch '9' is gone\n" +
         `{"profiles":[{"name":"widget-9","path":"${fake.profilesDir}/widget-9","state":"stopped","headless":null,"pid":null,"port":null,` +
-        '"derivedPort":20009,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}\n',
+        '"derivedPort":20009,"recordedPort":null,"devtools":null,"origin":"derived","repo":"widget","branch":"9","stale":true,"lastUsedAt":"2026-01-02T12:00:00Z"}]}\n',
     );
     expect(fs.existsSync(`${fake.profilesDir}/widget-9`)).toBe(true);
   });
@@ -161,7 +161,7 @@ describe('list', () => {
     await expect(run(fake, ['list', '--json'])).resolves.toBe(0);
     expect(fake.captured.stdout()).toBe(
       `{"profiles":[{"name":"thrive","path":"${fake.profilesDir}/thrive","state":"stopped","headless":null,"pid":null,"port":null,` +
-        '"derivedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}\n',
+        '"derivedPort":null,"recordedPort":null,"devtools":null,"origin":"named","repo":null,"branch":null,"stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}]}\n',
     );
   });
 

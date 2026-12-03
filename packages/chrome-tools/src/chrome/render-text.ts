@@ -152,14 +152,16 @@ function renderList(result: ListResult, context: TextContext): TextLine[] {
     const { facts, isHeadless, name, pid = '', port = '' } = entry;
     const mode = isHeadless === true ? ' headless' : '';
     const derivedPort = deriveRecordedPort(facts);
-    const derivedNote = derivedPort === undefined ? '' : ` (derived ${derivedPort})`;
-    // A running browser keeps the port that it was launched on, which a later launch would not derive
-    const divergence = String(derivedPort) === port ? '' : derivedNote;
-    const portClause = derivedPort === undefined ? '' : `, port ${derivedPort}`;
+    const defaultPort = derivedPort ?? facts.port;
+    const source = derivedPort === undefined ? 'recorded' : 'derived';
+    const defaultNote = defaultPort === undefined ? '' : ` (${source} ${defaultPort})`;
+    // A running browser keeps the port that it was launched on, which a later launch would not use
+    const divergence = String(defaultPort) === port ? '' : defaultNote;
+    const portClause = defaultPort === undefined ? '' : `, port ${defaultPort}`;
     const descriptions = {
       debugging: `  ${passed} ${name}: debugging${mode} on port ${port}${divergence} (PID ${pid})`,
       deleted: '',
-      'running-without-port': `  ${warning} ${name}: running${mode} (PID ${pid}), no debugging port${derivedNote}`,
+      'running-without-port': `  ${warning} ${name}: running${mode} (PID ${pid}), no debugging port${defaultNote}`,
       stopped: `  ${info} ${name}: stopped${portClause}`,
       unknown: `  ${warning} ${name}: state unknown${portClause}`,
       unresponsive: `  ${warning} ${name}: running${mode} (PID ${pid}), port ${port}${divergence} not answering`,

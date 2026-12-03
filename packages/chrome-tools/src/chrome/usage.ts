@@ -26,9 +26,10 @@ Commands:
                   command is named; name it to launch a URL that spells a
                   command
   list            Report each profile's running and debugging state, the port
-                  that a derived profile derives, and when it was last used,
-                  marking a profile whose branch or repository is gone as stale
-                  and one with no provenance record as unrecorded
+                  that a derived profile derives or a named one recorded, and
+                  when it was last used, marking a profile whose branch or
+                  repository is gone as stale and one with no provenance record
+                  as unrecorded
   status          Report the profile's state and the endpoint at which its
                   browser is or would be served: the running browser's port,
                   else the port that a launch would use. Starts and writes
@@ -63,12 +64,13 @@ Options:
                   'macos-321'; '${DEFAULT_PROFILE}' with no branch. A launch
                   without --create, and quit and delete, refuse that fallback
                   when the profile does not exist, naming what to pass)
-      --port      Remote-debugging port (default: derived from the working
-                  directory's repository and branch. A branch that encodes a
-                  ticket gets ${TICKET_PORT_RANGE.min} plus the ticket, wrapped within
-                  ${TICKET_PORT_RANGE.min}-${TICKET_PORT_RANGE.max}, so branch '321' debugs on 20321; any
-                  other branch gets a hash of '<repo>/<branch>' within
-                  ${HASH_PORT_RANGE.min}-${HASH_PORT_RANGE.max}; ${DEFAULT_PORT} with no branch)
+      --port      Remote-debugging port, which a named profile records and
+                  reuses (default: a named profile's recorded port, else the
+                  port derived from the working directory's repository and
+                  branch. A branch that encodes a ticket gets ${TICKET_PORT_RANGE.min} plus the
+                  ticket, wrapped within ${TICKET_PORT_RANGE.min}-${TICKET_PORT_RANGE.max}, so branch '321' debugs
+                  on 20321; any other branch gets a hash of '<repo>/<branch>'
+                  within ${HASH_PORT_RANGE.min}-${HASH_PORT_RANGE.max}; ${DEFAULT_PORT} with no branch)
       --repo      Repository name from which the profile and port derive, in
                   place of the one that git reports, for a working directory
                   that git cannot read, such as one that the sandbox denies
@@ -202,7 +204,9 @@ JSON output:
   profile records neither), the "repo" and "branch" from which a derived profile
   came, whether it is "stale", and the "lastUsedAt" instant. "derivedPort" is
   the port that a launch from a derived profile's worktree would use, whether
-  or not its browser runs there, and null for any other profile. A profile
+  or not its browser runs there, and null for any other profile.
+  "recordedPort" is the port of a named profile's last launch, which a launch
+  from any working directory reuses, and null for any other profile. A profile
   recording no origin is never stale: null there means unknown, not false. A
   profile kept by a sweep adds "retained", naming why; the only reason is
   "running". A profile that delete --force quit, or would quit, reports the

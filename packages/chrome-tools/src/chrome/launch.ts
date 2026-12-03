@@ -21,6 +21,7 @@ import {
   assertProfileNotUnderived,
   composeProfileEntry,
   resolveDefaultProfile,
+  resolveProfileFacts,
   type WorkOverrides,
   writeProfileRecord,
 } from './profiles.ts';
@@ -106,7 +107,9 @@ export async function launchProfile(
   requireCommand(invocation, 'pgrep');
   requireCommand(invocation, 'lsof');
 
-  const port = resolvePort(invocation, options.port);
+  // Only a named profile records a port, and reading a derived profile's facts would probe its branch for staleness
+  const recordedPort = invocation.origin === 'named' ? resolveProfileFacts(invocation, profileDir).port : undefined;
+  const port = resolvePort(invocation, options.port, recordedPort);
   const browser = resolveBrowserName(invocation, options.browser);
   const browserApp = resolveBrowserApp(invocation, browser);
 
@@ -139,7 +142,7 @@ export async function launchProfile(
 
   // Write no record for an underived profile: The derivation that would say where it came from was lost
   fs.mkdirSync(profileDir, { recursive: true });
-  if (invocation.origin !== 'underived') writeProfileRecord(invocation, profileDir);
+  if (invocation.origin !== 'underived') writeProfileRecord(invocation, profileDir, port);
   let pid = runningPid;
   if (launchCommand !== undefined) {
     if (pageFile !== undefined) {

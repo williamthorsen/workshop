@@ -56,6 +56,7 @@ export function renderProfileJson(entry: ProfileEntry): JsonObject {
     pid: toNumber(entry.pid),
     port: toNumber(entry.port),
     derivedPort: deriveRecordedPort(facts) ?? null,
+    recordedPort: facts.port ?? null,
     devtools: devtools ?? null,
     origin: facts.origin ?? null,
     repo: facts.repo ?? null,
