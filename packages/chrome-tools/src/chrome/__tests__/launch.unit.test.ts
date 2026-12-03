@@ -344,10 +344,12 @@ describe('launch', () => {
       expect(fake.opened).toStrictEqual([]);
     });
 
-    it('records a named profile as named and writes no record for an underived one', async () => {
+    it('records a named profile as named with its port and writes no record for an underived one', async () => {
       const fake = makeLaunchFake();
       await run(fake, ['--profile', 'thrive']);
-      expect(fs.readFileSync(`${fake.profilesDir}/thrive/.thor-chrome.record`, 'utf8')).toBe('origin=named\n');
+      expect(fs.readFileSync(`${fake.profilesDir}/thrive/.thor-chrome.record`, 'utf8')).toBe(
+        'origin=named\nport=20321\n',
+      );
 
       const outside = makeLaunchFake({
         results: { 'git branch': { status: 128 }, 'git rev-parse': { status: 128 } },

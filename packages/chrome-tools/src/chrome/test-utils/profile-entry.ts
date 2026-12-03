@@ -11,6 +11,7 @@ export function makeProfileEntry(
       branch: undefined,
       lastUsed: undefined,
       origin: undefined,
+      port: undefined,
       repo: undefined,
       repoDir: undefined,
       stale: undefined,

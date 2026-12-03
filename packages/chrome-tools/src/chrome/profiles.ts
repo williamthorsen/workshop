@@ -23,6 +23,8 @@ export interface ProfileFacts {
   /** Epoch seconds. */
   lastUsed: number | undefined;
   origin: string | undefined;
+  /** The port of a named profile's last launch, which a launch without `--port` reuses. */
+  port: number | undefined;
   repo: string | undefined;
   repoDir: string | undefined;
   stale: boolean | undefined;
@@ -222,10 +224,12 @@ export function resolveProfileFacts(invocation: Invocation, profileDir: string):
     branch: undefined,
     lastUsed: readMtime(profileDir),
     origin: undefined,
+    port: undefined,
     repo: undefined,
     repoDir: undefined,
     stale: undefined,
   };
+  let port: number | undefined;
   for (const [key, value] of readRecord(`${profileDir}/${PROFILE_RECORD_FILE}`)) {
     switch (key) {
       case 'branch':
@@ -233,6 +237,9 @@ export function resolveProfileFacts(invocation: Invocation, profileDir: string):
         break;
       case 'origin':
         facts.origin = value;
+        break;
+      case 'port':
+        port = parsePort(value);
         break;
       case 'repo':
         facts.repo = value;
@@ -246,12 +253,15 @@ export function resolveProfileFacts(invocation: Invocation, profileDir: string):
   // A derived record missing either field that the classification reads names nothing to look for: The profile is
   // reported as unrecorded rather than as a profile whose branch cannot be found
   if (facts.origin === 'derived' && (facts.repoDir === undefined || facts.branch === undefined)) {
-    return { ...facts, branch: undefined, origin: undefined, repo: undefined, repoDir: undefined };
+    return { ...facts, branch: undefined, origin: undefined, port: undefined, repo: undefined, repoDir: undefined };
   }
   if (facts.origin === 'derived' && facts.repoDir !== undefined && facts.branch !== undefined) {
     facts.stale = isBranchGone(invocation, facts.repoDir, facts.branch);
   }
-  if (facts.origin === 'named') facts.stale = false;
+  if (facts.origin === 'named') {
+    facts.port = port;
+    facts.stale = false;
+  }
   return facts;
 }
 
@@ -268,15 +278,16 @@ export function selectNamedProfiles(invocation: Invocation, names: readonly stri
 
 /**
  * Records where a profile came from, so that a later listing can tell a derived profile whose branch is gone from one
- * named by the caller. Because every launch rewrites it, a profile derived from a renamed branch is recorded under the
- * new name.
+ * named by the caller, and the port of a named profile's launch, so that every working directory reaches it there.
+ * Because every launch rewrites it, a profile derived from a renamed branch is recorded under the new name.
  */
-export function writeProfileRecord(invocation: Invocation, profileDir: string): void {
+export function writeProfileRecord(invocation: Invocation, profileDir: string, port: string): void {
   const { branch, repo, repoDir } = invocation.work;
   const lines = [`origin=${invocation.origin}`];
   if (invocation.origin === 'derived') {
     lines.push(`branch=${branch ?? ''}`, `repo=${repo ?? ''}`, `repo_dir=${repoDir ?? ''}`);
   }
+  if (invocation.origin === 'named') lines.push(`port=${port}`);
   fs.writeFileSync(`${profileDir}/${PROFILE_RECORD_FILE}`, `${lines.join('\n')}\n`);
 }
 
@@ -290,6 +301,13 @@ function isSearchable(directory: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Returns a recorded port, or `undefined` for a value that is not a valid TCP port. */
+function parsePort(value: string): number | undefined {
+  if (!/^\d+$/.test(value)) return undefined;
+  const port = Number(value);
+  return port >= 1 && port <= 65_535 ? port : undefined;
 }
 
 /** Returns a path's mtime in epoch seconds, or `undefined` when the path cannot be read. */

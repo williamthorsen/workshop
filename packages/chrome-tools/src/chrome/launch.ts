@@ -139,7 +139,7 @@ export async function launchProfile(
 
   // Write no record for an underived profile: The derivation that would say where it came from was lost
   fs.mkdirSync(profileDir, { recursive: true });
-  if (invocation.origin !== 'underived') writeProfileRecord(invocation, profileDir);
+  if (invocation.origin !== 'underived') writeProfileRecord(invocation, profileDir, port);
   let pid = runningPid;
   if (launchCommand !== undefined) {
     if (pageFile !== undefined) {
