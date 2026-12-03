@@ -111,6 +111,27 @@ describe(renderResultText, () => {
     ]);
   });
 
+  it("shows a named profile's recorded port, and the recorded one beside a running port that differs from it", () => {
+    const named = { origin: 'named', port: 9333, stale: false };
+    const result = {
+      entries: [
+        makeProfileEntry({ name: 'same', pid: '11', port: '9333', state: 'debugging' }, named),
+        makeProfileEntry({ name: 'moved', pid: '12', port: '9444', state: 'debugging' }, named),
+        makeProfileEntry({ name: 'portless', pid: '13', state: 'running-without-port' }, named),
+        makeProfileEntry({ name: 'stopped' }, named),
+      ],
+      isStaleOnly: false,
+      profilesDir: '/p',
+      type: 'list' as const,
+    };
+    expect(readLines(renderResultText(result, CONTEXT))).toStrictEqual([
+      'stdout:   PASS   same: debugging on port 9333 (PID 11)',
+      'stdout:   PASS   moved: debugging on port 9444 (recorded 9333) (PID 12)',
+      'stdout:   WARN   portless: running (PID 13), no debugging port (recorded 9333)',
+      'stdout:   INFO   stopped: stopped, port 9333',
+    ]);
+  });
+
   it('warns on stderr after a status or a listing whose state is unknown', () => {
     const entry = makeProfileEntry({ state: 'unknown' });
     expect(

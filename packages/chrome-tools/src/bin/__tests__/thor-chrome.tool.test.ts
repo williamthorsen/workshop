@@ -27,6 +27,7 @@ const PROFILE_FIELDS = [
   'pid',
   'port',
   'derivedPort',
+  'recordedPort',
   'devtools',
   'origin',
   'repo',

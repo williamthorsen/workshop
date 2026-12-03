@@ -12,7 +12,7 @@ describe(renderProfileJson, () => {
     );
     expect(JSON.stringify(renderProfileJson(entry))).toBe(
       '{"name":"thrive","path":"/p/thrive","state":"debugging","headless":true,"pid":11,"port":9333,' +
-        '"derivedPort":20321,"devtools":"http://127.0.0.1:9333/json/version","origin":"derived","repo":"widget",' +
+        '"derivedPort":20321,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"derived","repo":"widget",' +
         '"branch":"321","stale":false,"lastUsedAt":"2026-01-02T12:00:00Z"}',
     );
   });
@@ -25,6 +25,11 @@ describe(renderProfileJson, () => {
     ['deleted', true, null],
   ] as const)('reports headless in state %s with mode %s as %s', (state, isHeadless, expected) => {
     expect(renderProfileJson(makeProfileEntry({ isHeadless, pid: '1', port: '9', state }))['headless']).toBe(expected);
+  });
+
+  it("reports a named profile's recorded port", () => {
+    const entry = makeProfileEntry({}, { origin: 'named', port: 9333, stale: false });
+    expect(renderProfileJson(entry)).toMatchObject({ derivedPort: null, recordedPort: 9333 });
   });
 
   it('reports no endpoint for a profile whose browser is not debugging', () => {
