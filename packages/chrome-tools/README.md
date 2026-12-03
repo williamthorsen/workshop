@@ -38,6 +38,12 @@ Ask for the endpoint to attach a client to, as one JSON document, whether or not
 thor-chrome status --json
 ```
 
+Share one browser among several worktrees by naming its profile. A named profile keeps the port of its last launch, so every worktree reaches it at the same endpoint, and `--port` moves it:
+
+```bash
+thor-chrome --profile shared --create --port 9333
+```
+
 Quit the browsers to which no DevTools client has connected for two hours, then delete the profiles whose branch no longer exists:
 
 ```bash
