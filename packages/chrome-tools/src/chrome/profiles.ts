@@ -286,8 +286,9 @@ export function writeProfileRecord(invocation: Invocation, profileDir: string, p
   const lines = [`origin=${invocation.origin}`];
   if (invocation.origin === 'derived') {
     lines.push(`branch=${branch ?? ''}`, `repo=${repo ?? ''}`, `repo_dir=${repoDir ?? ''}`);
+  } else if (invocation.origin === 'named') {
+    lines.push(`port=${port}`);
   }
-  if (invocation.origin === 'named') lines.push(`port=${port}`);
   fs.writeFileSync(`${profileDir}/${PROFILE_RECORD_FILE}`, `${lines.join('\n')}\n`);
 }
 
