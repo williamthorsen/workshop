@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
 
+import { omitRepositoryEnv } from './omitRepositoryEnv.ts';
+
 const NOT_A_REPOSITORY = /not a git repository/i;
 const NOT_A_REPOSITORY_STATUS = 128;
 
@@ -17,7 +19,7 @@ export function findTrackedFiles(dir: string): TrackedFilesResult {
   const { error, status, stderr, stdout } = spawnSync('git', ['-C', dir, 'ls-files', '-z', '--', '.'], {
     encoding: 'utf8',
     // Fix the locale so that the outside-a-work-tree message matches.
-    env: { ...process.env, LC_ALL: 'C' },
+    env: { ...omitRepositoryEnv(process.env), LC_ALL: 'C' },
   });
 
   if (error !== undefined) return { failure: error.message };

@@ -16,6 +16,14 @@ describe(findTrackedFiles, () => {
     expect(findTrackedFiles(tree.resolve('repo/node_modules'))).toStrictEqual({ tracked: true });
   });
 
+  it('discovers the repository from the directory when the environment names a repository', () => {
+    using tree = createTempTree({ 'repo/node_modules/fixture/index.js': '' });
+    commitTempRepo(tree.resolve('repo'), ['node_modules/fixture/index.js']);
+    vi.stubEnv('GIT_DIR', '.git');
+
+    expect(findTrackedFiles(tree.resolve('repo/node_modules'))).toStrictEqual({ tracked: true });
+  });
+
   it('reports a directory that contains only untracked files as untracked', () => {
     using tree = createTempTree({ 'repo/README.md': '', 'repo/node_modules/pkg/index.js': '' });
     commitTempRepo(tree.resolve('repo'), ['README.md']);
