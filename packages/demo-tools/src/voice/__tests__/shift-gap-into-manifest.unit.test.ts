@@ -75,10 +75,13 @@ function sumTrack(manifest: unknown): number {
     throw new Error('not a voice manifest');
   }
   const gapMs = manifest['gapMs'];
-  return manifest['scenes'].reduce<number>((total, scene: unknown) => {
+  const scenes: unknown[] = manifest['scenes'];
+  let total = 0;
+  for (const scene of scenes) {
     if (!isRecord(scene) || typeof scene['durationMs'] !== 'number') throw new Error('not a scene');
-    return total + scene['durationMs'] + gapMs;
-  }, 0);
+    total += scene['durationMs'] + gapMs;
+  }
+  return total;
 }
 
 // endregion | Helpers
