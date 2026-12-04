@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.7.0 — 2026-12-04
+
+### 🎉 Features
+
+- Makes `thor-chrome` reuse the port of a named profile's last launch when `--port` is omitted, in place of the port derived from the working directory, so that `status` reports the same endpoint for that profile in every worktree that shares it. (#1035)
+- Adds a named profile's recorded port to the `thor-chrome list` text output, labelled "recorded", and to the `list` and `status` JSON output as the `recordedPort` field. (#1035)
+
 ## 0.6.0 — 2026-12-02
 
 ### 🎉 Features
