@@ -74,6 +74,14 @@ describe(renderPlist, () => {
     expect(plist).not.toContain('StartInterval');
   });
 
+  it('starts a run-at-load agent at load only, without an interval or keeping it alive', () => {
+    const plist = renderPlist({ ...spec, trigger: { runAtLoad: true } }, { homebrewBin });
+
+    expect(plist).toContain('<key>RunAtLoad</key>\n  <true/>');
+    expect(plist).not.toContain('KeepAlive');
+    expect(plist).not.toContain('StartInterval');
+  });
+
   it('contains the label that launchctl addresses the agent by', () => {
     expect(renderPlist(spec, { homebrewBin })).toContain(`<key>Label</key>\n  <string>${spec.label}</string>`);
   });
