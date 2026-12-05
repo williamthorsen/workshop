@@ -12,10 +12,10 @@ export interface AgentSpec {
 }
 
 /**
- * When launchd starts the agent: every `startIntervalSec` seconds, skipping rather than queueing an interval
- * missed during sleep, or again whenever its process exits.
+ * When launchd starts the agent beyond its start at load: never again, every `startIntervalSec` seconds, skipping
+ * rather than queueing an interval missed during sleep, or again whenever its process exits.
  */
-export type AgentTrigger = { keepAlive: true } | { startIntervalSec: number };
+export type AgentTrigger = { runAtLoad: true } | { startIntervalSec: number } | { keepAlive: true };
 
 /** What `renderPlist` takes from the machine rather than from the spec. */
 export interface RenderPlistOptions {

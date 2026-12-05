@@ -44,5 +44,5 @@ An `AgentSpec` has these fields:
 - `label`: The launchd label. It names the plist file, so it must not contain `/`.
 - `programArguments`: The command that launchd runs. The program must be an absolute path, because launchd has neither a shell nor a working directory.
 - `logDir`: The directory that receives `stdout.log` and `stderr.log`.
-- `trigger`: `{ keepAlive: true }` to restart the agent whenever it exits, or `{ startIntervalSec }` to run it on an interval. Either way it also starts at load.
+- `trigger`: Every agent starts at load. `{ runAtLoad: true }` runs it then only, `{ startIntervalSec }` also runs it on an interval, and `{ keepAlive: true }` also restarts it whenever it exits.
 - `environment` (optional): More environment variables. The default `PATH` is Homebrew's bin, when Homebrew is found, followed by `/usr/bin:/bin:/usr/sbin:/sbin`; a `PATH` entry here replaces it.
