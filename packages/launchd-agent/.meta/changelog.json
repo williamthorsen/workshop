@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-05",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `{ runAtLoad: true }` value of `AgentTrigger`, which runs an agent only once, when launchd loads it, and neither restarts it when it exits nor reruns it on an interval. (#1037)",
+            "hash": "defa7b10adcbed624578d628efd15630a7272077",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.2.0",
     "date": "2026-11-28",
     "sections": [

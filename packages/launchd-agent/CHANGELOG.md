@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 — 2026-12-05
+
+### 🎉 Features
+
+- Adds the `{ runAtLoad: true }` value of `AgentTrigger`, which runs an agent only once, when launchd loads it, and neither restarts it when it exits nor reruns it on an interval. (#1037)
+
 ## 0.2.0 — 2026-11-28
 
 ### 🎉 Features
