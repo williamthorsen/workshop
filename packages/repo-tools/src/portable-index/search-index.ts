@@ -1,3 +1,5 @@
+import { stemmer } from 'stemmer';
+
 import type { IndexEntry, Runtime } from './index-schema.ts';
 
 /**
@@ -174,26 +176,14 @@ function splitQueryWords(query: string): QueryWord[] {
   return words.values().toArray();
 }
 
-/**
- * Reduces a word to its match stem: `-ies` to `-y`, then without a plural or verb ending, a final `e`, or a doubled
- * last letter, so that `parse`, `parses`, and `parsed` share one stem.
- */
-function stem(word: string): string {
-  return word
-    .replace(/ies$/, 'y')
-    .replace(/(ing|ed|es|s)$/, '')
-    .replace(/e$/, '')
-    .replace(/(.)\1$/, '$1');
-}
-
-/** Splits text into stemmed lowercase words at camel-case boundaries and non-alphanumerics, without stopwords. */
+/** Splits text into Porter-stemmed lowercase words at camel-case boundaries and non-alphanumerics, minus stopwords. */
 function tokenize(text: string | undefined): string[] {
   return (text ?? '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((word) => word.length > 1 && !STOPWORDS.has(word))
-    .map(stem);
+    .map((word) => stemmer(word));
 }
 
 // endregion | Helpers

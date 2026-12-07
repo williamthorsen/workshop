@@ -33,6 +33,14 @@ describe(searchIndex, () => {
     ]);
   });
 
+  it('matches a word that ends in a doubled vowel against its plural', () => {
+    const entries = [buildCandidate({ name: 'walkFiles', description: 'Walks the directory trees of a workspace' })];
+
+    const outcome = searchIndex(entries, 'directory tree', { limit: 10 });
+
+    expect(typeof outcome !== 'string' && outcome.hits[0]?.matchedWords).toStrictEqual(['directory', 'tree']);
+  });
+
   it('marks as weak every hit of a query without a real match', () => {
     const outcome = search('parse a cron expression');
 

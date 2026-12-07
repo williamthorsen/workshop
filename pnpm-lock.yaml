@@ -249,6 +249,9 @@ catalogs:
     kokoro-js:
       specifier: 1.2.1
       version: 1.2.1
+    stemmer:
+      specifier: 2.0.1
+      version: 2.0.1
     typescript:
       specifier: 6.0.3
       version: 6.0.3
@@ -715,6 +718,9 @@ importers:
       '@williamthorsen/toolbelt.terminal':
         specifier: 'catalog:'
         version: 0.4.0
+      stemmer:
+        specifier: 'catalog:'
+        version: 2.0.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -3520,6 +3526,10 @@ packages:
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
+
+  stemmer@2.0.1:
+    resolution: {integrity: sha512-bkWvSX2JR4nSZFfs113kd4C6X13bBBrg4fBKv2pVdzpdQI2LA5pZcWzTFNdkYsiUNl13E4EzymSRjZ0D55jBYg==}
+    hasBin: true
 
   stream-combiner@0.2.2:
     resolution: {integrity: sha512-6yHMqgLYDzQDcAkL+tjJDC5nSNuNIx0vZtRZeiPh7Saef7VHX9H5Ijn9l2VIol2zaNYlYEX6KyuT/237A58qEQ==}
@@ -6435,6 +6445,8 @@ snapshots:
   stable-hash-x@0.2.0: {}
 
   std-env@4.3.0: {}
+
+  stemmer@2.0.1: {}
 
   stream-combiner@0.2.2:
     dependencies:
