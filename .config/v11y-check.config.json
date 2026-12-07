@@ -164,6 +164,18 @@
         "id": "1251643",
         "reason": "Added by v11y sync at 2026-12-05 23:12:14 UTC",
         "url": "https://github.com/advisories/GHSA-9239-v992-p74f"
+      },
+      {
+        "addedAt": "2026-12-07T22:03:27.461Z",
+        "id": "1251785",
+        "reason": "Added by v11y sync at 2026-12-07 22:03:27 UTC",
+        "url": "https://github.com/advisories/GHSA-5qxq-cgm8-6j7r"
+      },
+      {
+        "addedAt": "2026-12-07T22:03:27.461Z",
+        "id": "1251786",
+        "reason": "Added by v11y sync at 2026-12-07 22:03:27 UTC",
+        "url": "https://github.com/advisories/GHSA-343g-5v7x-x325"
       }
     ]
   },
