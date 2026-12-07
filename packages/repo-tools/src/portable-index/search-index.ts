@@ -174,11 +174,15 @@ function splitQueryWords(query: string): QueryWord[] {
   return words.values().toArray();
 }
 
-/** Reduces a word to its match stem: `-ies` to `-y`, then without a plural or verb ending or a doubled last letter. */
+/**
+ * Reduces a word to its match stem: `-ies` to `-y`, then without a plural or verb ending, a final `e`, or a doubled
+ * last letter, so that `parse`, `parses`, and `parsed` share one stem.
+ */
 function stem(word: string): string {
   return word
     .replace(/ies$/, 'y')
     .replace(/(ing|ed|es|s)$/, '')
+    .replace(/e$/, '')
     .replace(/(.)\1$/, '$1');
 }
 

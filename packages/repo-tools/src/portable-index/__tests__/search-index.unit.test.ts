@@ -19,6 +19,20 @@ describe(searchIndex, () => {
     expect(outcome.hits[0]?.isWeak).toBe(false);
   });
 
+  it('matches a base-form query word against its inflected forms in a description', () => {
+    const entries = [
+      buildCandidate({ name: 'makeTempDir', description: 'Creates a temporary directory and removes it on disposal' }),
+      buildCandidate({ name: 'readSettings', description: 'Parsed values of the settings file' }),
+    ];
+
+    const outcome = searchIndex(entries, 'create a directory, then remove the parse value', { limit: 10 });
+
+    expect(typeof outcome !== 'string' && outcome.hits.map((hit) => [hit.entry.name, hit.matchedWords])).toStrictEqual([
+      ['makeTempDir', ['create', 'directory', 'remove']],
+      ['readSettings', ['parse', 'value']],
+    ]);
+  });
+
   it('marks as weak every hit of a query without a real match', () => {
     const outcome = search('parse a cron expression');
 
