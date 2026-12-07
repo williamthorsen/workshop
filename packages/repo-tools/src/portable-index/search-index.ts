@@ -173,7 +173,7 @@ function splitQueryWords(query: string): QueryWord[] {
   return words.values().toArray();
 }
 
-/** Reduces a word to the stem under which it is matched: `-ies` to `-y`, a plural or verb ending off, no doubled tail. */
+/** Reduces a word to its match stem: `-ies` to `-y`, then without a plural or verb ending or a doubled last letter. */
 function stem(word: string): string {
   return word
     .replace(/ies$/, 'y')

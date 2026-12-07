@@ -130,7 +130,7 @@ function readConfig(input: SourceInput): ConfigSetting | SourceFailure {
   return readPortableIndexSetting(text, file, label);
 }
 
-/** Reads the `portableIndex` value from a config file's text: a source string, a mapping, or `undefined` when absent. */
+/** Reads the `portableIndex` value of a config file: a source string, a mapping, or `undefined` when absent. */
 function readPortableIndexSetting(text: string, file: string, label: string): ConfigSetting | SourceFailure {
   let document: unknown;
   try {

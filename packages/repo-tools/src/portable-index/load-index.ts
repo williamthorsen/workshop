@@ -57,7 +57,7 @@ function describeInvalidIndex(label: string, reason: string): SourceFailure {
   return { message: `${label} ${reason}${advice}`, status: 1 };
 }
 
-/** Fetches a GitHub-hosted index, revalidating a cached copy by its ETag and falling back to it when the fetch fails. */
+/** Fetches a GitHub-hosted index, revalidating a cached copy by its ETag and falling back to it on a failure. */
 function loadGitHubIndex(input: OpenInput, file: GitHubFile, label: string): LoadedIndex | SourceFailure {
   const warnings: string[] = [];
   const cacheDir = resolveCacheDir(input.env, input.home);
