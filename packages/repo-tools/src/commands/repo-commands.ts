@@ -17,6 +17,7 @@ import { runAdd } from './runAdd.ts';
 import { runApplyMoves } from './runApplyMoves.ts';
 import { CLONE_STATES, runList } from './runList.ts';
 import { runMove } from './runMove.ts';
+import { runPortableCompile } from './runPortableCompile.ts';
 import { runScan } from './runScan.ts';
 import { buildVerbRun, type CloneAdapters, PROG, type RepoContext, type VerbRun } from './verb-run.ts';
 
@@ -178,6 +179,32 @@ const move = defineCommand({
     ),
 });
 
+const portableCompile = defineCommand({
+  summary: 'Compile the index of the portable code and the published packages of the registered repos',
+  description:
+    'Reads, through gh, the default branch of every registry entry with a repo, as one GraphQL request for the heads and a tarball for each repo whose head differs from the commit that <index> records, and derives a candidate record for each top-level entry of every src/portable/ directory and a package record for each publishable workspace package. Reports each repo whose entries would change, as +added -removed ~changed, and writes <index> under --write, leaving it untouched when nothing changed. A repo that cannot be read keeps its entries and commit, and makes the command exit 1. Warns about an import of a development dependency or of an undeclared package. A missing <index> compiles every repo. --json prints the result as JSON on stdout in place of the status lines.',
+  operands: [{ name: 'index', description: 'The index file to compare with and, under --write, to write' }],
+  examples: [
+    { description: 'Report what a compile would change', command: '{invocation} portable-index.json' },
+    { description: 'Write the index', command: '{invocation} portable-index.json --write' },
+  ],
+  flags: {
+    file: FILE_FLAG,
+    json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
+    write: { type: 'boolean', description: 'Write the index; without it, nothing is written' },
+  },
+  run: ({ context, flags, operands, stderr, stdout }) =>
+    runVerb(context, flags.file, stdout, stderr, (run) =>
+      runPortableCompile(run, operands.index, { isJson: flags.json, isWrite: flags.write }),
+    ),
+});
+
+const portable = defineGroup({
+  summary: 'Act on the index of portable code across the registered repos',
+  commands: { compile: portableCompile },
+  examples: [{ description: 'Write the index', command: '{invocation} compile portable-index.json --write' }],
+});
+
 const scan = defineCommand({
   summary:
     'Report each repo whose stack, visibility, or runner differs from its tracked files and GitHub, and rewrite it under --write',
@@ -191,7 +218,7 @@ const scan = defineCommand({
 /** The `thor-repo` command tree. */
 export const REPO_COMMANDS = defineGroup({
   summary: 'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml',
-  commands: { add, 'apply-moves': applyMoves, list, move, scan },
+  commands: { add, 'apply-moves': applyMoves, list, move, portable, scan },
   epilog: `Stack names: ${STACK_NAMES.join(', ')}
 
 scan and add read visibility and runner through gh. runner is the label that a repo's CI_RUNS_ON Actions variable selects: a bare label, or a JSON string.
@@ -208,7 +235,8 @@ Examples:
   ${PROG} move example ~/repos/tools/example --dry-run --search ~/.config
   ${PROG} move example ~/repos/tools/example --json
   ${PROG} apply-moves
-  ${PROG} apply-moves --dry-run --json`,
+  ${PROG} apply-moves --dry-run --json
+  ${PROG} portable compile portable-index.json --write`,
 });
 
 // region | Helpers
@@ -229,8 +257,8 @@ function runVerb(
   file: string | undefined,
   stdout: Writer,
   stderr: Writer,
-  verb: (run: VerbRun) => number,
-): number {
+  verb: (run: VerbRun) => number | Promise<number>,
+): number | Promise<number> {
   const run = buildVerbRun(context, file, stdout, stderr);
   if (typeof run === 'string') {
     stderr.write(`${PROG}: ${run}\n`);

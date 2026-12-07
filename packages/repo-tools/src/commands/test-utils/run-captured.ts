@@ -2,6 +2,7 @@ import type { Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { run } from '../../bin/run.ts';
 import type { GitHubReader } from '../../github/github-repo.ts';
+import type { PortableSource } from '../../portable-index/github-source.ts';
 import { GIT_ADAPTERS } from '../repo-commands.ts';
 import type { CloneAdapters } from '../verb-run.ts';
 
@@ -13,12 +14,19 @@ export interface CapturedRun {
 }
 
 /**
- * Runs the CLI in process with only the given environment, recording what it writes. Without a `github` reader, every
- * GitHub read fails, so that no test reaches the network.
+ * Runs the CLI in process with only the given environment, recording what it writes. Without a `github` reader or a
+ * `portableSource`, every GitHub read fails, so that no test reaches the network.
  */
 export async function runCaptured(
   argv: readonly string[],
-  setup: { adapters?: CloneAdapters; cwd?: string; env?: Record<string, string>; github?: GitHubReader } = {},
+  setup: {
+    adapters?: CloneAdapters;
+    cwd?: string;
+    env?: Record<string, string>;
+    github?: GitHubReader;
+    now?: () => Date;
+    portableSource?: PortableSource;
+  } = {},
 ): Promise<CapturedRun> {
   const stdout: string[] = [];
   const stderr: string[] = [];
@@ -29,6 +37,8 @@ export async function runCaptured(
       env: setup.env ?? {},
       github: setup.github ?? (() => 'GitHub is not read in this test'),
       isStdoutTty: () => false,
+      now: setup.now ?? (() => new Date('2026-12-07T00:00:00Z')),
+      portableSource: setup.portableSource ?? UNREACHABLE_SOURCE,
     },
     stderr: buildRecorder(stderr),
     stdout: buildRecorder(stdout),
@@ -37,6 +47,12 @@ export async function runCaptured(
 }
 
 // region | Helpers
+
+/** A source whose every read fails. */
+const UNREACHABLE_SOURCE: PortableSource = {
+  extractTree: () => 'GitHub is not read in this test',
+  readHeads: (repos) => Object.fromEntries(repos.map((repo) => [repo, 'GitHub is not read in this test'])),
+};
 
 /** Builds a writer that appends each chunk that it is given to `chunks`. */
 function buildRecorder(chunks: string[]): Writer {
