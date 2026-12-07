@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { isRecord } from '@williamthorsen/toolbelt.objects';
 
-/** Builds a source that reads repositories from GitHub through `gh`, running `gh` and `tar` under the given environment. */
+/** Builds a source that reads repositories from GitHub, running `gh` and `tar` under the given environment. */
 export function createGhPortableSource(env: Readonly<Record<string, string | undefined>>): PortableSource {
   return {
     extractTree: (repo, commit, dir) => extractTarball(env, repo, commit, dir),
@@ -103,7 +103,7 @@ function parseHead(field: unknown): RepositoryHead | string {
   return { commit, defaultBranch: name, visibility: visibility.toLowerCase() };
 }
 
-/** Reads every repository's head in one GraphQL request, reporting a failed request as a failure of every repository. */
+/** Reads every repository's head in one GraphQL request, reporting a failed request as a failure of each one. */
 function readHeads(
   env: Readonly<Record<string, string | undefined>>,
   repos: readonly string[],

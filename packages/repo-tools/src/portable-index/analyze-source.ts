@@ -132,10 +132,13 @@ class SourceWalker {
   readonly imports: ImportFact[] = [];
   readonly nodeGlobals = new Set<string>();
 
-  constructor(
-    private readonly ts: TypeScriptModule,
-    private readonly sourceFile: TypeScript.SourceFile,
-  ) {}
+  private readonly sourceFile: TypeScript.SourceFile;
+  private readonly ts: TypeScriptModule;
+
+  constructor(ts: TypeScriptModule, sourceFile: TypeScript.SourceFile) {
+    this.ts = ts;
+    this.sourceFile = sourceFile;
+  }
 
   /** Visits every node of the file. */
   walk(): void {
