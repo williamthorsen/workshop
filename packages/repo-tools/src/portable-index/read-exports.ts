@@ -66,6 +66,19 @@ export function readExports(ts: TypeScriptModule, sourceFile: TypeScript.SourceF
   return mergeExports(exported);
 }
 
+/** Keeps each export name once, in first-seen order, filling a missing description from a later occurrence. */
+export function mergeExports(exports: readonly ExportFact[]): ExportFact[] {
+  const byName = new Map<string, ExportFact>();
+  for (const fact of exports) {
+    const seen = byName.get(fact.name);
+    if (seen === undefined) byName.set(fact.name, fact);
+    else if (seen.description === undefined && fact.description !== undefined) {
+      byName.set(fact.name, { ...seen, description: fact.description });
+    }
+  }
+  return byName.values().toArray();
+}
+
 /** Returns a file's `export … from` statements. */
 export function readReexports(ts: TypeScriptModule, sourceFile: TypeScript.SourceFile): ReexportFact[] {
   const reexports: ReexportFact[] = [];
@@ -135,19 +148,6 @@ function describeVariable(
 /** Reports whether a statement has a modifier of the given kind. */
 function hasModifier(ts: TypeScriptModule, node: TypeScript.Node, kind: TypeScript.SyntaxKind): boolean {
   return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind);
-}
-
-/** Keeps each export name once, in first-seen order, filling a missing description from a later occurrence. */
-function mergeExports(exports: readonly ExportFact[]): ExportFact[] {
-  const byName = new Map<string, ExportFact>();
-  for (const fact of exports) {
-    const seen = byName.get(fact.name);
-    if (seen === undefined) byName.set(fact.name, fact);
-    else if (seen.description === undefined && fact.description !== undefined) {
-      byName.set(fact.name, { ...seen, description: fact.description });
-    }
-  }
-  return byName.values().toArray();
 }
 
 /** Returns the names and facts that one top-level statement declares. */

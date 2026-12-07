@@ -91,7 +91,7 @@ const BROWSER_GLOBALS = new Set([
   'window',
 ]);
 
-/** DOM type names, beyond the `HTML…Element` and `SVG…Element` families, whose use in type position marks DOM code. */
+/** DOM type names, beyond the `HTML…Element` and `SVG…Element` families, that mark DOM code in type position. */
 const DOM_TYPES = new Set([
   'CSSStyleDeclaration',
   'ClipboardEvent',
