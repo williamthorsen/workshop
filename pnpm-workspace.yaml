@@ -34,6 +34,7 @@ catalog:
   '@williamthorsen/toolbelt.vitest': 0.14.0
   esbuild: 0.28.2
   kokoro-js: 1.2.1
+  stemmer: 2.0.1
   typescript: 6.0.3
   vite: 8.4.1
   vitest: 5.1.2

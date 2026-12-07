@@ -45,6 +45,7 @@
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.objects": "catalog:",
     "@williamthorsen/toolbelt.terminal": "catalog:",
+    "stemmer": "catalog:",
     "typescript": "catalog:",
     "yaml": "catalog:"
   },

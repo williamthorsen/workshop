@@ -3,6 +3,7 @@ import type { Writer } from '@williamthorsen/toolbelt.cli/candidate';
 import { run } from '../../bin/run.ts';
 import type { GitHubReader } from '../../github/github-repo.ts';
 import type { PortableSource } from '../../portable-index/github-source.ts';
+import type { IndexFetcher } from '../../portable-index/index-fetcher.ts';
 import { GIT_ADAPTERS } from '../repo-commands.ts';
 import type { CloneAdapters } from '../verb-run.ts';
 
@@ -14,8 +15,8 @@ export interface CapturedRun {
 }
 
 /**
- * Runs the CLI in process with only the given environment, recording what it writes. Without a `github` reader or a
- * `portableSource`, every GitHub read fails, so that no test reaches the network.
+ * Runs the CLI in process with only the given environment, recording what it writes. Without a `github` reader, a
+ * `portableSource`, or an `indexFetcher`, every GitHub read fails, so that no test reaches the network.
  */
 export async function runCaptured(
   argv: readonly string[],
@@ -24,6 +25,7 @@ export async function runCaptured(
     cwd?: string;
     env?: Record<string, string>;
     github?: GitHubReader;
+    indexFetcher?: IndexFetcher;
     now?: () => Date;
     portableSource?: PortableSource;
   } = {},
@@ -36,6 +38,7 @@ export async function runCaptured(
       cwd: setup.cwd ?? '/',
       env: setup.env ?? {},
       github: setup.github ?? (() => 'GitHub is not read in this test'),
+      indexFetcher: setup.indexFetcher ?? (() => 'GitHub is not read in this test'),
       isStdoutTty: () => false,
       now: setup.now ?? (() => new Date('2026-12-07T00:00:00Z')),
       portableSource: setup.portableSource ?? UNREACHABLE_SOURCE,

@@ -2,7 +2,7 @@
 
 # @williamthorsen/repo-tools
 
-A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml`, so that scripts and agents can target the repos on a machine as a set.
+A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml`, so that scripts and agents can target the repos on a machine as a set, and that compiles and searches an index of their portable code and published packages.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -76,7 +76,19 @@ thor-repo apply-moves --dry-run --json
 thor-repo portable compile portable-index.json --write
 ```
 
-Every verb reads `~/.config/repos.yaml` unless `--file` names another registry. `thor-repo --help` and `thor-repo <verb> --help` print the full options and the stack names that `--stack` accepts.
+`portable search` finds the packages and portable code that already do what a query describes. It ranks the index's entries by the query words that their names, export names, descriptions, and export descriptions contain, and shows each result's runtime and where it is: `name@version` for a package, which is what to install, and `repository:path@commit` for a candidate, which is what to read. Each result names the query words that it matched, and a result that matches fewer than half of them is marked weak. `--runtime` keeps the entries of one runtime and the universal ones, `--kind` keeps packages or candidates, and `--limit` caps the results. [`search-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/portable-index/search-result.ts) defines the result that `--json` prints:
+
+```bash
+thor-repo portable search convert an unknown thrown value to an Error --runtime node
+```
+
+`portable show` prints one record. When several entries share a name, it lists them by `repository:path`, which it also accepts as the name:
+
+```bash
+thor-repo portable show owner/app:src/portable/toError.ts
+```
+
+Both read the index that [Index location](#index-location) describes rather than the registry. Every other verb reads `~/.config/repos.yaml` unless `--file` names another registry. `thor-repo --help` and `thor-repo <verb> --help` print the full options and the stack names that `--stack` accepts.
 
 ## Registry format
 
@@ -102,6 +114,19 @@ repos:
 - `runner`: optional, the label that the repo's `CI_RUNS_ON` Actions variable selects: a bare label as written, or a JSON string decoded. `scan` writes it, removes it when the variable is unset, and keeps it, with a report, when the variable holds a list or an object.
 - `tags`: optional, asserted by hand. `live` marks a repo that deploys from a `live` worktree.
 - `stack`: optional, the built-in stack names that `scan` derives from the clone's tracked files. Edit it through `scan --write` rather than by hand.
+
+## Index location
+
+`portable search` and `portable show` read the index from `--index`, else from `THOR_REPO_PORTABLE_INDEX`, else from the `portableIndex` key of `~/.config/thor-repo/config.yaml`, or of the config file that `--config` names. Each takes a local path or a file on GitHub, written `owner/name:ref:path`; the config file also takes the GitHub form as a mapping:
+
+```yaml
+portableIndex:
+  repo: owner/name
+  ref: index
+  path: portable-index.json
+```
+
+A file on GitHub is read through `gh` and cached under `$XDG_CACHE_HOME/thor-repo`, or `~/.cache/thor-repo`, and each run revalidates the cached copy by its ETag. When the fetch fails, the commands use the cached copy and warn. A relative local path resolves against the working directory, or, in the config file, against the file's directory; a relative path that contains colons takes a `./` prefix.
 
 ## The `live` guard
 

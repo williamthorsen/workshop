@@ -12,6 +12,7 @@ import type { GitHubReader } from '../github/github-repo.ts';
 import type { ReportLine } from '../move/settle-move.ts';
 import { isTildePath, readHome } from '../portable/paths.ts';
 import type { PortableSource } from '../portable-index/github-source.ts';
+import type { IndexFetcher } from '../portable-index/index-fetcher.ts';
 import type { RegistryEntry } from '../registry/registry.ts';
 
 /**
@@ -126,13 +127,14 @@ export interface RepoContext {
   cwd: string;
   env: Readonly<Record<string, string | undefined>>;
   github: GitHubReader;
+  indexFetcher: IndexFetcher;
   isStdoutTty: () => boolean;
   now: () => Date;
   portableSource: PortableSource;
 }
 
 /** Reports a failure under the program's name and returns the failure status. */
-export function reportFailure(run: VerbRun, message: string): number {
+export function reportFailure(run: Pick<VerbRun, 'stderr'>, message: string): number {
   run.stderr(`${PROG}: ${message}`);
   return 1;
 }
@@ -141,7 +143,7 @@ export function reportFailure(run: VerbRun, message: string): number {
  * Returns the output style that `THOR_REPO_OUTPUT_STYLE` selects, else the one that stdout's being a terminal implies,
  * or reports an invalid value and returns `undefined`.
  */
-export function resolveRunOutputStyle(run: VerbRun): OutputStyle | undefined {
+export function resolveRunOutputStyle(run: Pick<VerbRun, 'env' | 'isStdoutTty' | 'stderr'>): OutputStyle | undefined {
   const { invalid, style } = resolveOutputStyle({
     argv: [],
     env: run.env,
@@ -175,7 +177,12 @@ export interface VerbRun {
  * Writes a command's report: each stderr line, then each stdout line unless `isJson`, in which case stdout receives the
  * serialized result alone.
  */
-export function writeReport(run: VerbRun, lines: readonly ReportLine[], data: ReadoutData, isJson: boolean): void {
+export function writeReport(
+  run: Pick<VerbRun, 'stderr' | 'stdout'>,
+  lines: readonly ReportLine[],
+  data: ReadoutData,
+  isJson: boolean,
+): void {
   for (const line of lines) {
     if (line.stream === 'stderr') run.stderr(line.text);
     else if (!isJson) run.stdout(line.text);

@@ -6,6 +6,7 @@ import { GIT_ADAPTERS, REPO_COMMANDS } from '../commands/repo-commands.ts';
 import { PROG, type RepoContext } from '../commands/verb-run.ts';
 import { createGhReader } from '../github/github-repo.ts';
 import { createGhPortableSource } from '../portable-index/github-source.ts';
+import { createGhIndexFetcher } from '../portable-index/index-fetcher.ts';
 
 /**
  * Runs the thor-repo CLI for the given argv and resolves to the process exit code. An empty argv prints the help.
@@ -33,6 +34,7 @@ function buildProcessOptions(): RunOptions {
       cwd: process.cwd(),
       env: process.env,
       github: createGhReader(process.env),
+      indexFetcher: createGhIndexFetcher(process.env),
       isStdoutTty: () => process.stdout.isTTY,
       now: () => new Date(),
       portableSource: createGhPortableSource(process.env),

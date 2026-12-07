@@ -13,6 +13,7 @@ import {
   repairWorktrees,
 } from '../git/git-clone.ts';
 import { STACK_DETECTORS } from '../stacks/stack-detectors.ts';
+import { PORTABLE_SEARCH_COMMAND, PORTABLE_SHOW_COMMAND } from './portable-commands.ts';
 import { runAdd } from './runAdd.ts';
 import { runApplyMoves } from './runApplyMoves.ts';
 import { CLONE_STATES, runList } from './runList.ts';
@@ -201,8 +202,12 @@ const portableCompile = defineCommand({
 
 const portable = defineGroup({
   summary: 'Act on the index of portable code across the registered repos',
-  commands: { compile: portableCompile },
-  examples: [{ description: 'Write the index', command: '{invocation} compile portable-index.json --write' }],
+  commands: { compile: portableCompile, search: PORTABLE_SEARCH_COMMAND, show: PORTABLE_SHOW_COMMAND },
+  examples: [
+    { description: 'Write the index', command: '{invocation} compile portable-index.json --write' },
+    { description: 'Search the index', command: '{invocation} search parse a duration' },
+    { description: 'Print one record', command: '{invocation} show @williamthorsen/toolbelt.objects' },
+  ],
 });
 
 const scan = defineCommand({
@@ -236,7 +241,9 @@ Examples:
   ${PROG} move example ~/repos/tools/example --json
   ${PROG} apply-moves
   ${PROG} apply-moves --dry-run --json
-  ${PROG} portable compile portable-index.json --write`,
+  ${PROG} portable compile portable-index.json --write
+  ${PROG} portable search parse a duration --runtime node
+  ${PROG} portable show @williamthorsen/toolbelt.objects`,
 });
 
 // region | Helpers
