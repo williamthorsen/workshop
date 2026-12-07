@@ -12,6 +12,7 @@ import type { GitHubReader } from '../github/github-repo.ts';
 import type { ReportLine } from '../move/settle-move.ts';
 import { isTildePath, readHome } from '../portable/paths.ts';
 import type { PortableSource } from '../portable-index/github-source.ts';
+import type { IndexFetcher } from '../portable-index/index-fetcher.ts';
 import type { RegistryEntry } from '../registry/registry.ts';
 
 /**
@@ -126,6 +127,7 @@ export interface RepoContext {
   cwd: string;
   env: Readonly<Record<string, string | undefined>>;
   github: GitHubReader;
+  indexFetcher: IndexFetcher;
   isStdoutTty: () => boolean;
   now: () => Date;
   portableSource: PortableSource;
