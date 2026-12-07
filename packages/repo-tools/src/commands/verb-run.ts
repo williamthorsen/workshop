@@ -134,7 +134,7 @@ export interface RepoContext {
 }
 
 /** Reports a failure under the program's name and returns the failure status. */
-export function reportFailure(run: VerbRun, message: string): number {
+export function reportFailure(run: Pick<VerbRun, 'stderr'>, message: string): number {
   run.stderr(`${PROG}: ${message}`);
   return 1;
 }
@@ -143,7 +143,7 @@ export function reportFailure(run: VerbRun, message: string): number {
  * Returns the output style that `THOR_REPO_OUTPUT_STYLE` selects, else the one that stdout's being a terminal implies,
  * or reports an invalid value and returns `undefined`.
  */
-export function resolveRunOutputStyle(run: VerbRun): OutputStyle | undefined {
+export function resolveRunOutputStyle(run: Pick<VerbRun, 'env' | 'isStdoutTty' | 'stderr'>): OutputStyle | undefined {
   const { invalid, style } = resolveOutputStyle({
     argv: [],
     env: run.env,
@@ -177,7 +177,12 @@ export interface VerbRun {
  * Writes a command's report: each stderr line, then each stdout line unless `isJson`, in which case stdout receives the
  * serialized result alone.
  */
-export function writeReport(run: VerbRun, lines: readonly ReportLine[], data: ReadoutData, isJson: boolean): void {
+export function writeReport(
+  run: Pick<VerbRun, 'stderr' | 'stdout'>,
+  lines: readonly ReportLine[],
+  data: ReadoutData,
+  isJson: boolean,
+): void {
   for (const line of lines) {
     if (line.stream === 'stderr') run.stderr(line.text);
     else if (!isJson) run.stdout(line.text);
