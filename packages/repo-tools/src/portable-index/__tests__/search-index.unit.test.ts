@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCandidate, buildPackage, SAMPLE_ENTRIES } from '../../test-utils/portable-index-fixture.ts';
+import { buildCandidate, buildExport, buildPackage, SAMPLE_ENTRIES } from '../../test-utils/portable-index-fixture.ts';
 import { formatLocation, searchIndex, type SearchOutcome } from '../search-index.ts';
 
 describe(searchIndex, () => {
@@ -71,15 +71,27 @@ describe(searchIndex, () => {
     expect(typeof outcome !== 'string' && outcome.hits.map((hit) => hit.entry.name)).toStrictEqual(['alpha', 'beta']);
   });
 
-  it('caps the hits at the limit and decides a strong match over every hit', () => {
+  it('caps the hits at the limit and decides a strong match over the hits within it', () => {
     const entries = [
-      buildCandidate({ name: 'cronHelper', description: 'Parses a cron expression' }),
-      buildCandidate({ name: 'cronParser', description: 'Parses a cron expression into fields' }),
+      buildCandidate({ name: 'parse', description: 'Parses' }),
+      buildCandidate({
+        name: 'scheduler',
+        exports: [
+          buildExport(
+            'schedule',
+            'Runs a job on the schedule that a cron expression names, retrying each failed run after a delay',
+          ),
+        ],
+      }),
     ];
 
-    const outcome = searchIndex(entries, 'cron', { limit: 1 });
+    const capped = searchIndex(entries, 'parse cron expression', { limit: 1 });
+    const uncapped = searchIndex(entries, 'parse cron expression', { limit: 10 });
 
-    expect(typeof outcome !== 'string' && [outcome.hits.length, outcome.hasStrongMatch]).toStrictEqual([1, true]);
+    expect(
+      typeof capped !== 'string' && [capped.hits.map((hit) => hit.entry.name), capped.hasStrongMatch],
+    ).toStrictEqual([['parse'], false]);
+    expect(typeof uncapped !== 'string' && uncapped.hasStrongMatch).toBe(true);
   });
 
   it('reports a query without a searchable word', () => {

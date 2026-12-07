@@ -48,9 +48,10 @@ export function searchIndex(
   }
 
   hits.sort(compareHits);
+  const shown = hits.slice(0, options.limit);
   return {
-    hasStrongMatch: hits.some((hit) => !hit.isWeak),
-    hits: hits.slice(0, options.limit),
+    hasStrongMatch: shown.some((hit) => !hit.isWeak),
+    hits: shown,
     words: words.map((word) => word.text),
   };
 }
@@ -85,7 +86,7 @@ export interface SearchOptions {
 
 /** The ranked hits of a search, capped at its limit, and the query words that it searched for. */
 export interface SearchOutcome {
-  /** Whether any hit, the ones beyond the limit included, is not weak. */
+  /** Whether any of the hits within the limit is not weak. */
   hasStrongMatch: boolean;
   hits: SearchHit[];
   words: string[];

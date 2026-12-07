@@ -2,7 +2,7 @@ import type { IndexEntry, Runtime } from './index-schema.ts';
 
 /** The result that `portable search --json` prints. */
 export interface SearchResult {
-  /** Whether any result, the ones beyond `--limit` included, matches at least half of the query words. */
+  /** Whether any of the results matches at least half of the query words. */
   hasStrongMatch: boolean;
   query: string;
   results: SearchResultItem[];
