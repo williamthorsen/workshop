@@ -70,6 +70,12 @@ thor-repo apply-moves
 thor-repo apply-moves --dry-run --json
 ```
 
+`portable compile` compiles the index of the portable code and the published packages of the registered repos. It reads, through `gh`, the default branch of every entry with a `repo`, and records a candidate for each top-level entry of every `src/portable/` directory and a package for each workspace package that can be published. It reports each repo whose entries would change and writes the index only under `--write`. A repo whose head is the commit that the index records is not read again, and a repo that cannot be read keeps its entries and makes the command exit 1. [`index-schema.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/portable-index/index-schema.ts) defines the index's records, and [`compile-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/portable-index/compile-result.ts) the result that `--json` prints:
+
+```bash
+thor-repo portable compile portable-index.json --write
+```
+
 Every verb reads `~/.config/repos.yaml` unless `--file` names another registry. `thor-repo --help` and `thor-repo <verb> --help` print the full options and the stack names that `--stack` accepts.
 
 ## Registry format

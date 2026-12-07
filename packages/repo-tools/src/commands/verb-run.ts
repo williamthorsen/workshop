@@ -11,6 +11,7 @@ import type { LinkedWorktree } from '../git/git-clone.ts';
 import type { GitHubReader } from '../github/github-repo.ts';
 import type { ReportLine } from '../move/settle-move.ts';
 import { isTildePath, readHome } from '../portable/paths.ts';
+import type { PortableSource } from '../portable-index/github-source.ts';
 import type { RegistryEntry } from '../registry/registry.ts';
 
 /**
@@ -35,6 +36,8 @@ export function buildVerbRun(
     github: context.github,
     home,
     isStdoutTty: context.isStdoutTty,
+    now: context.now,
+    portableSource: context.portableSource,
     sessionsDir: readSessionsDir(context.env, home),
     stderr: (line) => stderr.write(`${line}\n`),
     stdout: (line) => stdout.write(`${line}\n`),
@@ -124,6 +127,8 @@ export interface RepoContext {
   env: Readonly<Record<string, string | undefined>>;
   github: GitHubReader;
   isStdoutTty: () => boolean;
+  now: () => Date;
+  portableSource: PortableSource;
 }
 
 /** Reports a failure under the program's name and returns the failure status. */
@@ -158,6 +163,8 @@ export interface VerbRun {
   /** The home directory, or `''` when `HOME` is unset or empty. */
   home: string;
   isStdoutTty: () => boolean;
+  now: () => Date;
+  portableSource: PortableSource;
   /** The directory that holds Claude Code's session directories, or `undefined` when it cannot be located. */
   sessionsDir: string | undefined;
   stderr: (line: string) => void;

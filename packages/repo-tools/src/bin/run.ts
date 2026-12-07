@@ -5,6 +5,7 @@ import { runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 import { GIT_ADAPTERS, REPO_COMMANDS } from '../commands/repo-commands.ts';
 import { PROG, type RepoContext } from '../commands/verb-run.ts';
 import { createGhReader } from '../github/github-repo.ts';
+import { createGhPortableSource } from '../portable-index/github-source.ts';
 
 /**
  * Runs the thor-repo CLI for the given argv and resolves to the process exit code. An empty argv prints the help.
@@ -24,7 +25,7 @@ export interface RunOptions {
 
 // region | Helpers
 
-/** Builds the options that bind the CLI to the current process, to git, and to gh. */
+/** Builds the options that bind the CLI to the current process, to the clock, to git, and to gh. */
 function buildProcessOptions(): RunOptions {
   return {
     context: {
@@ -33,6 +34,8 @@ function buildProcessOptions(): RunOptions {
       env: process.env,
       github: createGhReader(process.env),
       isStdoutTty: () => process.stdout.isTTY,
+      now: () => new Date(),
+      portableSource: createGhPortableSource(process.env),
     },
     stderr: process.stderr,
     stdout: process.stdout,

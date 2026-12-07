@@ -23,7 +23,14 @@ describe('REPO_COMMANDS', () => {
     });
 
     it('names each verb', () => {
-      expect(Object.keys(REPO_COMMANDS.commands)).toStrictEqual(['add', 'apply-moves', 'list', 'move', 'scan']);
+      expect(Object.keys(REPO_COMMANDS.commands)).toStrictEqual([
+        'add',
+        'apply-moves',
+        'list',
+        'move',
+        'portable',
+        'scan',
+      ]);
     });
   });
 
