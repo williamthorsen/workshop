@@ -9,7 +9,8 @@ import { expandTilde, formatDisplayPath, isTildePath } from '../portable/paths.t
 
 /**
  * Resolves the index to read from `--index`, else `THOR_REPO_PORTABLE_INDEX`, else the `portableIndex` key of the
- * config file that `--config` names or of `~/.config/thor-repo/config.yaml`, or returns the failure and its exit status.
+ * config file that `--config` names or of `~/.config/thor-repo/config.yaml`, or returns the failure and its exit
+ * status.
  */
 export function resolveIndexSource(input: SourceInput): ResolvedSource | SourceFailure {
   if (input.indexFlag !== undefined) return resolveSetting(input, input.indexFlag, '--index', input.cwd, 2);
