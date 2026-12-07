@@ -84,11 +84,8 @@ export interface CompileOutput {
   problems: ImportProblem[];
 }
 
-/**
- * Parses an existing index, returning `undefined` for an index of another schema version or the reason that the text
- * is not an index.
- */
-export function parsePortableIndex(text: string): PortableIndex | undefined | string {
+/** Parses an existing index, or returns the reason that the text is not an index of this schema version. */
+export function parsePortableIndex(text: string): PortableIndex | string {
   let value: unknown;
   try {
     value = JSON.parse(text);
