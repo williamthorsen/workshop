@@ -43,6 +43,7 @@
     "@williamthorsen/readout": "catalog:",
     "@williamthorsen/toolbelt.cli": "catalog:",
     "@williamthorsen/toolbelt.errors": "catalog:",
+    "@williamthorsen/toolbelt.objects": "catalog:",
     "@williamthorsen/toolbelt.terminal": "catalog:",
     "yaml": "catalog:"
   },
