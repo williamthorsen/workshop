@@ -1,5 +1,5 @@
 import { expandTilde } from '../portable/paths.ts';
-import { readRegistry, selectEntries } from '../registry/registry.ts';
+import { readEntryFields, readRegistry, selectEntries } from '../registry/registry.ts';
 import { findUnexpandablePath, reportFailure, type VerbRun } from './verb-run.ts';
 
 export const CLONE_STATES = ['present', 'absent', 'all'] as const;
@@ -16,7 +16,7 @@ export interface ListOptions {
 
 /** Runs `list`: prints the selected entries as absolute paths, or as JSON with each path as written. */
 export function runList(run: VerbRun, options: ListOptions): number {
-  const registry = readRegistry(run.file);
+  const registry = readRegistry({ file: run.file, isRequired: true });
   if (typeof registry === 'string') return reportFailure(run, registry);
   const unexpandable = findUnexpandablePath(run, registry.entries);
   if (unexpandable !== undefined) return reportFailure(run, unexpandable);
@@ -34,7 +34,7 @@ export function runList(run: VerbRun, options: ListOptions): number {
         );
 
   if (options.isJson) {
-    run.stdout(JSON.stringify({ repos: selectedEntries.map((entry): unknown => entry.node.toJSON()) }, null, 2));
+    run.stdout(JSON.stringify({ repos: selectedEntries.map((entry) => readEntryFields(entry)) }, null, 2));
     return 0;
   }
   for (const entry of selectedEntries) run.stdout(expandTilde(entry.path ?? '', run.home));

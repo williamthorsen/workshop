@@ -22,7 +22,7 @@ import {
  * write the registry or any stream. Returns the failure when the registry cannot be read or a path cannot be expanded.
  */
 export function applyMoves(run: VerbRun, options: MoveOptions): ApplyMovesResult | string {
-  const registry = readRegistry(run.file);
+  const registry = readRegistry({ file: run.file, isRequired: true });
   if (typeof registry === 'string') return registry;
   const unexpandable = findUnexpandablePath(run, registry.entries, options.searchPaths);
   if (unexpandable !== undefined) return unexpandable;

@@ -28,7 +28,7 @@ import { findUnexpandablePath, reportFailure, resolveRunOutputStyle, type VerbRu
  * be expanded, or `name` does not name exactly one entry with a path.
  */
 export function moveEntry(run: VerbRun, name: string, target: string, options: MoveOptions): MoveResult | string {
-  const registry = readRegistry(run.file);
+  const registry = readRegistry({ file: run.file, isRequired: true });
   if (typeof registry === 'string') return registry;
   const unexpandable = findUnexpandablePath(run, registry.entries, [target, ...options.searchPaths]);
   if (unexpandable !== undefined) return unexpandable;
@@ -91,7 +91,7 @@ export function moveEntry(run: VerbRun, name: string, target: string, options: M
   if (outcome.completedMoves.length > 0) {
     recordMove(registry, entry, write.path);
     try {
-      saveRegistry(registry, write.file);
+      saveRegistry(registry, { base: write.file });
       registryWrite = { ...write, status: 'written' };
     } catch (error) {
       registryWrite = { ...write, reason: describeError(error), status: 'failed' };

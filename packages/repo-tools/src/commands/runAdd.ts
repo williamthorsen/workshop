@@ -25,7 +25,7 @@ const GITHUB_HOST = 'github.com';
 
 /** Runs `add`: prints the entry that registers a clone, and appends it under `--write`. */
 export function runAdd(run: VerbRun, target: string, isWrite: boolean): number {
-  const registry = readRegistry(run.file);
+  const registry = readRegistry({ file: run.file, isRequired: true });
   if (typeof registry === 'string') return reportFailure(run, registry);
   const unexpandable = findUnexpandablePath(run, registry.entries, [target]);
   if (unexpandable !== undefined) return reportFailure(run, unexpandable);
@@ -81,7 +81,7 @@ export function runAdd(run: VerbRun, target: string, isWrite: boolean): number {
   const refusal = assertWritable(run.file, run.adapters.readCurrentBranch);
   if (refusal !== undefined) return reportFailure(run, refusal);
   appendEntry(registry, entry);
-  saveRegistry(registry, run.file);
+  saveRegistry(registry);
   run.stderr(`${PROG}: appended ${entry.name} to ${run.file}`);
   return 0;
 }

@@ -24,7 +24,7 @@ export async function runPortableCompile(
 ): Promise<number> {
   const style = resolveRunOutputStyle(run);
   if (style === undefined) return 1;
-  const registry = readRegistry(run.file);
+  const registry = readRegistry({ file: run.file, isRequired: true });
   if (typeof registry === 'string') return reportFailure(run, registry);
 
   const indexPath = path.resolve(run.cwd, indexFile);

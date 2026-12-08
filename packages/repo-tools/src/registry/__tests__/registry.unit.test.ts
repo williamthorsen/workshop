@@ -9,9 +9,12 @@ import {
   assertWritable,
   findPathClaimant,
   parseRegistry,
+  listChangedTiers,
+  readEntryFields,
   readRegistry,
   recordMove,
   type Registry,
+  resolveMoveTier,
   saveRegistry,
   selectEntries,
   serializeRegistry,
@@ -143,8 +146,168 @@ describe(parseRegistry, () => {
 });
 
 describe(readRegistry, () => {
-  it('names a registry that it cannot find', () => {
-    expect(readRegistry('/nonexistent/repos.yaml')).toBe('registry not found: /nonexistent/repos.yaml');
+  it('names a required registry that it cannot find', () => {
+    expect(readRegistry({ file: '/nonexistent/repos.yaml', isRequired: true })).toBe(
+      'registry not found: /nonexistent/repos.yaml',
+    );
+  });
+
+  it('reads a missing optional tier as an empty one', () => {
+    const registry = readRegistry(
+      { file: '/nonexistent/repos.yaml', isRequired: false },
+      { file: '/nonexistent/repos.local.yaml', isRequired: false },
+    );
+    assert(typeof registry !== 'string');
+    expect(registry.entries).toStrictEqual([]);
+    expect([registry.tiers.base.isPresent, registry.tiers.local.isPresent]).toStrictEqual([false, false]);
+  });
+
+  it('merges the local file over the base file', () => {
+    using tree = createTempTree(
+      { 'repos.yaml': FIXTURE, 'repos.local.yaml': 'repos:\n  - name: beta\n    path: ~/elsewhere/beta\n' },
+      { prefix: 'repo-tools-' },
+    );
+    const registry = readRegistry(
+      { file: tree.resolve('repos.yaml'), isRequired: true },
+      { file: tree.resolve('repos.local.yaml'), isRequired: true },
+    );
+    assert(typeof registry !== 'string');
+    expect(entry(registry, 'beta').path).toBe('~/elsewhere/beta');
+  });
+
+  it('names the local file when its entry cannot be merged', () => {
+    using tree = createTempTree(
+      { 'repos.yaml': FIXTURE, 'repos.local.yaml': 'repos:\n  - path: ~/a\n' },
+      { prefix: 'repo-tools-' },
+    );
+    const localFile = tree.resolve('repos.local.yaml');
+    expect(
+      readRegistry({ file: tree.resolve('repos.yaml'), isRequired: true }, { file: localFile, isRequired: true }),
+    ).toBe(`cannot read the registry ${localFile}: entry 1 has no name, by which a local entry matches or adds one`);
+  });
+
+  it('names both files when the merged entries repeat a prefix', () => {
+    using tree = createTempTree(
+      {
+        'repos.yaml': 'repos:\n  - name: alpha\n    prefix: A\n',
+        'repos.local.yaml': 'repos:\n  - name: beta\n    prefix: a\n',
+      },
+      { prefix: 'repo-tools-' },
+    );
+    const [baseFile, localFile] = [tree.resolve('repos.yaml'), tree.resolve('repos.local.yaml')];
+    expect(readRegistry({ file: baseFile, isRequired: true }, { file: localFile, isRequired: true })).toBe(
+      `cannot read the registry ${baseFile} merged with ${localFile}: entries 1 (alpha) and 2 (beta) declare the same prefix: 'A' and 'a'`,
+    );
+  });
+});
+
+describe('the local tier', () => {
+  it('adds an entry with a new name after the base entries', () => {
+    const registry = parseTiers(FIXTURE, 'repos:\n  - name: delta\n    path: ~/repos/delta\n');
+    expect(names(registry.entries)).toStrictEqual(['alpha', 'beta', 'gamma', 'delta']);
+  });
+
+  it('overrides only the keys that a local entry declares, replacing a list whole', () => {
+    const registry = parseTiers(FIXTURE, 'repos:\n  - name: alpha\n    path: /mnt/alpha\n    tags: [vault]\n');
+    const alpha = entry(registry, 'alpha');
+    expect({ path: alpha.path, repo: alpha.repo, tags: alpha.tags }).toStrictEqual({
+      path: '/mnt/alpha',
+      repo: 'owner/alpha',
+      tags: ['vault'],
+    });
+    expect(readEntryFields(alpha)).toStrictEqual({
+      name: 'alpha',
+      path: '/mnt/alpha',
+      repo: 'owner/alpha',
+      tags: ['vault'],
+    });
+  });
+
+  it('reads a local tier whose repos key is null as empty', () => {
+    expect(names(parseTiers(FIXTURE, 'repos:\n').entries)).toStrictEqual(['alpha', 'beta', 'gamma']);
+    expect(names(parseTiers(FIXTURE, '# nothing yet\n').entries)).toStrictEqual(['alpha', 'beta', 'gamma']);
+  });
+
+  const TWIN_BASE = 'repos:\n  - name: alpha\n  - name: alpha\n';
+
+  it.each([
+    [
+      'an unnamed entry',
+      FIXTURE,
+      'repos:\n  - path: ~/a\n',
+      'local tier: entry 1 has no name, by which a local entry matches or adds one',
+    ],
+    [
+      'two entries with one name',
+      FIXTURE,
+      'repos:\n  - name: delta\n  - name: delta\n',
+      'local tier: entries 1 and 2 both name delta',
+    ],
+    [
+      'a name that two base entries share',
+      TWIN_BASE,
+      'repos:\n  - name: alpha\n',
+      'local tier: entry 1 (alpha) matches 2 entries of the base',
+    ],
+    [
+      'a malformed entry',
+      FIXTURE,
+      'repos:\n  - name: alpha\n    tags: live\n',
+      "local tier: entry 1: 'tags' is not a list of strings",
+    ],
+  ])('refuses %s', (_, baseText, localText, message) => {
+    expect(parseRegistry(baseText, localText)).toBe(message);
+  });
+
+  it('never matches an unnamed base entry', () => {
+    const registry = parseTiers('repos:\n  - path: ~/a\n', 'repos:\n  - name: alpha\n    path: ~/b\n');
+    expect(registry.entries.map(({ path }) => path)).toStrictEqual(['~/a', '~/b']);
+  });
+
+  it('writes a derived field to the base unless the local entry declares it', () => {
+    const registry = parseTiers(
+      FIXTURE,
+      'repos:\n  - name: alpha\n    path: /mnt/alpha\n  - name: beta\n    stack: [vue]\n',
+    );
+    writeStack(registry, entry(registry, 'alpha'), ['nmr']);
+    writeStack(registry, entry(registry, 'beta'), ['nmr']);
+    expect(serializeRegistry(registry)).toContain('    tags: [live, vault]\n    stack: [nmr]\n');
+    expect(serializeRegistry(registry)).toContain('    stack: [nextjs, react]\n');
+    expect(serializeRegistry(registry, 'local')).toBe(
+      'repos:\n  - name: alpha\n    path: /mnt/alpha\n  - name: beta\n    stack: [nmr]\n',
+    );
+  });
+
+  it('writes the fields of a local-only entry to the local tier', () => {
+    const registry = parseTiers(FIXTURE, 'repos:\n  - name: delta\n    path: ~/repos/delta\n    repo: owner/delta\n');
+    writeGitHubFields(registry, entry(registry, 'delta'), { runner: undefined, visibility: 'private' });
+    expect(listChangedTiers(registry)).toStrictEqual(['local']);
+    expect(serializeRegistry(registry, 'local')).toContain('    repo: owner/delta\n    visibility: private\n');
+  });
+
+  it('marks no tier changed by a write that changes nothing', () => {
+    const registry = parse(GITHUB_FIXTURE);
+    writeGitHubFields(registry, entry(registry, 'beta'), { runner: 'imac2', visibility: 'private' });
+    writeStack(registry, entry(registry, 'beta'), ['nmr']);
+    writeStack(registry, entry(registry, 'alpha'), []);
+    expect(listChangedTiers(registry)).toStrictEqual([]);
+  });
+
+  it('records a move in the local tier, seeding formerPaths from the merged list', () => {
+    const base = 'repos:\n  - name: alpha\n    path: ~/repos/alpha\n    formerPaths: [~/old/alpha]\n';
+    const registry = parseTiers(base, 'repos:\n  - name: alpha\n    path: /mnt/alpha\n');
+    const alpha = entry(registry, 'alpha');
+    expect(resolveMoveTier(alpha)).toBe('local');
+    recordMove(registry, alpha, '/mnt/tools/alpha');
+    expect(serializeRegistry(registry)).toBe(base);
+    expect(serializeRegistry(registry, 'local')).toBe(
+      'repos:\n  - name: alpha\n    path: /mnt/tools/alpha\n    formerPaths: [~/old/alpha, /mnt/alpha]\n',
+    );
+  });
+
+  it('records a move in the base when the local entry declares neither path nor formerPaths', () => {
+    const registry = parseTiers(FIXTURE, 'repos:\n  - name: alpha\n    tags: [vault]\n');
+    expect(resolveMoveTier(entry(registry, 'alpha'))).toBe('base');
   });
 });
 
@@ -219,13 +382,13 @@ describe(writeStack, () => {
 describe(writeGitHubFields, () => {
   it('leaves an entry with equal values byte for byte', () => {
     const registry = parse(GITHUB_FIXTURE);
-    writeGitHubFields(entry(registry, 'beta'), { runner: 'imac2', visibility: 'private' });
+    writeGitHubFields(registry, entry(registry, 'beta'), { runner: 'imac2', visibility: 'private' });
     expect(serializeRegistry(registry)).toBe(GITHUB_FIXTURE);
   });
 
   it('places missing keys after repo, runner after visibility', () => {
     const registry = parse(FIXTURE);
-    writeGitHubFields(entry(registry, 'beta'), { runner: 'imac2', visibility: 'public' });
+    writeGitHubFields(registry, entry(registry, 'beta'), { runner: 'imac2', visibility: 'public' });
     expect(serializeRegistry(registry)).toBe(
       FIXTURE.replace('    repo: owner/beta\n', '    repo: owner/beta\n    visibility: public\n    runner: imac2\n'),
     );
@@ -233,7 +396,7 @@ describe(writeGitHubFields, () => {
 
   it('places a missing runner after an existing visibility', () => {
     const registry = parse(GITHUB_FIXTURE);
-    writeGitHubFields(entry(registry, 'alpha'), { runner: 'imac2', visibility: 'public' });
+    writeGitHubFields(registry, entry(registry, 'alpha'), { runner: 'imac2', visibility: 'public' });
     expect(serializeRegistry(registry)).toBe(
       GITHUB_FIXTURE.replace('    visibility: public\n', '    visibility: public\n    runner: imac2\n'),
     );
@@ -242,7 +405,7 @@ describe(writeGitHubFields, () => {
   it('replaces a value in place and removes an unset runner', () => {
     const registry = parse(GITHUB_FIXTURE);
     const beta = entry(registry, 'beta');
-    writeGitHubFields(beta, { runner: undefined, visibility: 'public' });
+    writeGitHubFields(registry, beta, { runner: undefined, visibility: 'public' });
     expect(serializeRegistry(registry)).toBe(
       GITHUB_FIXTURE.replace('    visibility: private\n    runner: imac2\n', '    visibility: public\n'),
     );
@@ -295,9 +458,24 @@ describe(appendEntry, () => {
 });
 
 describe(assertWritable, () => {
-  it('refuses a file whose path cannot be resolved, naming the reason', () => {
+  it('judges a missing file by its directory', () => {
     using tree = createTempTree({}, { prefix: 'repo-tools-' });
-    const file = tree.resolve('repos.yaml');
+    const directories: string[] = [];
+    const message = assertWritable(
+      tree.resolve('repos.local.yaml'),
+      (dir) => {
+        directories.push(dir);
+        return { branch: 'live' };
+      },
+      '--local-file',
+    );
+    expect(directories).toStrictEqual([fs.realpathSync(tree.dir)]);
+    expect(message).toContain('pass --local-file <branch worktree copy>');
+  });
+
+  it('refuses a file whose directory does not exist, naming the reason', () => {
+    using tree = createTempTree({}, { prefix: 'repo-tools-' });
+    const file = tree.resolve('missing/repos.yaml');
     const message = assertWritable(file, () => ({ branch: 'main' }));
     expect(message).toContain(`cannot resolve ${file}: `);
     expect(message).toContain('ENOENT');
@@ -393,10 +571,25 @@ describe(saveRegistry, () => {
     fs.symlinkSync(target, link);
     const registry = parse(FIXTURE);
     writeStack(registry, entry(registry, 'gamma'), []);
-    saveRegistry(registry, link);
+    saveRegistry(registry, { base: link });
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
     expect(fs.readFileSync(target, 'utf8')).not.toContain('supabase');
     expect(fs.readdirSync(`${dir}/real`)).toStrictEqual(['repos.yaml']);
+  });
+
+  it('creates a missing tier file and leaves an unchanged tier untouched', () => {
+    using tree = createTempTree({ 'repos.yaml': FIXTURE }, { prefix: 'repo-tools-' });
+    const registry = readRegistry(
+      { file: tree.resolve('repos.yaml'), isRequired: true },
+      { file: tree.resolve('repos.local.yaml'), isRequired: false },
+    );
+    assert(typeof registry !== 'string');
+    appendEntry(registry, { name: 'delta', path: '~/repos/delta', repo: undefined, stack: [] }, 'local');
+    const before = fs.statSync(tree.resolve('repos.yaml')).mtimeMs;
+    saveRegistry(registry);
+    expect(tree.read('repos.local.yaml')).toBe('repos:\n  - name: delta\n    path: ~/repos/delta\n');
+    expect(fs.statSync(tree.resolve('repos.yaml')).mtimeMs).toBe(before);
+    expect(listChangedTiers(registry)).toStrictEqual([]);
   });
 });
 
@@ -412,6 +605,13 @@ function entry(registry: Registry, name: string): Registry['entries'][number] {
 /** Returns the names of the given entries. */
 function names(entries: readonly { name: string | undefined }[]): (string | undefined)[] {
   return entries.map((candidate) => candidate.name);
+}
+
+/** Parses a base tier and a local tier, failing the test when they are refused. */
+function parseTiers(text: string, localText: string): Registry {
+  const registry = parseRegistry(text, localText);
+  if (typeof registry === 'string') assert.fail(registry);
+  return registry;
 }
 
 /** Parses registry text, failing the test when it is refused. */
