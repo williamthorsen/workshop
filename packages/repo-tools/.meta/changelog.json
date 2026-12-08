@@ -1,5 +1,37 @@
 [
   {
+    "version": "0.10.0",
+    "date": "2026-12-08",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds a local registry tier, `~/.config/repos.local.yaml` or the file that the new `--local-file` option names, which `list`, `scan`, `move`, `apply-moves`, and `portable compile` merge over the base registry by entry `name`, and to which `scan --write` and `move` write each field that the local entry declares. (#1051)",
+            "hash": "97d935cbb41a3fecfa6589696942e8088b52ead4",
+            "entry": 1
+          },
+          {
+            "description": "Adds `thor-repo add --local`, which registers a clone in the local tier and creates the tier's file when it is missing. (#1051)",
+            "hash": "97d935cbb41a3fecfa6589696942e8088b52ead4",
+            "entry": 2
+          },
+          {
+            "description": "Exports `loadRegistry` from `@williamthorsen/repo-tools`, which returns the registry's entries with the local tier merged over the base. (#1051)",
+            "hash": "97d935cbb41a3fecfa6589696942e8088b52ead4",
+            "entry": 3
+          },
+          {
+            "description": "Limits the `live` guard of `--write` to the registry files that the write changes, so that a `scan --write` that changes nothing passes in a `live` worktree. (#1051)",
+            "hash": "97d935cbb41a3fecfa6589696942e8088b52ead4",
+            "entry": 4
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.9.0",
     "date": "2026-12-08",
     "sections": [
