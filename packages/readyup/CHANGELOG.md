@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.47.3 — 2026-12-08
+
+### ♻️ Refactoring
+
+- Brings the code into line with the new lint findings by folding optional positional parameters of internal functions and test helpers into options objects, replacing `String#match` with `RegExp#exec`, and passing `error` instead of the deprecated `message` to a zod refinement. (#1049)
+
+### 📚 Documentation
+
+- Corrects the kit-testing example in ReadyUp's `docs/authoring-kits.md`, which imported `createTempTree` and `pointCwdAt` from subpaths that do not export them in the upgraded toolbelt releases. (#996)
+
 ## 0.47.2 — 2026-11-18
 
 ### 📦 Dependencies

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.6 — 2026-12-08
+
+### ♻️ Refactoring
+
+- Brings the code into line with the new lint findings by folding optional positional parameters of internal functions and test helpers into options objects, replacing `String#match` with `RegExp#exec`, and passing `error` instead of the deprecated `message` to a zod refinement. (#1049)
+
 ## 0.2.5 — 2026-11-22
 
 ### 📦 Dependencies

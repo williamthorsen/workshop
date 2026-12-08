@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/nodejs-tools",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": false,
   "description": "Inspect Node.js runtimes and toolchains, delete node_modules directories, and resolve the node that asdf selects for a checkout",
   "keywords": [

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.9.0 — 2026-12-08
+
+### 🎉 Features
+
+- Adds the `thor-repo portable compile <index>` command, which records a candidate for each top-level entry of every `src/portable/` directory and a package for each publishable workspace package of the registered repositories, reports each repository whose entries would change, and writes the index only under `--write`. (#1043)
+- Adds the `thor-repo portable search` command, which ranks the index's packages and portable-code candidates by the query words that their names and descriptions contain, shows where each result is (`name@version` to install, `repository:path@commit` to read), and marks a result that matches fewer than half of the query words as weak. (#1044)
+- Adds the `thor-repo portable show` command, which prints one index record by name, or lists the `repository:path` of each entry when several share that name. (#1044)
+- Adds three ways to name the index that both commands read, in order of precedence: the `--index` option, the `THOR_REPO_PORTABLE_INDEX` variable, and the `portableIndex` key of `~/.config/thor-repo/config.yaml`, each of which takes a local path or a GitHub file written `owner/name:ref:path`. (#1044)
+- Adds `thor-repo portable report`, which lists the candidates (the units under a repository's `src/portable/`) that share a value export name with a candidate of another package or repository or with a published package, the value exports that lack a doc description, and the candidates that import code outside `portable/`, with `--duplicates`, `--missing-descriptions`, and `--outside-imports` to select lists and `--json` to print the result as JSON. (#1046)
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `thor-repo portable compile` recorded every `#` subpath and path-alias import of a portable candidate as an import from outside `portable/`, which left a candidate that imported another candidate through such a specifier without a `requires` entry for it and without that candidate's runtime. (#1047)
+
 ## 0.8.0 — 2026-11-28
 
 ### 🎉 Features

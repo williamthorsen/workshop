@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/atlassian-tools",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": false,
   "description": "Work with Jira Cloud from the command line",
   "keywords": [

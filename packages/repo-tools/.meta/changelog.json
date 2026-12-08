@@ -1,5 +1,53 @@
 [
   {
+    "version": "0.9.0",
+    "date": "2026-12-08",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `thor-repo portable compile <index>` command, which records a candidate for each top-level entry of every `src/portable/` directory and a package for each publishable workspace package of the registered repositories, reports each repository whose entries would change, and writes the index only under `--write`. (#1043)",
+            "hash": "93e7a2f307bf825d7d20a372da1ff20159375f74",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `thor-repo portable search` command, which ranks the index's packages and portable-code candidates by the query words that their names and descriptions contain, shows where each result is (`name@version` to install, `repository:path@commit` to read), and marks a result that matches fewer than half of the query words as weak. (#1044)",
+            "hash": "7a06bf572eda714ea967671cb17870b0a5382407",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `thor-repo portable show` command, which prints one index record by name, or lists the `repository:path` of each entry when several share that name. (#1044)",
+            "hash": "7a06bf572eda714ea967671cb17870b0a5382407",
+            "entry": 2
+          },
+          {
+            "description": "Adds three ways to name the index that both commands read, in order of precedence: the `--index` option, the `THOR_REPO_PORTABLE_INDEX` variable, and the `portableIndex` key of `~/.config/thor-repo/config.yaml`, each of which takes a local path or a GitHub file written `owner/name:ref:path`. (#1044)",
+            "hash": "7a06bf572eda714ea967671cb17870b0a5382407",
+            "entry": 3
+          },
+          {
+            "description": "Adds `thor-repo portable report`, which lists the candidates (the units under a repository's `src/portable/`) that share a value export name with a candidate of another package or repository or with a published package, the value exports that lack a doc description, and the candidates that import code outside `portable/`, with `--duplicates`, `--missing-descriptions`, and `--outside-imports` to select lists and `--json` to print the result as JSON. (#1046)",
+            "hash": "1cdc609b8ff28ddda0b3e9c697003b910b5c13c1",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `thor-repo portable compile` recorded every `#` subpath and path-alias import of a portable candidate as an import from outside `portable/`, which left a candidate that imported another candidate through such a specifier without a `requires` entry for it and without that candidate's runtime. (#1047)",
+            "hash": "c160f40b1cf2ffab8cc5e2d19b975c921207af27",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.8.0",
     "date": "2026-11-28",
     "sections": [

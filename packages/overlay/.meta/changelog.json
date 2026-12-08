@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.5.3",
+    "date": "2026-12-08",
+    "sections": [
+      {
+        "title": "♻️ Refactoring",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Brings the code into line with the new lint findings by folding optional positional parameters of internal functions and test helpers into options objects, replacing `String#match` with `RegExp#exec`, and passing `error` instead of the deprecated `message` to a zod refinement. (#1049)",
+            "hash": "ce56667b419cbb299fb927cc003a403c0a960b59",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.5.2",
     "date": "2026-11-22",
     "sections": [
