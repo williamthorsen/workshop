@@ -31,13 +31,13 @@ const GITHUB_HOST = 'github.com';
  * under `--local`, creating the tier's file when it does not exist.
  */
 export function runAdd(run: VerbRun, target: string, options: { isLocal: boolean; isWrite: boolean }): number {
-  const tierName: TierName = options.isLocal ? 'local' : 'base';
   if (options.isLocal && run.localFile === undefined) {
     return reportFailure(
       run,
       `cannot find the default local registry ~/${LOCAL_REGISTRY_PATH}: HOME is unset or empty; pass --local-file`,
     );
   }
+  const tierName: TierName = options.isLocal ? 'local' : 'base';
   const registry = readRunRegistry(run, tierName);
   if (typeof registry === 'string') return reportFailure(run, registry);
   const file = registry.tiers[tierName].file ?? run.file;
