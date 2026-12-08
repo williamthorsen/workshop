@@ -51,5 +51,8 @@ export interface OpenedRun {
   style: OutputStyle;
 }
 
-/** The part of a command's run that `portable search` and `portable show` use; they do not read the registry. */
+/**
+ * The part of a command's run that `portable report`, `portable search`, and `portable show` use; they do not read the
+ * registry.
+ */
 export type PortableRun = Pick<VerbRun, 'env' | 'home' | 'isStdoutTty' | 'stderr' | 'stdout'>;
