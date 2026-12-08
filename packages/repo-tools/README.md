@@ -2,7 +2,7 @@
 
 # @williamthorsen/repo-tools
 
-A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml`, so that scripts and agents can target the repos on a machine as a set, and that compiles, searches, and reports on an index of their portable code and published packages.
+A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml` with an optional [local tier](#local-tier) merged over it, so that scripts and agents can target the repos on a machine as a set, and that compiles, searches, and reports on an index of their portable code and published packages.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -44,6 +44,12 @@ thor-repo scan --write --file path/to/branch-worktree/repos.yaml
 
 ```bash
 thor-repo add ~/repos/example --write
+```
+
+`--local` registers the clone in the [local tier](#local-tier) instead, creating its file when it is missing:
+
+```bash
+thor-repo add ~/repos/scratch --local --write
 ```
 
 `move` moves a registered clone to a new path, with each linked worktree beside it, whose name keeps its suffix under the new name (`app.live` becomes `kit.live`), and repairs every worktree's link. For each moved worktree, including one inside the clone, it then runs `direnv allow` when the worktree has an `.envrc` at its root, and gives its Claude Code session directory, under `$CLAUDE_CONFIG_DIR/projects` or else `~/.claude/projects`, the name that matches the new path; when neither `CLAUDE_CONFIG_DIR` nor `HOME` is set, it skips the renames and warns. It removes a former parent directory that the move leaves empty, ignoring a `.DS_Store`. It warns about a failure in these follow-ups, or a session directory whose new name is taken, without changing the exit status. It sets the entry's `path` and appends the former path to `formerPaths`, then prints each remaining reference to the old paths in the tracked files of the registered clones on this machine. `--search <path>`, which repeats, adds the text files and the symlink targets under a directory to that report, and `--dry-run` reports the moves, the follow-ups, and the references without changing anything:
@@ -94,7 +100,7 @@ thor-repo portable show owner/app:src/portable/toError.ts
 thor-repo portable report --duplicates
 ```
 
-These three read the index that [Index location](#index-location) describes rather than the registry. Every other verb reads `~/.config/repos.yaml` unless `--file` names another registry. `thor-repo --help` and `thor-repo <verb> --help` print the full options and the stack names that `--stack` accepts.
+These three read the index that [Index location](#index-location) describes rather than the registry. Every other verb reads `~/.config/repos.yaml` unless `--file` names another registry, and merges the [local tier](#local-tier) over it. `thor-repo --help` and `thor-repo <verb> --help` print the full options and the stack names that `--stack` accepts.
 
 ## Registry format
 
@@ -121,6 +127,42 @@ repos:
 - `tags`: optional, asserted by hand. `live` marks a repo that deploys from a `live` worktree.
 - `stack`: optional, the built-in stack names that `scan` derives from the clone's tracked files. Edit it through `scan --write` rather than by hand.
 
+## Local tier
+
+A machine that shares the registry with others keeps its own entries, and its own values for shared entries, in `~/.config/repos.local.yaml`, or in the file that `--local-file` names. Every verb that reads the registry merges it over the base by `name`: a local entry with a new name is added after the base entries, and one with a base name replaces each key that it declares, lists included, leaving the others as the base writes them. Here `alpha` keeps its `repo` and `tags` from the base and takes its `path` from the local tier:
+
+```yaml
+# ~/.config/repos.yaml
+repos:
+  - name: alpha
+    path: ~/repos/alpha
+    repo: owner/alpha
+    tags: [live]
+
+# ~/.config/repos.local.yaml
+repos:
+  - name: alpha
+    path: /Volumes/work/alpha
+  - name: scratch
+    path: ~/repos/scratch
+```
+
+Each local entry has a `name`, which matches at most one base entry. Both files are optional: a missing default file is empty, and a file that `--file` or `--local-file` names must exist, except the one that `add --write` writes to.
+
+`scan --write` writes each field to the local tier when the local entry declares it, and to the tier that defines the entry otherwise. `move` writes `path` and `formerPaths` to the local tier when the local entry declares either of them, starting a local `formerPaths` from the merged list, and to the tier that defines the entry otherwise. `add --write` registers in the base, and in the local tier under `--local`.
+
+## Library
+
+The package exports the registry loader, which returns the merged entries with each path as written:
+
+```ts
+import { loadRegistry } from '@williamthorsen/repo-tools';
+
+const names = loadRegistry().map((entry) => entry.name);
+```
+
+`loadRegistry` takes `file`, `localFile`, and `home` options in place of the defaults, and throws when a tier cannot be read.
+
 ## Index location
 
 `portable report`, `portable search`, and `portable show` read the index from `--index`, else from `THOR_REPO_PORTABLE_INDEX`, else from the `portableIndex` key of `~/.config/thor-repo/config.yaml`, or of the config file that `--config` names. Each takes a local path or a file on GitHub, written `owner/name:ref:path`; the config file also takes the GitHub form as a mapping:
@@ -136,4 +178,4 @@ A file on GitHub is read through `gh` and cached under `$XDG_CACHE_HOME/thor-rep
 
 ## The `live` guard
 
-`--write` and `move` refuse a registry whose resolved file is in a checkout on a branch named `live`, because that checkout deploys verified code rather than work in progress. They also refuse a registry whose checkout's branch git cannot report. When `~/.config/repos.yaml` is a link into a `live` worktree, pass `--file` naming the registry's copy in a branch worktree.
+`--write` and `move` refuse a registry whose resolved file is in a checkout on a branch named `live`, because that checkout deploys verified code rather than work in progress. They also refuse a registry whose checkout's branch git cannot report. The guard checks each tier that the write changes, so a `scan --write` that changes nothing writes nothing and passes. When `~/.config/repos.yaml` is a link into a `live` worktree, pass `--file` naming the registry's copy in a branch worktree, and pass `--local-file` likewise for the local tier.

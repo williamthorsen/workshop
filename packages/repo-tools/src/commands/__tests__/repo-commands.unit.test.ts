@@ -14,6 +14,13 @@ describe('REPO_COMMANDS', () => {
       expect(result.status).toBe(0);
     });
 
+    it('states how the local registry is merged and where each write goes', async () => {
+      const { stdout } = await runCaptured(['--help']);
+      expect(stdout).toContain('is merged over the base by name');
+      expect(stdout).toContain('add --write registers in the base, or in the local registry under --local');
+      expect((await runCaptured(['add', '--help'])).stdout).toContain('--local-file');
+    });
+
     it('lists every stack name and states the live guard', async () => {
       const { stdout } = await runCaptured(['--help']);
       expect(stdout).toContain(`Stack names: ${Object.keys(STACK_DETECTORS).join(', ')}`);

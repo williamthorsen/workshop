@@ -249,13 +249,16 @@ const scan = defineCommand({
 
 /** The `thor-repo` command tree. */
 export const REPO_COMMANDS = defineGroup({
-  summary: 'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml',
+  summary:
+    'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it',
   commands: { add, 'apply-moves': applyMoves, list, move, portable, scan },
   epilog: `Stack names: ${STACK_NAMES.join(', ')}
 
 scan and add read visibility and runner through gh. runner is the label that a repo's CI_RUNS_ON Actions variable selects: a bare label, or a JSON string.
 
---write and move refuse a registry whose resolved file is in a checkout on a branch named live, or one whose branch git cannot report. When ~/.config/repos.yaml links into a live worktree, pass --file naming the copy in a branch worktree.
+The local registry, ~/.config/repos.local.yaml or the file that --local-file names, is merged over the base by name: a local entry with a new name is added, and one with a base name replaces each key that it declares. Both files are optional unless a flag names them. scan --write and move write each field to the local registry when the local entry declares it, and to the registry that defines the entry otherwise; add --write registers in the base, or in the local registry under --local.
+
+--write and move refuse a registry whose resolved file is in a checkout on a branch named live, or one whose branch git cannot report, checking each file that the write changes. When ~/.config/repos.yaml links into a live worktree, pass --file naming the copy in a branch worktree, and --local-file likewise for the local registry.
 
 Examples:
   ${PROG} list --tag live
@@ -264,6 +267,7 @@ Examples:
   ${PROG} list --visibility public --runner imac2
   ${PROG} scan --write --file path/to/branch-worktree/repos.yaml
   ${PROG} add ~/repos/example --write
+  ${PROG} add ~/repos/example --local --write
   ${PROG} move example ~/repos/tools/example --dry-run --search ~/.config
   ${PROG} move example ~/repos/tools/example --json
   ${PROG} apply-moves
