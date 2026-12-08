@@ -106,7 +106,7 @@ function describeUnresolvedModule(
   resolvedPath: string,
   moduleErrorDetail: string,
 ): UnresolvedModuleReport {
-  const moduleName = error.message.match(/Cannot find (?:module|package) '([^']+)'/)?.[1];
+  const moduleName = /Cannot find (?:module|package) '([^']+)'/.exec(error.message)?.[1];
   if (moduleName !== undefined && isFileSpecifier(moduleName)) {
     const importer = readImporter(error.message) ?? resolvedPath;
     return {
@@ -139,6 +139,6 @@ function isPackageSpecifier(specifier: string): boolean {
 
 /** Returns the module that made a failed import, which a CommonJS resolution error lists first in its require stack. */
 function readImporter(message: string): string | undefined {
-  return message.match(/Require stack:\n- (.+)/)?.[1];
+  return /Require stack:\n- (.+)/.exec(message)?.[1];
 }
 // endregion | Helpers
