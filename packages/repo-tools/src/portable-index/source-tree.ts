@@ -3,6 +3,7 @@ import { builtinModules } from 'node:module';
 import path from 'node:path';
 
 import { isRecord } from '@williamthorsen/toolbelt.objects';
+import type TypeScript from 'typescript';
 
 import { analyzeSource, type SourceFacts } from './analyze-source.ts';
 import { type ExportFact, mergeExports } from './read-exports.ts';
@@ -18,6 +19,36 @@ export function buildFactsReader(ts: TypeScriptModule): FactsReader {
       cache.set(file, facts);
     }
     return facts;
+  };
+}
+
+/**
+ * Builds the resolver of a package's `#` subpath and path-alias specifiers, from the `imports` of its `package.json`
+ * and the `paths` of its `tsconfig.json`, reading only files inside the repository.
+ */
+export function buildRepoResolver(ts: TypeScriptModule, root: string, packageDir: string | undefined): RepoResolver {
+  const host = buildRepositoryHost(ts, root);
+  const options = packageDir === undefined ? {} : readCompilerOptions(ts, host, packageDir);
+  const resolutionOptions: TypeScript.CompilerOptions = {
+    ...options,
+    allowImportingTsExtensions: true,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    // Keep resolved paths in the root's spelling, against which the caller compares them; a realpath can differ.
+    preserveSymlinks: true,
+    resolvePackageJsonImports: true,
+  };
+  const cache = ts.createModuleResolutionCache(root, (fileName) => fileName, resolutionOptions);
+  return {
+    aliasPrefixes: Object.keys(options.paths ?? {})
+      .map((key) => key.replace(/\*$/, ''))
+      .filter((prefix) => prefix !== ''),
+    resolve(specifier, fromFile) {
+      const resolved = ts.resolveModuleName(specifier, fromFile, resolutionOptions, host, cache).resolvedModule;
+      return resolved === undefined || resolved.isExternalLibraryImport === true
+        ? undefined
+        : resolved.resolvedFileName;
+    },
   };
 }
 
@@ -127,31 +158,6 @@ export interface Manifest {
   workspaces: string[];
 }
 
-/**
- * Returns the prefixes of the path aliases that a package's `tsconfig.json` declares, following each relative
- * `extends` inside the repository.
- */
-export function readAliasPrefixes(ts: TypeScriptModule, root: string, packageDir: string): string[] {
-  const prefixes = new Set<string>();
-  const seen = new Set<string>();
-  const pending = [path.join(packageDir, 'tsconfig.json')];
-  for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
-    if (seen.has(file) || !isInside(root, file) || !fs.existsSync(file)) continue;
-    seen.add(file);
-    const config: unknown = ts.parseConfigFileTextToJson(file, fs.readFileSync(file, 'utf8')).config;
-    if (!isRecord(config)) continue;
-    const options = config['compilerOptions'];
-    const paths = isRecord(options) ? options['paths'] : undefined;
-    if (isRecord(paths)) for (const key of Object.keys(paths)) prefixes.add(key.replace(/\*$/, ''));
-    const extendsValue = config['extends'];
-    const parents = Array.isArray(extendsValue) ? extendsValue : [extendsValue];
-    for (const parent of parents) {
-      if (typeof parent === 'string' && parent.startsWith('.')) pending.push(path.resolve(path.dirname(file), parent));
-    }
-  }
-  return [...prefixes].filter((prefix) => prefix !== '');
-}
-
 /** Reads the manifest in a directory, or returns `undefined` when it is absent or not a JSON object. */
 export function readManifest(dir: string): Manifest | undefined {
   let raw: unknown;
@@ -180,6 +186,14 @@ export function readManifest(dir: string): Manifest | undefined {
   };
 }
 
+/** A package's resolver of the specifiers that name code in its repository. */
+export interface RepoResolver {
+  /** The prefixes of the package's path aliases. */
+  aliasPrefixes: string[];
+  /** Returns the file that a `#` or path-alias specifier names from a file, or `undefined` when it names none. */
+  resolve(specifier: string, fromFile: string): string | undefined;
+}
+
 /** Returns the source file that a relative specifier names from a file, trying TypeScript's extensions and `index`. */
 export function resolveModuleFile(fromFile: string, specifier: string): string | undefined {
   const base = path.resolve(path.dirname(fromFile), specifier);
@@ -205,6 +219,26 @@ export function toRelativePath(root: string, target: string): string {
 
 const BUILTINS = new Set(builtinModules);
 
+/**
+ * Builds a host for TypeScript's config parser and module resolver that sees only the files inside the repository and
+ * does not enumerate a config's `include`.
+ */
+function buildRepositoryHost(
+  ts: TypeScriptModule,
+  root: string,
+): TypeScript.ModuleResolutionHost & TypeScript.ParseConfigFileHost {
+  const isReadable = (target: string): boolean => target === root || isInside(root, target);
+  return {
+    directoryExists: (dir) => isReadable(dir) && ts.sys.directoryExists(dir),
+    fileExists: (file) => isReadable(file) && ts.sys.fileExists(file),
+    getCurrentDirectory: () => root,
+    onUnRecoverableConfigFileDiagnostic: () => undefined,
+    readDirectory: () => [],
+    readFile: (file) => (isReadable(file) ? ts.sys.readFile(file) : undefined),
+    useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+  };
+}
+
 /** Returns every string inside a value, depth-first, as `exports` maps nest their targets. */
 function collectStrings(value: unknown): string[] {
   if (typeof value === 'string') return [value];
@@ -217,6 +251,20 @@ function collectStrings(value: unknown): string[] {
 function readBinNames(bin: unknown, name: string | undefined): string[] {
   if (typeof bin === 'string') return name === undefined ? [] : [name.replace(/^@[^/]+\//, '')];
   return isRecord(bin) ? Object.keys(bin).toSorted() : [];
+}
+
+/**
+ * Returns the compiler options of a package's `tsconfig.json`, or none when it lacks one. A config that the host cannot
+ * read, such as a package-named `extends` in a tree without `node_modules`, is skipped and the rest still apply.
+ */
+function readCompilerOptions(
+  ts: TypeScriptModule,
+  host: TypeScript.ParseConfigFileHost,
+  packageDir: string,
+): TypeScript.CompilerOptions {
+  const configFile = path.join(packageDir, 'tsconfig.json');
+  if (!host.fileExists(configFile)) return {};
+  return ts.getParsedCommandLineOfConfigFile(configFile, undefined, host)?.options ?? {};
 }
 
 /** Returns a value when it is a string. */

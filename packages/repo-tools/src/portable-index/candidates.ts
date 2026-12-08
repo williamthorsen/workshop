@@ -6,6 +6,7 @@ import { normalizeName } from './export-names.ts';
 import { type CandidateRecord, type Runtime, RUNTIMES } from './index-schema.ts';
 import { mergeExports } from './read-exports.ts';
 import {
+  buildRepoResolver,
   collectModuleExports,
   type FactsReader,
   findPackageDirectory,
@@ -15,8 +16,8 @@ import {
   isNonSourceFile,
   listFiles,
   type Manifest,
-  readAliasPrefixes,
   readManifest,
+  type RepoResolver,
   toPackageName,
   toRelativePath,
 } from './source-tree.ts';
@@ -37,11 +38,11 @@ export function deriveCandidates(
   for (const portableDir of findPortableDirectories(root)) {
     const packageDir = findPackageDirectory(root, path.dirname(path.dirname(portableDir)));
     const context: PortableContext = {
-      aliasPrefixes: packageDir === undefined ? [] : readAliasPrefixes(ts, root, packageDir),
       head,
       manifest: packageDir === undefined ? undefined : readManifest(packageDir),
       portableDir,
       readFacts,
+      resolver: buildRepoResolver(ts, root, packageDir),
       root,
     };
     const units = listUnits(portableDir).map((unit) => deriveUnit(context, unit, problems));
@@ -92,8 +93,12 @@ function classifyImports(
   for (const [file, facts] of factsByFile) {
     for (const { isTypeOnly, specifier } of facts.imports) {
       if (specifier.startsWith('.')) {
-        recordRelativeImport(context, unit, tally, path.resolve(path.dirname(file), specifier), specifier, isTypeOnly);
-      } else if (isRepoSpecifier(context, specifier)) {
+        recordTargetImport(context, unit, tally, path.resolve(path.dirname(file), specifier), specifier, isTypeOnly);
+      } else if (isResolvableSpecifier(context, specifier)) {
+        const target = context.resolver.resolve(specifier, file);
+        if (target === undefined) recordRepoImport(tally.repoImports, specifier, isTypeOnly);
+        else recordTargetImport(context, unit, tally, target, specifier, isTypeOnly);
+      } else if (isOwnPackageSpecifier(context, specifier)) {
         recordRepoImport(tally.repoImports, specifier, isTypeOnly);
       } else if (!isTypeOnly && isNodeBuiltin(specifier)) {
         tally.usesNodeBuiltin = true;
@@ -212,13 +217,14 @@ function isInsideUnit(unit: UnitLayout, target: string): boolean {
   return stripExtension(target) === stripExtension(unit.path);
 }
 
-/** Reports whether a bare specifier names code in the repository: a `#` subpath, a path alias, or its own package. */
-function isRepoSpecifier(context: PortableContext, specifier: string): boolean {
-  return (
-    specifier.startsWith('#') ||
-    context.aliasPrefixes.some((prefix) => specifier.startsWith(prefix)) ||
-    (context.manifest?.name !== undefined && toPackageName(specifier) === context.manifest.name)
-  );
+/** Reports whether a bare specifier names the unit's own package, which the index does not resolve. */
+function isOwnPackageSpecifier(context: PortableContext, specifier: string): boolean {
+  return context.manifest?.name !== undefined && toPackageName(specifier) === context.manifest.name;
+}
+
+/** Reports whether a bare specifier is a `#` subpath or a path alias, which the package's resolver resolves. */
+function isResolvableSpecifier(context: PortableContext, specifier: string): boolean {
+  return specifier.startsWith('#') || context.resolver.aliasPrefixes.some((prefix) => specifier.startsWith(prefix));
 }
 
 /** Reports whether a file of a directory unit is a test: named `*.test.ts(x)` or under a `__tests__` directory. */
@@ -264,11 +270,11 @@ function listUnits(portableDir: string): UnitLayout[] {
 
 /** What the units of one `portable/` directory share. */
 interface PortableContext {
-  aliasPrefixes: string[];
   head: RepositoryAtCommit;
   manifest: Manifest | undefined;
   portableDir: string;
   readFacts: FactsReader;
+  resolver: RepoResolver;
   root: string;
 }
 
@@ -284,8 +290,22 @@ function recordPackageImport(context: PortableContext, tally: ImportTally, packa
   return undefined;
 }
 
-/** Records a relative import: nothing inside the unit, a required unit inside `portable/`, a constraint outside it. */
-function recordRelativeImport(
+/** Adds an in-repository import once, keeping it as a runtime import when any occurrence is one. */
+function recordRepoImport(
+  repoImports: CandidateRecord['constraints']['repoImports'],
+  specifier: string,
+  isTypeOnly: boolean,
+): void {
+  const existing = repoImports.find((entry) => entry.specifier === specifier);
+  if (existing === undefined) repoImports.push({ isTypeOnly, specifier });
+  else if (!isTypeOnly) existing.isTypeOnly = false;
+}
+
+/**
+ * Records an import by the path that it names: nothing inside the unit, a required unit inside `portable/`, and a
+ * constraint, under its specifier, outside it.
+ */
+function recordTargetImport(
   context: PortableContext,
   unit: UnitLayout,
   tally: ImportTally,
@@ -299,17 +319,6 @@ function recordRelativeImport(
     return;
   }
   if (!isTypeOnly) tally.requires.add(toEntryName(path.relative(context.portableDir, target)));
-}
-
-/** Adds an in-repository import once, keeping it as a runtime import when any occurrence is one. */
-function recordRepoImport(
-  repoImports: CandidateRecord['constraints']['repoImports'],
-  specifier: string,
-  isTypeOnly: boolean,
-): void {
-  const existing = repoImports.find((entry) => entry.specifier === specifier);
-  if (existing === undefined) repoImports.push({ isTypeOnly, specifier });
-  else if (!isTypeOnly) existing.isTypeOnly = false;
 }
 
 /**
