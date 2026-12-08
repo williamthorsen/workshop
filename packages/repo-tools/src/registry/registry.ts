@@ -262,8 +262,8 @@ export interface TierSource {
 }
 
 /**
- * Sets an entry's `visibility` and `runner`, removing a key whose value is `undefined`, each in the tier that supplies
- * it. A missing key is placed after `repo`, with `runner` after `visibility`, and an existing key keeps its position.
+ * Sets an entry's `visibility` and `runner` in the tier that supplies each, or removes a key whose value is `undefined`
+ * from every tier. A missing key is placed after `repo`, with `runner` after `visibility`, and an existing key keeps its position.
  */
 export function writeGitHubFields(registry: Registry, entry: RegistryEntry, fields: GitHubFields): void {
   writeEntryScalar(registry, entry, 'visibility', fields.visibility, ['repo']);
@@ -273,15 +273,15 @@ export function writeGitHubFields(registry: Registry, entry: RegistryEntry, fiel
 }
 
 /**
- * Sets an entry's `stack` as a flow list, or removes the key when the list is empty, in the tier that supplies it. An
- * entry whose `stack` already equals the list is left untouched, so that its formatting survives.
+ * Sets an entry's `stack` as a flow list in the tier that supplies it, or removes the key from every tier when the list
+ * is empty. An entry whose `stack` already equals the list is left untouched, so that its formatting survives.
  */
 export function writeStack(registry: Registry, entry: RegistryEntry, stack: readonly string[]): void {
   const tierName = resolveWriteTier(entry, ['stack']);
   const tier = registry.tiers[tierName];
   const node = selectNode(entry, tierName);
   if (stack.length === 0) {
-    if (node.delete('stack')) tier.isChanged = true;
+    deleteEntryKey(registry, entry, 'stack');
   } else if (!isSameList(entry.stack, stack)) {
     const list = tier.document.createNode([...stack]);
     list.flow = true;
@@ -388,6 +388,17 @@ function buildRegistry(
       local: { document: local.document, file: local.file, isChanged: false, isPresent: local.isPresent },
     },
   };
+}
+
+/**
+ * Removes a key from every tier that declares it on the entry, marking each such tier changed, so that removing a local
+ * value does not expose the base's.
+ */
+function deleteEntryKey(registry: Registry, entry: RegistryEntry, key: string): void {
+  for (const tierName of TIER_NAMES) {
+    const node = tierName === 'base' ? entry.baseNode : entry.localNode;
+    if (node?.delete(key) === true) registry.tiers[tierName].isChanged = true;
+  }
 }
 
 /** Names an entry by its 1-based position, followed by its name when it has one. */
@@ -547,7 +558,10 @@ function selectNode(entry: RegistryEntry, tierName: TierName): YAMLMap {
   return node;
 }
 
-/** Sets or removes one scalar of an entry in the tier that supplies it, marking the tier changed when it changes. */
+/**
+ * Sets one scalar of an entry in the tier that supplies it, or removes it from every tier, marking each tier that
+ * changes.
+ */
 function writeEntryScalar(
   registry: Registry,
   entry: RegistryEntry,
@@ -555,6 +569,10 @@ function writeEntryScalar(
   value: string | undefined,
   anchors: readonly string[],
 ): void {
+  if (value === undefined) {
+    deleteEntryKey(registry, entry, key);
+    return;
+  }
   const tierName = resolveWriteTier(entry, [key]);
   if (writeScalar(selectNode(entry, tierName), key, value, anchors)) registry.tiers[tierName].isChanged = true;
 }

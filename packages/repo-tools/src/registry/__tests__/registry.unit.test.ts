@@ -285,6 +285,17 @@ describe('the local tier', () => {
     expect(serializeRegistry(registry, 'local')).toContain('    repo: owner/delta\n    visibility: private\n');
   });
 
+  it('removes a key from every tier that declares it, so that the base value does not reappear', () => {
+    const declared = 'repos:\n  - name: alpha\n    runner: imac2\n    stack: [nextjs]\n';
+    const registry = parseTiers(declared, declared);
+    const alpha = entry(registry, 'alpha');
+    writeGitHubFields(registry, alpha, { runner: undefined, visibility: undefined });
+    writeStack(registry, alpha, []);
+    expect(listChangedTiers(registry)).toStrictEqual(['base', 'local']);
+    const reparsed = entry(parseTiers(serializeRegistry(registry), serializeRegistry(registry, 'local')), 'alpha');
+    expect({ runner: reparsed.runner, stack: reparsed.stack }).toStrictEqual({ runner: undefined, stack: [] });
+  });
+
   it('marks no tier changed by a write that changes nothing', () => {
     const registry = parse(GITHUB_FIXTURE);
     writeGitHubFields(registry, entry(registry, 'beta'), { runner: 'imac2', visibility: 'private' });

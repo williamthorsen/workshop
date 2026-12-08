@@ -149,7 +149,7 @@ repos:
 
 Each local entry has a `name`, which matches at most one base entry. Both files are optional: a missing default file is empty, and a file that `--file` or `--local-file` names must exist, except the one that `add --write` writes to.
 
-`scan --write` writes each field to the local tier when the local entry declares it, and to the tier that defines the entry otherwise. `move` writes `path` and `formerPaths` to the local tier when the local entry declares either of them, starting a local `formerPaths` from the merged list, and to the tier that defines the entry otherwise. `add --write` registers in the base, and in the local tier under `--local`.
+`scan --write` writes each field to the local tier when the local entry declares it, and to the tier that defines the entry otherwise, and it removes a field, such as an unset `runner` or an empty `stack`, from every tier that declares it. `move` writes `path` and `formerPaths` to the local tier when the local entry declares either of them, starting a local `formerPaths` from the merged list, and to the tier that defines the entry otherwise. `add --write` registers in the base, and in the local tier under `--local`.
 
 ## Library
 

@@ -185,7 +185,7 @@ describe('scan', () => {
 });
 
 describe('scan with a local tier', () => {
-  it('writes a derived field to the local tier only when the local entry declares it', async () => {
+  it('writes a derived field to the local tier only when the local entry declares it, and removes an emptied one from both', async () => {
     const clones = { ...CURRENT_CLONES, alpha: buildClone({ 'vercel.json': '' }), gamma: buildClone({}) };
     const local = 'repos:\n  - name: gamma\n    stack: [vue]\n';
     const { localRegistryText, registryText, result } = await run(['scan', '--write'], {
@@ -193,7 +193,9 @@ describe('scan with a local tier', () => {
       localRegistry: local,
     });
     expect(result.stdout).toBe('alpha: +vercel -nmr\ngamma: -vue');
-    expect(registryText).toBe(REGISTRY.replace('    stack: [nmr]\n', '    stack: [vercel]\n'));
+    expect(registryText).toBe(
+      REGISTRY.replace('    stack: [nmr]\n', '    stack: [vercel]\n').replace('    stack: [nextjs, react]\n', ''),
+    );
     expect(localRegistryText).toBe('repos:\n  - name: gamma\n');
     expect(result.status).toBe(0);
   });

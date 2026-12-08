@@ -256,7 +256,7 @@ export const REPO_COMMANDS = defineGroup({
 
 scan and add read visibility and runner through gh. runner is the label that a repo's CI_RUNS_ON Actions variable selects: a bare label, or a JSON string.
 
-The local registry, ~/.config/repos.local.yaml or the file that --local-file names, is merged over the base by name: a local entry with a new name is added, and one with a base name replaces each key that it declares. Both files are optional unless a flag names them. scan --write and move write each field to the local registry when the local entry declares it, and to the registry that defines the entry otherwise; add --write registers in the base, or in the local registry under --local.
+The local registry, ~/.config/repos.local.yaml or the file that --local-file names, is merged over the base by name: a local entry with a new name is added, and one with a base name replaces each key that it declares. Both files are optional unless a flag names them. scan --write and move write each field to the local registry when the local entry declares it, and to the registry that defines the entry otherwise, and scan --write removes a field from every registry that declares it; add --write registers in the base, or in the local registry under --local.
 
 --write and move refuse a registry whose resolved file is in a checkout on a branch named live, or one whose branch git cannot report, checking each file that the write changes. When ~/.config/repos.yaml links into a live worktree, pass --file naming the copy in a branch worktree, and --local-file likewise for the local registry.
 
