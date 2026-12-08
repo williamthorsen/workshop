@@ -9,9 +9,16 @@ import type { ImportProblem } from '../portable-index/candidates.ts';
 import { compileIndex, parsePortableIndex } from '../portable-index/compile-index.ts';
 import { type CompileResult, deriveCompileStatus, type RepositoryOutcome } from '../portable-index/compile-result.ts';
 import type { PortableIndex } from '../portable-index/index-schema.ts';
-import { readRegistry } from '../registry/registry.ts';
 import { buildLineFormat, formatStatusLine, type LineFormat } from './render-status-lines.ts';
-import { formatEntryName, PROG, reportFailure, resolveRunOutputStyle, type VerbRun, writeReport } from './verb-run.ts';
+import {
+  formatEntryName,
+  PROG,
+  readRunRegistry,
+  reportFailure,
+  resolveRunOutputStyle,
+  type VerbRun,
+  writeReport,
+} from './verb-run.ts';
 
 /**
  * Runs `portable compile`: compiles the portable-code index of every registered repository on GitHub, reports what
@@ -24,7 +31,7 @@ export async function runPortableCompile(
 ): Promise<number> {
   const style = resolveRunOutputStyle(run);
   if (style === undefined) return 1;
-  const registry = readRegistry({ file: run.file, isRequired: true });
+  const registry = readRunRegistry(run);
   if (typeof registry === 'string') return reportFailure(run, registry);
 
   const indexPath = path.resolve(run.cwd, indexFile);

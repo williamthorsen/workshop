@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expandTilde } from '../portable/paths.ts';
 import {
   assertWritable,
-  readRegistry,
+  listChangedTiers,
   type Registry,
   type RegistryEntry,
   saveRegistry,
@@ -11,25 +11,28 @@ import {
   writeStack,
 } from '../registry/registry.ts';
 import { detectStack } from '../stacks/stack-detection.ts';
-import { findUnexpandablePath, formatEntryName, PROG, reportFailure, type VerbRun } from './verb-run.ts';
+import {
+  findUnexpandablePath,
+  formatEntryName,
+  PROG,
+  readRunRegistry,
+  reportFailure,
+  TIER_FLAGS,
+  type VerbRun,
+} from './verb-run.ts';
 
 /**
  * Runs `scan`: reports each entry whose stack, visibility, or runner differs from its clone and GitHub, and rewrites
  * them under `--write`.
  */
 export function runScan(run: VerbRun, isWrite: boolean): number {
-  const registry = readRegistry({ file: run.file, isRequired: true });
+  const registry = readRunRegistry(run);
   if (typeof registry === 'string') return reportFailure(run, registry);
   const unexpandable = findUnexpandablePath(run, registry.entries);
   if (unexpandable !== undefined) return reportFailure(run, unexpandable);
   if (registry.entries.some((entry) => entry.path === undefined)) {
     return reportFailure(run, `registry entry has no path: ${run.file}`);
   }
-  if (isWrite) {
-    const refusal = assertWritable(run.file, run.adapters.readCurrentBranch);
-    if (refusal !== undefined) return reportFailure(run, refusal);
-  }
-
   let isChanged = false;
   const clonelessLabels: string[] = [];
   for (const entry of registry.entries) {
@@ -65,7 +68,17 @@ export function runScan(run: VerbRun, isWrite: boolean): number {
     run.stderr(`${PROG}: no clone on this machine, so the stack is kept, for: ${clonelessLabels.join(', ')}`);
   }
 
-  if (isWrite && isChanged) saveRegistry(registry);
+  if (!isWrite || !isChanged) return 0;
+  // Check every changed tier before writing either, so that a refusal leaves both files as they were.
+  for (const tierName of listChangedTiers(registry)) {
+    const { file } = registry.tiers[tierName];
+    const refusal =
+      file === undefined
+        ? `cannot write the ${tierName} tier: it has no file`
+        : assertWritable(file, run.adapters.readCurrentBranch, TIER_FLAGS[tierName]);
+    if (refusal !== undefined) return reportFailure(run, refusal);
+  }
+  saveRegistry(registry);
   return 0;
 }
 

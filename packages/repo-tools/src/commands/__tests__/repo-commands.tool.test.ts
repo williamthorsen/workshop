@@ -59,7 +59,11 @@ describe('REPO_COMMANDS with git', () => {
 
   it('refuses --write to a registry reached through a link into a checkout on the live branch', async () => {
     const registryText = 'repos:\n  - name: app\n    path: ~/repos/app\n';
-    using home = createTempTree({ 'deployed/repos.yaml': registryText }, { prefix: 'repo-tools-' });
+    using home = createTempTree(
+      { 'deployed/repos.yaml': registryText, 'repos/app/vercel.json': '{}' },
+      { prefix: 'repo-tools-' },
+    );
+    initWithIndex(home.resolve('repos/app'));
     git(home.resolve('deployed'), 'init', '--quiet', '--initial-branch', 'live');
     home.symlink('.config/repos.yaml', home.resolve('deployed/repos.yaml'));
 

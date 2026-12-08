@@ -8,8 +8,8 @@ import {
   appendEntry,
   assertWritable,
   findPathClaimant,
-  parseRegistry,
   listChangedTiers,
+  parseRegistry,
   readEntryFields,
   readRegistry,
   recordMove,
@@ -157,7 +157,7 @@ describe(readRegistry, () => {
       { file: '/nonexistent/repos.yaml', isRequired: false },
       { file: '/nonexistent/repos.local.yaml', isRequired: false },
     );
-    assert(typeof registry !== 'string');
+    assert.ok(typeof registry !== 'string');
     expect(registry.entries).toStrictEqual([]);
     expect([registry.tiers.base.isPresent, registry.tiers.local.isPresent]).toStrictEqual([false, false]);
   });
@@ -171,7 +171,7 @@ describe(readRegistry, () => {
       { file: tree.resolve('repos.yaml'), isRequired: true },
       { file: tree.resolve('repos.local.yaml'), isRequired: true },
     );
-    assert(typeof registry !== 'string');
+    assert.ok(typeof registry !== 'string');
     expect(entry(registry, 'beta').path).toBe('~/elsewhere/beta');
   });
 
@@ -583,7 +583,7 @@ describe(saveRegistry, () => {
       { file: tree.resolve('repos.yaml'), isRequired: true },
       { file: tree.resolve('repos.local.yaml'), isRequired: false },
     );
-    assert(typeof registry !== 'string');
+    assert.ok(typeof registry !== 'string');
     appendEntry(registry, { name: 'delta', path: '~/repos/delta', repo: undefined, stack: [] }, 'local');
     const before = fs.statSync(tree.resolve('repos.yaml')).mtimeMs;
     saveRegistry(registry);
@@ -607,16 +607,16 @@ function names(entries: readonly { name: string | undefined }[]): (string | unde
   return entries.map((candidate) => candidate.name);
 }
 
-/** Parses a base tier and a local tier, failing the test when they are refused. */
-function parseTiers(text: string, localText: string): Registry {
-  const registry = parseRegistry(text, localText);
+/** Parses registry text, failing the test when it is refused. */
+function parse(text: string): Registry {
+  const registry = parseRegistry(text);
   if (typeof registry === 'string') assert.fail(registry);
   return registry;
 }
 
-/** Parses registry text, failing the test when it is refused. */
-function parse(text: string): Registry {
-  const registry = parseRegistry(text);
+/** Parses a base tier and a local tier, failing the test when they are refused. */
+function parseTiers(text: string, localText: string): Registry {
+  const registry = parseRegistry(text, localText);
   if (typeof registry === 'string') assert.fail(registry);
   return registry;
 }

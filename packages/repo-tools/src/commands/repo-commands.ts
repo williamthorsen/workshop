@@ -57,7 +57,13 @@ const VISIBILITIES = ['public', 'private'] as const;
 
 const FILE_FLAG = {
   type: 'string',
-  description: 'Registry to read (default: ~/.config/repos.yaml)',
+  description: 'Base registry to read (default: ~/.config/repos.yaml)',
+  valueHint: 'path',
+} as const;
+
+const LOCAL_FILE_FLAG = {
+  type: 'string',
+  description: 'Machine-local registry merged over the base (default: ~/.config/repos.local.yaml)',
   valueHint: 'path',
 } as const;
 
@@ -71,9 +77,9 @@ const add = defineCommand({
   description:
     'Prints the entry that registers the clone at <path>, deriving name from its origin remote, stack from its tracked files, and, for an origin on github.com, repo from the remote and visibility and runner from GitHub through gh. When GitHub cannot be read, the entry omits visibility and runner. For an origin hosted elsewhere, the entry omits repo, visibility, and runner, and GitHub is not queried.',
   operands: [{ name: 'path', description: 'A directory in the clone to register' }],
-  flags: { file: FILE_FLAG, write: WRITE_FLAG },
+  flags: { file: FILE_FLAG, localFile: LOCAL_FILE_FLAG, write: WRITE_FLAG },
   run: ({ context, flags, operands, stderr, stdout }) =>
-    runVerb(context, flags.file, stdout, stderr, (run) => runAdd(run, operands.path, flags.write)),
+    runVerb(context, flags, stdout, stderr, (run) => runAdd(run, operands.path, flags.write)),
 });
 
 const DRY_RUN_FLAG = {
@@ -96,11 +102,12 @@ const applyMoves = defineCommand({
   flags: {
     dryRun: DRY_RUN_FLAG,
     file: FILE_FLAG,
+    localFile: LOCAL_FILE_FLAG,
     json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
     search: SEARCH_FLAG,
   },
   run: ({ context, flags, stderr, stdout }) =>
-    runVerb(context, flags.file, stdout, stderr, (run) =>
+    runVerb(context, flags, stdout, stderr, (run) =>
       runApplyMoves(run, { isDryRun: flags.dryRun, isJson: flags.json, searchPaths: flags.search }),
     ),
 });
@@ -116,6 +123,7 @@ const list = defineCommand({
       default: 'present',
     },
     file: FILE_FLAG,
+    localFile: LOCAL_FILE_FLAG,
     json: {
       type: 'boolean',
       description: 'Emit whole entries under a "repos" key, with paths as written, instead of paths',
@@ -144,7 +152,7 @@ const list = defineCommand({
     },
   },
   run: ({ context, flags, stderr, stdout }) =>
-    runVerb(context, flags.file, stdout, stderr, (run) =>
+    runVerb(context, flags, stdout, stderr, (run) =>
       runList(run, {
         clone: flags.clone,
         isJson: flags.json,
@@ -167,11 +175,12 @@ const move = defineCommand({
   flags: {
     dryRun: DRY_RUN_FLAG,
     file: FILE_FLAG,
+    localFile: LOCAL_FILE_FLAG,
     json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
     search: SEARCH_FLAG,
   },
   run: ({ context, flags, operands, stderr, stdout }) =>
-    runVerb(context, flags.file, stdout, stderr, (run) =>
+    runVerb(context, flags, stdout, stderr, (run) =>
       runMove(run, operands.name, operands.path, {
         isDryRun: flags.dryRun,
         isJson: flags.json,
@@ -191,11 +200,12 @@ const portableCompile = defineCommand({
   ],
   flags: {
     file: FILE_FLAG,
+    localFile: LOCAL_FILE_FLAG,
     json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
     write: { type: 'boolean', description: 'Write the index; without it, nothing is written' },
   },
   run: ({ context, flags, operands, stderr, stdout }) =>
-    runVerb(context, flags.file, stdout, stderr, (run) =>
+    runVerb(context, flags, stdout, stderr, (run) =>
       runPortableCompile(run, operands.index, { isJson: flags.json, isWrite: flags.write }),
     ),
 });
@@ -221,9 +231,9 @@ const scan = defineCommand({
     'Report each repo whose stack, visibility, or runner differs from its tracked files and GitHub, and rewrite it under --write',
   description:
     "Reports, per repo, the stack names that its tracked files signal and its entry lacks (+) and those that its entry declares and its files no longer signal (-), then visibility=<value> and runner=<label> for values that differ from GitHub, and -runner when the repo's CI_RUNS_ON variable is unset. An entry whose clone is absent, or whose tracked files git cannot list, keeps its stack, and one whose GitHub read fails keeps its visibility and runner. Warns about a public repo whose runner is set.",
-  flags: { file: FILE_FLAG, write: WRITE_FLAG },
+  flags: { file: FILE_FLAG, localFile: LOCAL_FILE_FLAG, write: WRITE_FLAG },
   run: ({ context, flags, stderr, stdout }) =>
-    runVerb(context, flags.file, stdout, stderr, (run) => runScan(run, flags.write)),
+    runVerb(context, flags, stdout, stderr, (run) => runScan(run, flags.write)),
 });
 
 /** The `thor-repo` command tree. */
@@ -268,12 +278,12 @@ function describeFsFailure(operation: () => unknown): string | undefined {
 /** Builds a command's run and passes it to `verb`, or reports why it cannot be built and returns the failure status. */
 function runVerb(
   context: RepoContext,
-  file: string | undefined,
+  files: { file: string | undefined; localFile: string | undefined },
   stdout: Writer,
   stderr: Writer,
   verb: (run: VerbRun) => number | Promise<number>,
 ): number | Promise<number> {
-  const run = buildVerbRun(context, file, stdout, stderr);
+  const run = buildVerbRun(context, files, stdout, stderr);
   if (typeof run === 'string') {
     stderr.write(`${PROG}: ${run}\n`);
     return 1;
