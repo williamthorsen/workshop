@@ -7,11 +7,15 @@ import {
 } from '../portable-index/index-schema.ts';
 import type { ExportFact } from '../portable-index/read-exports.ts';
 
-/** Builds a candidate record whose unspecified fields are empty, sourced from `owner/app` at a fixed commit. */
+/**
+ * Builds a candidate record whose unspecified fields are empty, sourced from `owner/app` at a fixed commit, outside any
+ * package unless `package` names one.
+ */
 export function buildCandidate(
-  fields: Pick<CandidateRecord, 'name'> & Partial<Omit<CandidateRecord, 'kind' | 'source'>> & { repository?: string },
+  fields: Pick<CandidateRecord, 'name'> &
+    Partial<Omit<CandidateRecord, 'kind' | 'source'>> & { package?: string; repository?: string },
 ): CandidateRecord {
-  const { repository = 'owner/app', ...rest } = fields;
+  const { package: packageName, repository = 'owner/app', ...rest } = fields;
   return {
     constraints: { directive: null, repoImports: [], styling: null },
     dependencies: [],
@@ -23,7 +27,13 @@ export function buildCandidate(
     tests: 0,
     ...rest,
     kind: 'candidate',
-    source: { commit: 'c'.repeat(40), path: `src/portable/${fields.name}.ts`, repository, visibility: 'private' },
+    source: {
+      commit: 'c'.repeat(40),
+      ...(packageName !== undefined && { package: packageName }),
+      path: `src/portable/${fields.name}.ts`,
+      repository,
+      visibility: 'private',
+    },
   };
 }
 
@@ -37,10 +47,11 @@ export function buildIndex(entries: IndexEntry[]): PortableIndex {
   return { compiledAt: '2026-12-07T00:00:00.000Z', entries, repositories: [], schema: PORTABLE_INDEX_SCHEMA };
 }
 
-/** Builds a package record whose unspecified fields are empty, sourced from `owner/toolbelt`. */
+/** Builds a package record whose unspecified fields are empty, sourced from `owner/toolbelt` unless `repository` is set. */
 export function buildPackage(
-  fields: Pick<PackageRecord, 'name'> & Partial<Omit<PackageRecord, 'kind' | 'source'>>,
+  fields: Pick<PackageRecord, 'name'> & Partial<Omit<PackageRecord, 'kind' | 'source'>> & { repository?: string },
 ): PackageRecord {
+  const { repository = 'owner/toolbelt', ...rest } = fields;
   return {
     bin: [],
     dependencies: [],
@@ -48,12 +59,12 @@ export function buildPackage(
     peerDependencies: [],
     runtime: 'universal',
     version: '1.0.0',
-    ...fields,
+    ...rest,
     kind: 'package',
     source: {
       commit: 'p'.repeat(40),
       path: `packages/${fields.name.replace(/^@[^/]+\//, '')}`,
-      repository: 'owner/toolbelt',
+      repository,
       visibility: 'public',
     },
   };

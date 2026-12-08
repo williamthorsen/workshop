@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { SourceFacts } from './analyze-source.ts';
+import { normalizeName } from './export-names.ts';
 import { type CandidateRecord, type Runtime, RUNTIMES } from './index-schema.ts';
 import { mergeExports } from './read-exports.ts';
 import {
@@ -259,11 +260,6 @@ function listUnits(portableDir: string): UnitLayout[] {
     units.push({ name, path: entryPath, sources, tests });
   }
   return units.toSorted((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Lowercases a name and removes its `-` and `_`, so that a unit's name matches its main export's. */
-function normalizeName(name: string): string {
-  return name.toLowerCase().replaceAll(/[-_]/g, '');
 }
 
 /** What the units of one `portable/` directory share. */
