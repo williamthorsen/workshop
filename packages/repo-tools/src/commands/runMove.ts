@@ -11,15 +11,23 @@ import type { ReferenceReport } from '../references/find-references.ts';
 import {
   assertWritable,
   findPathClaimant,
-  readRegistry,
   recordMove,
   type RegistryEntry,
+  resolveMoveTier,
   saveRegistry,
 } from '../registry/registry.ts';
 import { collectReferences, type MoveOptions, planCloneMove } from './move-report.ts';
 import { deriveMoveStatus, type MoveResult, type RegistryWrite } from './move-result.ts';
 import { renderMoveLines } from './render-move.ts';
-import { findUnexpandablePath, reportFailure, resolveRunOutputStyle, type VerbRun, writeReport } from './verb-run.ts';
+import {
+  findUnexpandablePath,
+  readRunRegistry,
+  reportFailure,
+  resolveRunOutputStyle,
+  TIER_FLAGS,
+  type VerbRun,
+  writeReport,
+} from './verb-run.ts';
 
 /**
  * Moves the clone of the entry named `name` to `target` with its worktrees, settles what the move left behind, records
@@ -28,7 +36,7 @@ import { findUnexpandablePath, reportFailure, resolveRunOutputStyle, type VerbRu
  * be expanded, or `name` does not name exactly one entry with a path.
  */
 export function moveEntry(run: VerbRun, name: string, target: string, options: MoveOptions): MoveResult | string {
-  const registry = readRegistry(run.file);
+  const registry = readRunRegistry(run);
   if (typeof registry === 'string') return registry;
   const unexpandable = findUnexpandablePath(run, registry.entries, [target, ...options.searchPaths]);
   if (unexpandable !== undefined) return unexpandable;
@@ -52,11 +60,13 @@ export function moveEntry(run: VerbRun, name: string, target: string, options: M
   }
   const plan = planCloneMove(run, from, to);
   if (Array.isArray(plan)) return block(plan);
-  const refusal = assertWritable(run.file, run.adapters.readCurrentBranch);
+  const tierName = resolveMoveTier(entry);
+  const tierFile = registry.tiers[tierName].file ?? run.file;
+  const refusal = assertWritable(tierFile, run.adapters.readCurrentBranch, TIER_FLAGS[tierName]);
   if (refusal !== undefined) return block([refusal]);
 
   const write = {
-    file: relocateFile(fs.realpathSync(run.file), plan),
+    file: relocateFile(fs.realpathSync(tierFile), plan),
     formerPath: oldPath,
     path: formatDisplayPath(to, run.home),
   };
@@ -91,7 +101,7 @@ export function moveEntry(run: VerbRun, name: string, target: string, options: M
   if (outcome.completedMoves.length > 0) {
     recordMove(registry, entry, write.path);
     try {
-      saveRegistry(registry, write.file);
+      saveRegistry(registry, { [tierName]: write.file });
       registryWrite = { ...write, status: 'written' };
     } catch (error) {
       registryWrite = { ...write, reason: describeError(error), status: 'failed' };

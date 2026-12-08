@@ -7,31 +7,49 @@ import { buildFakeAdapters, FAKE_HOME, type FakeClone } from './fake-clones.ts';
 import { type CapturedRun, runCaptured } from './run-captured.ts';
 
 /**
- * Returns a function that runs a verb against a fixture registry, returning the captured run and the registry's text
- * afterward. The registry is passed as `--file` after the verb, so that an option missing its value stays the last
- * argument. A run without GitHub facts, from its setup or the defaults, fails every GitHub read.
+ * Returns a function that runs a verb against a fixture registry, returning the captured run and the text of each tier
+ * afterward. The base is passed as `--file` after the verb, so that an option missing its value stays the last
+ * argument, and the local tier, written when the setup or the defaults give one, as `--local-file`, which a run that
+ * passes `--local` also receives so that it can create the file. A run without GitHub facts, from its setup or the
+ * defaults, fails every GitHub read.
  */
 export function buildRegistryRunner(defaults: {
   clones: Record<string, FakeClone>;
   github?: Record<string, GitHubFacts>;
+  localRegistry?: string;
   registry: string;
 }): (args: string[], setup?: RegistrySetup) => Promise<RegistryRun> {
   return async (args, setup = {}) => {
-    using tree = createTempTree({ 'repos.yaml': setup.registry ?? defaults.registry }, { prefix: 'repo-tools-' });
+    const localRegistry = setup.localRegistry ?? defaults.localRegistry;
+    using tree = createTempTree(
+      {
+        'repos.yaml': setup.registry ?? defaults.registry,
+        ...(localRegistry !== undefined && { 'repos.local.yaml': localRegistry }),
+      },
+      { prefix: 'repo-tools-' },
+    );
     const file = tree.resolve('repos.yaml');
+    const localFile = tree.resolve('repos.local.yaml');
     const adapters = buildFakeAdapters(setup.clones ?? defaults.clones, setup.origins, setup.branch);
     const github = setup.github ?? defaults.github;
-    const result = await runCaptured([...args.slice(0, 1), '--file', file, ...args.slice(1)], {
+    const localArgs = localRegistry !== undefined || args.includes('--local') ? ['--local-file', localFile] : [];
+    const result = await runCaptured([...args.slice(0, 1), '--file', file, ...localArgs, ...args.slice(1)], {
       adapters,
       env: setup.env ?? { HOME: FAKE_HOME },
       ...(github !== undefined && { github: fakeGitHub(github) }),
     });
-    return { registryText: fs.readFileSync(file, 'utf8'), result };
+    return {
+      localRegistryText: fs.existsSync(localFile) ? fs.readFileSync(localFile, 'utf8') : undefined,
+      registryText: fs.readFileSync(file, 'utf8'),
+      result,
+    };
   };
 }
 
 /** The outcome of a run against a fixture registry. */
 export interface RegistryRun {
+  /** The local tier's text, or `undefined` when its file does not exist after the run. */
+  localRegistryText: string | undefined;
   registryText: string;
   result: CapturedRun;
 }
@@ -43,6 +61,7 @@ export interface RegistrySetup {
   /** The environment of the run, replacing the default that sets only `HOME`. */
   env?: Record<string, string>;
   github?: Record<string, GitHubFacts>;
+  localRegistry?: string;
   origins?: Record<string, string>;
   registry?: string;
 }

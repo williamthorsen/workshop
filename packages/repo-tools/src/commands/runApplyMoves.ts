@@ -2,7 +2,7 @@ import { executeMove } from '../move/move-clone.ts';
 import type { Move, MovePlan } from '../move/move-plan.ts';
 import { settleMove } from '../move/settle-move.ts';
 import { formatDisplayPath, normalizePath } from '../portable/paths.ts';
-import { findPathClaimant, readRegistry, type RegistryEntry } from '../registry/registry.ts';
+import { findPathClaimant, type RegistryEntry } from '../registry/registry.ts';
 import { type ApplyMovesResult, deriveApplyMovesStatus, type EntryOutcome } from './apply-moves-result.ts';
 import { collectReferences, type MoveOptions, planCloneMove } from './move-report.ts';
 import { renderApplyMovesLines } from './render-apply-moves.ts';
@@ -10,6 +10,7 @@ import {
   findUnexpandablePath,
   formatEntryName,
   parseRemoteUrl,
+  readRunRegistry,
   reportFailure,
   resolveRunOutputStyle,
   type VerbRun,
@@ -22,7 +23,7 @@ import {
  * write the registry or any stream. Returns the failure when the registry cannot be read or a path cannot be expanded.
  */
 export function applyMoves(run: VerbRun, options: MoveOptions): ApplyMovesResult | string {
-  const registry = readRegistry(run.file);
+  const registry = readRunRegistry(run);
   if (typeof registry === 'string') return registry;
   const unexpandable = findUnexpandablePath(run, registry.entries, options.searchPaths);
   if (unexpandable !== undefined) return unexpandable;

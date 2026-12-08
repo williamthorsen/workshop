@@ -123,9 +123,47 @@ describe('list', () => {
     );
   });
 
-  it('names a registry that it cannot find, defaulting to the one under FAKE_HOME', async () => {
-    const result = await runCaptured(['list'], { adapters: buildFakeAdapters({}), env: { HOME: FAKE_HOME } });
+  it('reads a missing default registry as empty', async () => {
+    const result = await runCaptured(['list', '--clone', 'all'], {
+      adapters: buildFakeAdapters({}),
+      env: { HOME: FAKE_HOME },
+    });
+    expect(result).toStrictEqual({ status: 0, stderr: '', stdout: '' });
+  });
+
+  it.each([['--file'], ['--local-file']])('names a registry that %s names and that it cannot find', async (flag) => {
+    const file = `${FAKE_HOME}/missing.yaml`;
+    const result = await runCaptured(['list', flag, file], {
+      adapters: buildFakeAdapters({}),
+      env: { HOME: FAKE_HOME },
+    });
     expect(result.status).toBe(1);
-    expect(result.stderr).toBe(`thor-repo: registry not found: ${FAKE_HOME}/.config/repos.yaml`);
+    expect(result.stderr).toBe(`thor-repo: registry not found: ${file}`);
+  });
+});
+
+describe('list with a local tier', () => {
+  const LOCAL =
+    'repos:\n  - name: beta\n    path: ~/mnt/beta\n  - name: delta\n    path: ~/repos/delta\n    tags: [live]\n';
+
+  it('lists the local entries merged over the base', async () => {
+    const clones = { ...CURRENT_CLONES, delta: CURRENT_CLONES.beta };
+    const { result } = await run(['list', '--tag', 'live', '--clone', 'all'], { clones, localRegistry: LOCAL });
+    expect(result.stdout).toBe(
+      [`${FAKE_HOME}/repos/alpha`, `${FAKE_HOME}/mnt/beta`, `${FAKE_HOME}/repos/delta`].join('\n'),
+    );
+    expect(result.status).toBe(0);
+  });
+
+  it('emits each merged entry under --json, keeping the base keys that the local entry does not declare', async () => {
+    const { result } = await run(['list', '--json', '--clone', 'all'], { localRegistry: LOCAL });
+    expect(JSON.parse(result.stdout)).toStrictEqual({
+      repos: [
+        expect.anything(),
+        { name: 'beta', path: '~/mnt/beta', repo: 'owner/beta', visibility: 'private', tags: ['live', 'vault'] },
+        expect.anything(),
+        { name: 'delta', path: '~/repos/delta', tags: ['live'] },
+      ],
+    });
   });
 });

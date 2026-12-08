@@ -362,3 +362,44 @@ describe('apply-moves', () => {
     });
   });
 });
+
+describe('move with a local tier', () => {
+  /** Runs an executed move of alpha to `~/repos/kit` against a base and a local tier, returning both tiers' text. */
+  async function runLocalMove(localText: string) {
+    const adapters: CloneAdapters = {
+      ...buildFakeAdapters(CLONES),
+      makeDirectory: () => undefined,
+      renamePath: () => undefined,
+    };
+    using tree = createTempTree({ 'repos.yaml': REGISTRY, 'repos.local.yaml': localText }, { prefix: 'repo-tools-' });
+    const [file, localFile] = [tree.resolve('repos.yaml'), tree.resolve('repos.local.yaml')];
+    const result = await runCaptured(['move', '--file', file, '--local-file', localFile, 'alpha', '~/repos/kit'], {
+      adapters,
+      env: { HOME: FAKE_HOME },
+    });
+    return {
+      baseText: tree.read('repos.yaml'),
+      localFile: fs.realpathSync(localFile),
+      localText: tree.read('repos.local.yaml'),
+      result,
+    };
+  }
+
+  it('records the move in the local tier when the local entry declares the path', async () => {
+    const { baseText, localFile, localText, result } = await runLocalMove(
+      'repos:\n  - name: alpha\n    path: ~/repos/alpha\n',
+    );
+    expect(result.stdout).toContain(`CHANGE recorded ~/repos/kit as the path of alpha in ${localFile}`);
+    expect(localText).toBe('repos:\n  - name: alpha\n    path: ~/repos/kit\n    formerPaths: [~/repos/alpha]\n');
+    expect(baseText).toBe(REGISTRY);
+    expect(result.status).toBe(0);
+  });
+
+  it('records the move in the base when the local entry overrides neither path nor formerPaths', async () => {
+    const local = 'repos:\n  - name: alpha\n    tags: [vault]\n';
+    const { baseText, localText, result } = await runLocalMove(local);
+    expect(baseText).toContain('    path: ~/repos/kit\n    formerPaths: [~/repos/alpha]\n');
+    expect(localText).toBe(local);
+    expect(result.status).toBe(0);
+  });
+});

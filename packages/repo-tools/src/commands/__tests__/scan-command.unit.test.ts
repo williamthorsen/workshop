@@ -170,9 +170,44 @@ describe('scan', () => {
   });
 
   it('refuses --write to a registry in a checkout on the live branch, naming --file', async () => {
-    const { registryText, result } = await run(['scan', '--write'], { branch: 'live', clones: {} });
+    const clones = { ...CURRENT_CLONES, beta: buildClone({ 'vercel.json': '' }) };
+    const { registryText, result } = await run(['scan', '--write'], { branch: 'live', clones });
     expect(result.stderr).toContain('--file <branch worktree copy>');
     expect(result.status).toBe(1);
     expect(registryText).toBe(REGISTRY);
+  });
+
+  it('passes --write in a checkout on the live branch when nothing changes', async () => {
+    const { registryText, result } = await run(['scan', '--write'], { branch: 'live' });
+    expect(result.status).toBe(0);
+    expect(registryText).toBe(REGISTRY);
+  });
+});
+
+describe('scan with a local tier', () => {
+  it('writes a derived field to the local tier only when the local entry declares it, and removes an emptied one from both', async () => {
+    const clones = { ...CURRENT_CLONES, alpha: buildClone({ 'vercel.json': '' }), gamma: buildClone({}) };
+    const local = 'repos:\n  - name: gamma\n    stack: [vue]\n';
+    const { localRegistryText, registryText, result } = await run(['scan', '--write'], {
+      clones,
+      localRegistry: local,
+    });
+    expect(result.stdout).toBe('alpha: +vercel -nmr\ngamma: -vue');
+    expect(registryText).toBe(
+      REGISTRY.replace('    stack: [nmr]\n', '    stack: [vercel]\n').replace('    stack: [nextjs, react]\n', ''),
+    );
+    expect(localRegistryText).toBe('repos:\n  - name: gamma\n');
+    expect(result.status).toBe(0);
+  });
+
+  it('refuses --write when a changed local tier is in a checkout on the live branch, naming --local-file', async () => {
+    const local = 'repos:\n  - name: gamma\n    stack: [vue]\n';
+    const { localRegistryText, registryText, result } = await run(['scan', '--write'], {
+      branch: 'live',
+      localRegistry: local,
+    });
+    expect(result.stderr).toContain('--local-file <branch worktree copy>');
+    expect(result.status).toBe(1);
+    expect([registryText, localRegistryText]).toStrictEqual([REGISTRY, local]);
   });
 });

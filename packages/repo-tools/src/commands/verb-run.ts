@@ -13,30 +13,41 @@ import type { ReportLine } from '../move/settle-move.ts';
 import { isTildePath, readHome } from '../portable/paths.ts';
 import type { PortableSource } from '../portable-index/github-source.ts';
 import type { IndexFetcher } from '../portable-index/index-fetcher.ts';
-import type { RegistryEntry } from '../registry/registry.ts';
+import {
+  BASE_REGISTRY_PATH,
+  LOCAL_REGISTRY_PATH,
+  readRegistry,
+  type Registry,
+  type RegistryEntry,
+  type TierName,
+} from '../registry/registry.ts';
 
 /**
- * Builds the state of a command's run, resolving the registry file to its default when `--file` is absent, or returns
- * the failure when that default needs a home directory that the environment lacks.
+ * Builds the state of a command's run, resolving each registry tier to its default when its flag is absent, or returns
+ * the failure when the base's default needs a home directory that the environment lacks. Without a home directory, a
+ * run without `--local-file` reads no local tier.
  */
 export function buildVerbRun(
   context: RepoContext,
-  file: string | undefined,
+  files: { file: string | undefined; localFile: string | undefined },
   stdout: Writer,
   stderr: Writer,
 ): VerbRun | string {
   const home = readHome(context.env);
-  if (file === undefined && home === '') {
-    return 'cannot find the default registry ~/.config/repos.yaml: HOME is unset or empty; pass --file';
+  if (files.file === undefined && home === '') {
+    return `cannot find the default registry ~/${BASE_REGISTRY_PATH}: HOME is unset or empty; pass --file`;
   }
   return {
     adapters: context.adapters,
     cwd: context.cwd,
     env: context.env,
-    file: file ?? `${home}/.config/repos.yaml`,
+    file: files.file ?? `${home}/${BASE_REGISTRY_PATH}`,
     github: context.github,
     home,
+    isFileExplicit: files.file !== undefined,
+    isLocalFileExplicit: files.localFile !== undefined,
     isStdoutTty: context.isStdoutTty,
+    localFile: files.localFile ?? (home === '' ? undefined : `${home}/${LOCAL_REGISTRY_PATH}`),
     now: context.now,
     portableSource: context.portableSource,
     sessionsDir: readSessionsDir(context.env, home),
@@ -133,6 +144,21 @@ export interface RepoContext {
   portableSource: PortableSource;
 }
 
+/**
+ * Reads the run's registry, the local tier merged over the base. A tier file named by its flag must exist, except
+ * `optionalTier`, which a write may create.
+ */
+export function readRunRegistry(
+  run: Pick<VerbRun, 'file' | 'isFileExplicit' | 'isLocalFileExplicit' | 'localFile'>,
+  optionalTier?: TierName,
+): Registry | string {
+  const local =
+    run.localFile === undefined
+      ? undefined
+      : { file: run.localFile, isRequired: run.isLocalFileExplicit && optionalTier !== 'local' };
+  return readRegistry({ file: run.file, isRequired: run.isFileExplicit && optionalTier !== 'base' }, local);
+}
+
 /** Reports a failure under the program's name and returns the failure status. */
 export function reportFailure(run: Pick<VerbRun, 'stderr'>, message: string): number {
   run.stderr(`${PROG}: ${message}`);
@@ -155,6 +181,9 @@ export function resolveRunOutputStyle(run: Pick<VerbRun, 'env' | 'isStdoutTty' |
   return undefined;
 }
 
+/** The flag that names each tier's file. */
+export const TIER_FLAGS: Readonly<Record<TierName, string>> = { base: '--file', local: '--local-file' };
+
 /** The state shared by a command's run. */
 export interface VerbRun {
   adapters: CloneAdapters;
@@ -164,7 +193,11 @@ export interface VerbRun {
   github: GitHubReader;
   /** The home directory, or `''` when `HOME` is unset or empty. */
   home: string;
+  isFileExplicit: boolean;
+  isLocalFileExplicit: boolean;
   isStdoutTty: () => boolean;
+  /** The local tier's file, or `undefined` when its default cannot be located. */
+  localFile: string | undefined;
   now: () => Date;
   portableSource: PortableSource;
   /** The directory that holds Claude Code's session directories, or `undefined` when it cannot be located. */
