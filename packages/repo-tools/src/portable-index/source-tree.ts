@@ -227,12 +227,15 @@ function buildRepositoryHost(
   ts: TypeScriptModule,
   root: string,
 ): TypeScript.ModuleResolutionHost & TypeScript.ParseConfigFileHost {
-  const isReadable = (target: string): boolean => target === root || isInside(root, target);
+  /** Reports whether a path is the repository root or inside it. */
+  function isReadable(target: string): boolean {
+    return target === root || isInside(root, target);
+  }
   return {
     directoryExists: (dir) => isReadable(dir) && ts.sys.directoryExists(dir),
     fileExists: (file) => isReadable(file) && ts.sys.fileExists(file),
     getCurrentDirectory: () => root,
-    onUnRecoverableConfigFileDiagnostic: () => undefined,
+    onUnRecoverableConfigFileDiagnostic: () => {},
     readDirectory: () => [],
     readFile: (file) => (isReadable(file) ? ts.sys.readFile(file) : undefined),
     useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
