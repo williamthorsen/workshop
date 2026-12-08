@@ -4,11 +4,12 @@ import { expandTilde, formatDisplayPath } from '../portable/paths.ts';
 import {
   appendEntry,
   assertWritable,
+  LOCAL_REGISTRY_PATH,
   type NewEntry,
   parseRegistry,
-  readRegistry,
   saveRegistry,
   serializeRegistry,
+  type TierName,
 } from '../registry/registry.ts';
 import { scanClone } from './runScan.ts';
 import {
@@ -16,17 +17,30 @@ import {
   formatEntryName,
   parseRemoteUrl,
   PROG,
+  readRunRegistry,
   reportFailure,
+  TIER_FLAGS,
   type VerbRun,
 } from './verb-run.ts';
 
 /** The host whose origins `add` registers with a `repo` and reads from GitHub. */
 const GITHUB_HOST = 'github.com';
 
-/** Runs `add`: prints the entry that registers a clone, and appends it under `--write`. */
-export function runAdd(run: VerbRun, target: string, isWrite: boolean): number {
-  const registry = readRegistry({ file: run.file, isRequired: true });
+/**
+ * Runs `add`: prints the entry that registers a clone, and appends it under `--write` to the base, or to the local tier
+ * under `--local`, creating the tier's file when it does not exist.
+ */
+export function runAdd(run: VerbRun, target: string, options: { isLocal: boolean; isWrite: boolean }): number {
+  const tierName: TierName = options.isLocal ? 'local' : 'base';
+  if (options.isLocal && run.localFile === undefined) {
+    return reportFailure(
+      run,
+      `cannot find the default local registry ~/${LOCAL_REGISTRY_PATH}: HOME is unset or empty; pass --local-file`,
+    );
+  }
+  const registry = readRunRegistry(run, tierName);
   if (typeof registry === 'string') return reportFailure(run, registry);
+  const file = registry.tiers[tierName].file ?? run.file;
   const unexpandable = findUnexpandablePath(run, registry.entries, [target]);
   if (unexpandable !== undefined) return reportFailure(run, unexpandable);
   const cloneDir = run.adapters.readCloneRoot(path.resolve(run.cwd, expandTilde(target, run.home)));
@@ -73,16 +87,16 @@ export function runAdd(run: VerbRun, target: string, isWrite: boolean): number {
       .split('\n'))
       run.stdout(line);
   }
-  if (!isWrite) {
-    run.stderr(`${PROG}: nothing written; pass --write to append the entry to ${run.file}`);
+  if (!options.isWrite) {
+    run.stderr(`${PROG}: nothing written; pass --write to append the entry to ${file}`);
     return 0;
   }
 
-  const refusal = assertWritable(run.file, run.adapters.readCurrentBranch);
+  const refusal = assertWritable(file, run.adapters.readCurrentBranch, TIER_FLAGS[tierName]);
   if (refusal !== undefined) return reportFailure(run, refusal);
-  appendEntry(registry, entry);
+  appendEntry(registry, entry, tierName);
   saveRegistry(registry);
-  run.stderr(`${PROG}: appended ${entry.name} to ${run.file}`);
+  run.stderr(`${PROG}: appended ${entry.name} to ${file}`);
   return 0;
 }
 

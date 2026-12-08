@@ -77,9 +77,20 @@ const add = defineCommand({
   description:
     'Prints the entry that registers the clone at <path>, deriving name from its origin remote, stack from its tracked files, and, for an origin on github.com, repo from the remote and visibility and runner from GitHub through gh. When GitHub cannot be read, the entry omits visibility and runner. For an origin hosted elsewhere, the entry omits repo, visibility, and runner, and GitHub is not queried.',
   operands: [{ name: 'path', description: 'A directory in the clone to register' }],
-  flags: { file: FILE_FLAG, localFile: LOCAL_FILE_FLAG, write: WRITE_FLAG },
+  flags: {
+    file: FILE_FLAG,
+    local: {
+      type: 'boolean',
+      description:
+        'Register the clone in the local registry rather than the base, creating the file when it is missing',
+    },
+    localFile: LOCAL_FILE_FLAG,
+    write: WRITE_FLAG,
+  },
   run: ({ context, flags, operands, stderr, stdout }) =>
-    runVerb(context, flags, stdout, stderr, (run) => runAdd(run, operands.path, flags.write)),
+    runVerb(context, flags, stdout, stderr, (run) =>
+      runAdd(run, operands.path, { isLocal: flags.local, isWrite: flags.write }),
+    ),
 });
 
 const DRY_RUN_FLAG = {
