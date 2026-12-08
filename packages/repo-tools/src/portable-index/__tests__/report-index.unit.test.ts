@@ -5,7 +5,7 @@ import { REPORT_SECTIONS, reportIndex, type ReportSection } from '../report-inde
 
 const ALL_SECTIONS = new Set<ReportSection>(REPORT_SECTIONS);
 
-describe('reportIndex', () => {
+describe(reportIndex, () => {
   it('groups candidates of different repositories or packages that share a normalized value export name', () => {
     const entries = [
       buildCandidate({ name: 'isRecord', repository: 'owner/web', exports: [buildExport('isRecord', 'web')] }),

@@ -64,12 +64,15 @@ function findCandidateDuplicates(candidates: readonly CandidateRecord[]): NonNul
 
 /** Lists the value exports without a description of every entry that has one. */
 function findMissingDescriptions(entries: readonly IndexEntry[]): NonNullable<ReportResult['missingDescriptions']> {
-  return entries.toSorted(compareEntries).flatMap((entry) => {
-    const names = entry.exports
-      .filter((fact) => fact.kind !== 'type' && fact.description === undefined)
-      .map((fact) => fact.name);
-    return names.length === 0 ? [] : [{ entry: buildRef(entry), exports: names }];
-  });
+  return entries
+    .toSorted(compareEntries)
+    .map((entry) => ({
+      entry: buildRef(entry),
+      exports: entry.exports
+        .filter((fact) => fact.kind !== 'type' && fact.description === undefined)
+        .map((fact) => fact.name),
+    }))
+    .filter((item) => item.exports.length > 0);
 }
 
 /** Lists the candidates that import code of their repository outside `portable/`. */
@@ -94,23 +97,21 @@ function findPackageDuplicates(
   return candidates.flatMap((candidate) =>
     [...readValueNames(candidate)]
       .toSorted(([a], [b]) => a.localeCompare(b))
-      .flatMap(([name, exportName]) => {
-        const others = (providers.get(name) ?? []).filter((entry) => !isOwnPackage(candidate, entry));
-        if (others.length === 0) return [];
-        return [
-          {
-            candidate: buildDuplicateRef(candidate, exportName),
-            name,
-            packages: others.toSorted(compareEntries).map((entry) => buildRef(entry)),
-          },
-        ];
-      }),
+      .map(([name, exportName]) => ({
+        candidate: buildDuplicateRef(candidate, exportName),
+        name,
+        packages: (providers.get(name) ?? [])
+          .filter((entry) => !isOwnPackage(candidate, entry))
+          .toSorted(compareEntries)
+          .map((entry) => buildRef(entry)),
+      }))
+      .filter((item) => item.packages.length > 0),
   );
 }
 
 /** Formats the package or repository that owns a candidate; candidates with one owner are not duplicates. */
 function formatOwner(candidate: CandidateRecord): string {
-  return `${candidate.source.repository}\u0000${candidate.source.package ?? ''}`;
+  return `${candidate.source.repository}\0${candidate.source.package ?? ''}`;
 }
 
 /** Reports whether a package is the one that contains the candidate. */

@@ -61,9 +61,8 @@ export function renderReport(result: ReportResult): ReportLine[] {
   const lines: ReportLine[] = [];
   for (const { heading, items } of sections) {
     if (items === undefined) continue;
-    if (lines.length > 0) lines.push({ stream: 'stdout', text: '' });
-    lines.push({ stream: 'stdout', text: heading });
-    lines.push(...renderItems(items));
+    const separator: ReportLine[] = lines.length > 0 ? [{ stream: 'stdout', text: '' }] : [];
+    lines.push(...separator, { stream: 'stdout', text: heading }, ...renderItems(items));
   }
   return lines;
 }
@@ -97,7 +96,8 @@ function renderItems(items: readonly RepositoryItem[]): ReportLine[] {
   if (items.length === 0) return [{ stream: 'stdout', text: '  none found' }];
   const lines: ReportLine[] = [];
   let repository: string | undefined;
-  for (const item of items.toSorted((a, b) => a.repository.localeCompare(b.repository))) {
+  const sorted = items.toSorted((a, b) => a.repository.localeCompare(b.repository));
+  for (const item of sorted) {
     if (item.repository !== repository) {
       repository = item.repository;
       lines.push({ stream: 'stdout', text: `  ${repository}` });

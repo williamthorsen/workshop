@@ -47,7 +47,10 @@ export function buildIndex(entries: IndexEntry[]): PortableIndex {
   return { compiledAt: '2026-12-07T00:00:00.000Z', entries, repositories: [], schema: PORTABLE_INDEX_SCHEMA };
 }
 
-/** Builds a package record whose unspecified fields are empty, sourced from `owner/toolbelt` unless `repository` is set. */
+/**
+ * Builds a package record whose unspecified fields are empty, sourced from `owner/toolbelt` unless `repository` is
+ * set.
+ */
 export function buildPackage(
   fields: Pick<PackageRecord, 'name'> & Partial<Omit<PackageRecord, 'kind' | 'source'>> & { repository?: string },
 ): PackageRecord {
