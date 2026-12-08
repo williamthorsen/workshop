@@ -17,7 +17,7 @@ describe(runRmModules, () => {
   it('deletes every node_modules under the working directory without asking', async () => {
     using tree = createProjects();
 
-    const { exitCode, stderr, stdout } = await runWithBuffers(['rm-modules'], buildEffects(tree, 'repos'));
+    const { exitCode, stderr, stdout } = await runWithBuffers(['rm-modules'], buildEffects(tree, { cwd: 'repos' }));
 
     expect({ exitCode, stderr }).toStrictEqual({ exitCode: 0, stderr: '' });
     expect(stdout).toMatch(new RegExp(String.raw`\n3 directories totaling ${SIZE} deleted; 0 skipped\n$`));
@@ -133,7 +133,7 @@ describe(runRmModules, () => {
 
       const { stdout } = await runWithBuffers(
         ['rm-modules', '--protect-list', '../protect.txt'],
-        buildEffects(tree, 'repos'),
+        buildEffects(tree, { cwd: 'repos' }),
       );
 
       expect(stdout).toContain(`${tree.resolve('repos/keep.live/node_modules')} (protected by ~/linked/*.live)`);
@@ -179,7 +179,7 @@ describe(runRmModules, () => {
     using tree = createProjects();
     tree.write(PROTECT_LIST, '~/repos/*.live\n');
     const tracked = new Set([tree.resolve('repos/keep.live/node_modules'), tree.resolve('repos/stale/node_modules')]);
-    const effects = buildEffects(tree, '', { findTrackedFiles: (dir) => ({ tracked: tracked.has(dir) }) });
+    const effects = buildEffects(tree, { findTrackedFiles: (dir) => ({ tracked: tracked.has(dir) }) });
 
     const { exitCode, stdout } = await runWithBuffers(['rm-modules', 'repos', '--protect-list', PROTECT_LIST], effects);
 
@@ -192,7 +192,7 @@ describe(runRmModules, () => {
   it('keeps a directory that git cannot inspect, warns, and continues with the rest', async () => {
     using tree = createProjects();
     const broken = tree.resolve('repos/stale/node_modules');
-    const effects = buildEffects(tree, '', {
+    const effects = buildEffects(tree, {
       findTrackedFiles: (dir) => (dir === broken ? { failure: 'git exit 128: dubious ownership' } : { tracked: false }),
     });
 
@@ -366,10 +366,13 @@ describe(parseActiveDays, () => {
 // region | Helpers
 
 /**
- * Builds effects whose home directory is the tree and whose working directory is a path within it, with the clock at
- * `NOW`.
+ * Builds effects whose home directory is the tree and whose working directory is `cwd`, a path relative to the tree,
+ * with the clock at `NOW`.
  */
-function buildEffects(tree: TempTree, cwd = '', overrides: Partial<ThorNodeEffects> = {}): ThorNodeEffects {
+function buildEffects(
+  tree: TempTree,
+  { cwd = '', ...overrides }: Omit<Partial<ThorNodeEffects>, 'cwd'> & { cwd?: string } = {},
+): ThorNodeEffects {
   return buildThorNodeEffects({ cwd: tree.resolve(cwd), homeDir: tree.dir, now: () => NOW, ...overrides });
 }
 

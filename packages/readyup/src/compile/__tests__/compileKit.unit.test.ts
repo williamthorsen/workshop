@@ -17,7 +17,12 @@ vi.mock(import('../compileConfig.ts'), () => ({
 import { RdyError } from '../../errors/RdyError.ts';
 import type { CompileResult } from '../compileConfig.ts';
 import { compileKit, type CompileKitArgs } from '../compileKit.ts';
-import { buildCompileResult, COMPILED, SOURCE_HASH } from '../test-utils/compile-result-fixtures.ts';
+import {
+  buildCompileResult,
+  COMPILED,
+  simulateCompileConfig,
+  SOURCE_HASH,
+} from '../test-utils/compile-result-fixtures.ts';
 
 /** An entry whose recorded hash no bundle matches, so that it reads as drift wherever its bundle exists. */
 const PRIOR_ENTRY: RdyManifestKit = {
@@ -49,7 +54,7 @@ describe(compileKit, () => {
 
   it('returns the compiled kit with its manifest entry and writes the result line', async () => {
     using tree = createTempTree({ 'kits/deploy.ts': COMPILED }, { prefix: 'rdy-compile-kit-' });
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
     using io = captureStdio();
 
     const outcome = await compileKit(buildArgs(tree, { project: 'packages/app' }));
@@ -102,7 +107,7 @@ describe(compileKit, () => {
     );
     // Report a closure built from another module, so that it records no input for the entry point.
     mockCompileConfig.mockImplementation(async (inputPath, outputPath) => ({
-      ...(await buildCompileResult(inputPath, outputPath)),
+      ...(await buildCompileResult(inputPath, { outputPath })),
       inputs: [{ hash: SOURCE_HASH, kind: 'module', path: tree.resolve('kits/other.ts') }],
     }));
     using _io = captureStdio();

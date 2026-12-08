@@ -12,7 +12,7 @@ vi.mock(import('../compileConfig.ts'), () => ({
 import { richFormatter } from '../../layout/formatter.ts';
 import { compileCommand } from '../compileCommand.ts';
 import type { CompileResult } from '../compileConfig.ts';
-import { buildCompileResult, COMPILED, hashOf, SOURCE_HASH } from '../test-utils/compile-result-fixtures.ts';
+import { COMPILED, hashOf, simulateCompileConfig, SOURCE_HASH } from '../test-utils/compile-result-fixtures.ts';
 import { compile } from '../test-utils/compile-runners.ts';
 import { readTreeManifest } from '../test-utils/readTreeManifest.ts';
 
@@ -33,7 +33,7 @@ const DRIFTED_SINGLE_TREE = {
 
 describe(compileCommand, () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {

@@ -12,7 +12,7 @@ vi.mock(import('../compileConfig.ts'), () => ({
 import { richFormatter } from '../../layout/formatter.ts';
 import { CompileOutputSchema } from '../../schemas/compileOutputSchema.ts';
 import type { CompileResult } from '../compileConfig.ts';
-import { buildCompileResult, COMPILED, hashOf } from '../test-utils/compile-result-fixtures.ts';
+import { COMPILED, hashOf, simulateCompileConfig } from '../test-utils/compile-result-fixtures.ts';
 import { compile, compileForPayload } from '../test-utils/compile-runners.ts';
 import { readTreeManifest } from '../test-utils/readTreeManifest.ts';
 
@@ -34,7 +34,7 @@ const PROJECT_TREE = {
 
 describe('compile handling bundles that no source compiles to', () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {

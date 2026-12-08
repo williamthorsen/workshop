@@ -34,7 +34,7 @@ export const MIN_CHEZMOI_VERSION = formatVersion(MINIMUM_VERSION);
 
 /** Extracts the first `major.minor.patch` triple from chezmoi's version string. */
 export function parseVersion(text: string): SemverParts | undefined {
-  const match = text.match(/(\d+)\.(\d+)\.(\d+)/);
+  const match = /(\d+)\.(\d+)\.(\d+)/.exec(text);
   if (match === null) return undefined;
   const [, major, minor, patch] = match;
   if (major === undefined || minor === undefined || patch === undefined) return undefined;

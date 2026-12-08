@@ -9,6 +9,8 @@ import { runJsonMode } from './runJsonMode.ts';
 interface RunCommandOptions {
   kitEntries: ResolvedKitEntry[];
   isJson: boolean;
+  /** Whether the run was asked for with `--jit`; false when omitted. */
+  isJit?: boolean;
   detail?: JsonDetail;
   shouldDiagnose?: boolean;
   failOn?: Severity;
@@ -29,8 +31,18 @@ const defaultRunCommandDependencies: RunCommandDependencies = { runHumanMode, ru
 
 /** Runs rdy checklists across one or more kits, returning the exit code that they produced. */
 export async function runCommand(
-  { kitEntries, isJson, detail, shouldDiagnose, failOn, quiet, remote, reportOn, unrunSources = [] }: RunCommandOptions,
-  isJit = false,
+  {
+    kitEntries,
+    isJson,
+    isJit = false,
+    detail,
+    shouldDiagnose,
+    failOn,
+    quiet,
+    remote,
+    reportOn,
+    unrunSources = [],
+  }: RunCommandOptions,
   dependencies: RunCommandDependencies = defaultRunCommandDependencies,
 ): Promise<number> {
   if (isJson) {

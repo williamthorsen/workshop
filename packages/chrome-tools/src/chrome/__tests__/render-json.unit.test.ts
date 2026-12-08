@@ -6,10 +6,13 @@ import { makeProfileEntry } from '../test-utils/profile-entry.ts';
 
 describe(renderProfileJson, () => {
   it('reports every field in a fixed order, with the endpoint and the mode of a debugging browser', () => {
-    const entry = makeProfileEntry(
-      { isHeadless: true, pid: '11', port: '9333', state: 'debugging' },
-      { branch: '321', lastUsed: 1_767_355_200, origin: 'derived', repo: 'widget', repoDir: '/w', stale: false },
-    );
+    const entry = makeProfileEntry({
+      facts: { branch: '321', lastUsed: 1_767_355_200, origin: 'derived', repo: 'widget', repoDir: '/w', stale: false },
+      isHeadless: true,
+      pid: '11',
+      port: '9333',
+      state: 'debugging',
+    });
     expect(JSON.stringify(renderProfileJson(entry))).toBe(
       '{"name":"thrive","path":"/p/thrive","state":"debugging","headless":true,"pid":11,"port":9333,' +
         '"derivedPort":20321,"recordedPort":null,"devtools":"http://127.0.0.1:9333/json/version","origin":"derived","repo":"widget",' +
@@ -28,7 +31,7 @@ describe(renderProfileJson, () => {
   });
 
   it("reports a named profile's recorded port", () => {
-    const entry = makeProfileEntry({}, { origin: 'named', port: 9333, stale: false });
+    const entry = makeProfileEntry({ facts: { origin: 'named', port: 9333, stale: false } });
     expect(renderProfileJson(entry)).toMatchObject({ derivedPort: null, recordedPort: 9333 });
   });
 

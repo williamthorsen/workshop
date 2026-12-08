@@ -51,15 +51,14 @@ export function resolveCheckReturn(
   raw: unknown,
   check: RdyCheck,
   provenance: KitProvenance | undefined,
-  ledger?: PragmaLedger,
-  recorder?: SweepRecorder,
+  { ledger, recorder }: { ledger?: PragmaLedger | undefined; recorder?: SweepRecorder | undefined } = {},
 ): unknown {
   if (!isFindingOutcome(raw)) return raw;
 
   const malformed = describeMalformedFindings(raw);
   if (malformed !== undefined) throw new Error(malformed);
 
-  return resolveFindingOutcome(raw, resolveCheckIds(check.id, provenance)?.accepted ?? [], ledger, recorder);
+  return resolveFindingOutcome(raw, resolveCheckIds(check.id, provenance)?.accepted ?? [], { ledger, recorder });
 }
 
 // region | Helpers

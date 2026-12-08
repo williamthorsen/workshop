@@ -55,7 +55,7 @@ function stubCompileOmittingEntry(
   modulePath: string,
 ): (inputPath: string, outputPath?: string) => Promise<CompileResult> {
   return async (inputPath, outputPath) => ({
-    ...(await buildCompileResult(inputPath, outputPath)),
+    ...(await buildCompileResult(inputPath, { outputPath })),
     inputs: [{ hash: SOURCE_HASH, kind: 'module', path: modulePath }],
   });
 }

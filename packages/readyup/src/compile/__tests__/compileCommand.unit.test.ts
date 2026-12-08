@@ -17,7 +17,7 @@ import { MissingChecklistsError } from '../../kits/MissingChecklistsError.ts';
 import { richFormatter } from '../../layout/formatter.ts';
 import { compileCommand } from '../compileCommand.ts';
 import type { CompileResult } from '../compileConfig.ts';
-import { buildCompileResult, COMPILED } from '../test-utils/compile-result-fixtures.ts';
+import { buildCompileResult, COMPILED, simulateCompileConfig } from '../test-utils/compile-result-fixtures.ts';
 import { compile, compileRaising } from '../test-utils/compile-runners.ts';
 import { readTreeManifest } from '../test-utils/readTreeManifest.ts';
 
@@ -32,7 +32,7 @@ const TREE_OPTIONS = { prefix: 'rdy-compile-' };
 
 describe(compileCommand, () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {
@@ -78,7 +78,7 @@ describe(compileCommand, () => {
     using tree = createTempTree({ 'input.ts': COMPILED }, TREE_OPTIONS);
     using _cwd = pointCwdAt(tree.dir);
     mockCompileConfig.mockImplementation((inputPath, outputPath) =>
-      buildCompileResult(inputPath, outputPath, { changed: false }),
+      buildCompileResult(inputPath, { changed: false, outputPath }),
     );
 
     const { stdout } = await compile(['input.ts']);
@@ -193,7 +193,7 @@ describe(compileCommand, () => {
     );
     using _cwd = pointCwdAt(tree.dir);
     mockCompileConfig.mockImplementation((inputPath, outputPath) =>
-      buildCompileResult(inputPath, outputPath, { changed: path.basename(inputPath) !== 'b.ts' }),
+      buildCompileResult(inputPath, { changed: path.basename(inputPath) !== 'b.ts', outputPath }),
     );
 
     const { exitCode, stdout, stdoutChunks } = await compile([]);
@@ -403,7 +403,7 @@ describe(compileCommand, () => {
     using _cwd = pointCwdAt(tree.dir);
     tree.symlink('linked', 'real');
     mockCompileConfig.mockImplementation((inputPath, outputPath) =>
-      buildCompileResult(inputPath, outputPath, { sourceHash: '7ea1fa7e' }),
+      buildCompileResult(inputPath, { outputPath, sourceHash: '7ea1fa7e' }),
     );
 
     await compile(['linked/kits/deploy.ts']);

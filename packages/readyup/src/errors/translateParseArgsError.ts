@@ -15,14 +15,14 @@ export function translateParseArgsError(error: unknown, command: string, hints: 
   }
 
   if (error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
-    const flag = error.message.match(/Unknown option '([^']+)'/)?.[1];
+    const flag = /Unknown option '([^']+)'/.exec(error.message)?.[1];
     if (flag !== undefined) {
       return `Unknown option '${flag}'. Run 'rdy ${command} --help' to see available options.`;
     }
   }
 
   if (error.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' && !error.message.includes('does not take an argument')) {
-    const flag = error.message.match(/(--[a-z][\w-]*)/)?.[1];
+    const flag = /(--[a-z][\w-]*)/.exec(error.message)?.[1];
     if (flag !== undefined) {
       return hints[flag] ?? `${flag} requires a value`;
     }

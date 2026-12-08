@@ -274,20 +274,18 @@ async function handleRun(flags: string[], isJson: boolean, config?: ResolvedRdyC
         ...configFields,
       });
 
-  return runCommand(
-    {
-      kitEntries,
-      unrunSources,
-      isJson: parsed.isJson,
-      shouldDiagnose: parsed.shouldDiagnose,
-      quiet: parsed.quiet,
-      remote,
-      ...(parsed.detail !== undefined && { detail: parsed.detail }),
-      ...(parsed.failOn !== undefined && { failOn: parsed.failOn }),
-      ...(parsed.reportOn !== undefined && { reportOn: parsed.reportOn }),
-    },
-    parsed.isJit,
-  );
+  return runCommand({
+    kitEntries,
+    unrunSources,
+    isJson: parsed.isJson,
+    isJit: parsed.isJit,
+    shouldDiagnose: parsed.shouldDiagnose,
+    quiet: parsed.quiet,
+    remote,
+    ...(parsed.detail !== undefined && { detail: parsed.detail }),
+    ...(parsed.failOn !== undefined && { failOn: parsed.failOn }),
+    ...(parsed.reportOn !== undefined && { reportOn: parsed.reportOn }),
+  });
 }
 
 /**

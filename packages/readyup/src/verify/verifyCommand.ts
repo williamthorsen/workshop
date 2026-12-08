@@ -84,7 +84,7 @@ export async function verifyCommand(
   }
 
   const manifestPath = path.resolve(process.cwd(), values.manifest ?? DEFAULT_MANIFEST_PATH);
-  const manifest = loadManifest(manifestPath, values.manifest, dependencies);
+  const manifest = loadManifest(manifestPath, { dependencies, manifestFlag: values.manifest });
   const projectDir = resolveManifestProjectDir(manifestPath);
   const config = await loadVerifyConfig(projectDir, values.config, dependencies);
   const uncompiled = findUncompiledKits({

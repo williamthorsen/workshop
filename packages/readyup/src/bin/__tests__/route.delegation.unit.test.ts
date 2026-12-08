@@ -103,8 +103,8 @@ describe(routeCommand, () => {
       expect.objectContaining({
         kitEntries: [{ name: 'default', source: { path: '.readyup/kits/default.js' }, checklists: [] }],
         isJson: false,
+        isJit: false,
       }),
-      false,
     );
     expect(exitCode).toBe(0);
   });
@@ -125,7 +125,7 @@ describe(routeCommand, () => {
 
     const { exitCode } = await routeCli(['run', '--jit']);
 
-    expect(mockRunCommand).toHaveBeenCalledWith(expect.anything(), true);
+    expect(mockRunCommand).toHaveBeenCalledWith(expect.objectContaining({ isJit: true }));
     expect(exitCode).toBe(0);
   });
 
@@ -145,12 +145,7 @@ describe(routeCommand, () => {
 
     const { exitCode } = await routeCli(['run', '--json']);
 
-    expect(mockRunCommand).toHaveBeenCalledWith(
-      expect.objectContaining({
-        isJson: true,
-      }),
-      false,
-    );
+    expect(mockRunCommand).toHaveBeenCalledWith(expect.objectContaining({ isJson: true, isJit: false }));
     expect(exitCode).toBe(0);
   });
 
@@ -171,7 +166,7 @@ describe(routeCommand, () => {
 
     const { exitCode } = await routeCli(['run', '--diagnose']);
 
-    expect(mockRunCommand).toHaveBeenCalledWith(expect.objectContaining({ shouldDiagnose: true }), false);
+    expect(mockRunCommand).toHaveBeenCalledWith(expect.objectContaining({ shouldDiagnose: true, isJit: false }));
     expect(exitCode).toBe(0);
   });
 
@@ -201,8 +196,8 @@ describe(routeCommand, () => {
       expect(mockRunCommand).toHaveBeenCalledWith(
         expect.objectContaining({
           remote: expect.objectContaining({ cache: expect.objectContaining({ shouldReload: shouldBypassCache }) }),
+          isJit: false,
         }),
-        false,
       );
     },
   );

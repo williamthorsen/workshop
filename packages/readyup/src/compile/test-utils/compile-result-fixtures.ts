@@ -12,10 +12,17 @@ import type { KitMetadata } from '../validateCompiledOutput.ts';
  */
 export async function buildCompileResult(
   inputPath: string,
-  outputPath: string = inputPath.replace(/\.ts$/, '.js'),
-  overrides: Partial<Pick<CompileResult, 'changed' | 'metadata'>> & { sourceHash?: string } = {},
+  overrides: Partial<Pick<CompileResult, 'changed' | 'metadata'>> & {
+    outputPath?: string | undefined;
+    sourceHash?: string;
+  } = {},
 ): Promise<CompileResult> {
-  const { changed = true, metadata = kitMetadata(), sourceHash = SOURCE_HASH } = overrides;
+  const {
+    changed = true,
+    metadata = kitMetadata(),
+    outputPath = inputPath.replace(/\.ts$/, '.js'),
+    sourceHash = SOURCE_HASH,
+  } = overrides;
   const absoluteOutputPath = path.resolve(outputPath);
   await mkdir(path.dirname(absoluteOutputPath), { recursive: true });
   await writeFile(absoluteOutputPath, COMPILED);
@@ -46,6 +53,11 @@ export function hashOf(contents: string): string {
 /** Returns metadata as validating a compiled kit yields it, defaulting to a kit with no checklists to record. */
 export function kitMetadata(overrides: Partial<KitMetadata> = {}): KitMetadata {
   return { checklistChecks: [], checklists: [], ...overrides };
+}
+
+/** Takes `compileConfig`'s arguments and returns `buildCompileResult`'s default result for them. */
+export function simulateCompileConfig(inputPath: string, outputPath?: string): Promise<CompileResult> {
+  return buildCompileResult(inputPath, { outputPath });
 }
 
 /** The hash recorded by a compile for its entry point, and the source of a manifest entry's `sourceHash`. */

@@ -11,14 +11,14 @@ vi.mock(import('../compileConfig.ts'), () => ({
 
 import { compileCommand } from '../compileCommand.ts';
 import type { CompileResult } from '../compileConfig.ts';
-import { buildCompileResult, COMPILED } from '../test-utils/compile-result-fixtures.ts';
+import { COMPILED, simulateCompileConfig } from '../test-utils/compile-result-fixtures.ts';
 import { compile, compileRaising } from '../test-utils/compile-runners.ts';
 
 const TREE_OPTIONS = { prefix: 'rdy-compile-arguments-' };
 
 describe(compileCommand, () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {
