@@ -263,7 +263,8 @@ export interface TierSource {
 
 /**
  * Sets an entry's `visibility` and `runner` in the tier that supplies each, or removes a key whose value is `undefined`
- * from every tier. A missing key is placed after `repo`, with `runner` after `visibility`, and an existing key keeps its position.
+ * from every tier. A missing key is placed after `repo`, with `runner` after `visibility`, and an existing key keeps
+ * its position.
  */
 export function writeGitHubFields(registry: Registry, entry: RegistryEntry, fields: GitHubFields): void {
   writeEntryScalar(registry, entry, 'visibility', fields.visibility, ['repo']);
