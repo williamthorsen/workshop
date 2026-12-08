@@ -94,10 +94,10 @@ describe(renderResultText, () => {
     const stale = { origin: 'derived', branch: '9', repoDir: '/w', stale: true };
     const result = {
       entries: [
-        makeProfileEntry({ isRepoPresent: true, name: 'present' }, stale),
-        makeProfileEntry({ isRepoPresent: false, name: 'gone' }, stale),
+        makeProfileEntry({ facts: stale, isRepoPresent: true, name: 'present' }),
+        makeProfileEntry({ facts: stale, isRepoPresent: false, name: 'gone' }),
         makeProfileEntry({ name: 'bare' }),
-        makeProfileEntry({ name: 'live' }, { origin: 'derived', stale: false }),
+        makeProfileEntry({ facts: { origin: 'derived', stale: false }, name: 'live' }),
       ],
       isStaleOnly: false,
       profilesDir: '/p',
@@ -115,10 +115,10 @@ describe(renderResultText, () => {
     const named = { origin: 'named', port: 9333, stale: false };
     const result = {
       entries: [
-        makeProfileEntry({ name: 'same', pid: '11', port: '9333', state: 'debugging' }, named),
-        makeProfileEntry({ name: 'moved', pid: '12', port: '9444', state: 'debugging' }, named),
-        makeProfileEntry({ name: 'portless', pid: '13', state: 'running-without-port' }, named),
-        makeProfileEntry({ name: 'stopped' }, named),
+        makeProfileEntry({ facts: named, name: 'same', pid: '11', port: '9333', state: 'debugging' }),
+        makeProfileEntry({ facts: named, name: 'moved', pid: '12', port: '9444', state: 'debugging' }),
+        makeProfileEntry({ facts: named, name: 'portless', pid: '13', state: 'running-without-port' }),
+        makeProfileEntry({ facts: named, name: 'stopped' }),
       ],
       isStaleOnly: false,
       profilesDir: '/p',

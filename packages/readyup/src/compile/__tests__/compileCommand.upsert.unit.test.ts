@@ -18,6 +18,7 @@ import {
   ESBUILD_VERSION,
   hashOf,
   kitMetadata,
+  simulateCompileConfig,
   SOURCE_HASH,
 } from '../test-utils/compile-result-fixtures.ts';
 import { compile, compileForPayload } from '../test-utils/compile-runners.ts';
@@ -25,7 +26,7 @@ import { readTreeManifest } from '../test-utils/readTreeManifest.ts';
 
 describe(compileCommand, () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {
@@ -193,7 +194,7 @@ describe(compileCommand, () => {
 /** Arranges every compile to report a kit whose metadata contains `description`. */
 function arrangeDescription(description: string): void {
   mockCompileConfig.mockImplementation((inputPath, outputPath) =>
-    buildCompileResult(inputPath, outputPath, { metadata: kitMetadata({ description }) }),
+    buildCompileResult(inputPath, { metadata: kitMetadata({ description }), outputPath }),
   );
 }
 

@@ -14,7 +14,7 @@ vi.mock(import('../compileConfig.ts'), () => ({
 import { CompileOutputSchema } from '../../schemas/compileOutputSchema.ts';
 import { compileCommand } from '../compileCommand.ts';
 import type { CompileResult } from '../compileConfig.ts';
-import { buildCompileResult, COMPILED, hashOf } from '../test-utils/compile-result-fixtures.ts';
+import { buildCompileResult, COMPILED, hashOf, simulateCompileConfig } from '../test-utils/compile-result-fixtures.ts';
 import { compile } from '../test-utils/compile-runners.ts';
 
 /** Two kit sources, swept in the order alpha then beta. */
@@ -25,7 +25,7 @@ const BATCH_SOURCES = {
 
 describe(compileCommand, () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {
@@ -178,7 +178,7 @@ describe(compileCommand, () => {
 /** Returns `buildCompileResult`'s result with a bundle that includes `package.json` whole, imported by the entry. */
 async function buildResultInliningJson(inputPath: string, outputPath?: string): Promise<CompileResult> {
   return {
-    ...(await buildCompileResult(inputPath, outputPath)),
+    ...(await buildCompileResult(inputPath, { outputPath })),
     inlinedJson: [{ importers: [path.resolve(inputPath)], path: path.resolve('package.json') }],
   };
 }

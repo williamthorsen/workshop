@@ -20,6 +20,7 @@ import {
   ESBUILD_VERSION,
   hashOf,
   kitMetadata,
+  simulateCompileConfig,
   SOURCE_HASH,
 } from '../test-utils/compile-result-fixtures.ts';
 import { compile, compileForPayload, compileRaising } from '../test-utils/compile-runners.ts';
@@ -37,7 +38,7 @@ const ONE_KIT_TREE = { '.readyup/kits/a.ts': COMPILED };
 
 describe(compileCommand, () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {
@@ -49,7 +50,7 @@ describe(compileCommand, () => {
       using tree = createTempTree(SINGLE_TREE, { prefix: 'rdy-compile-manifest-' });
       using _cwd = pointCwdAt(tree.dir);
       mockCompileConfig.mockImplementation((inputPath, outputPath) =>
-        buildCompileResult(inputPath, outputPath, {
+        buildCompileResult(inputPath, {
           metadata: kitMetadata({
             checklistChecks: [
               { checklist: 'preflight', checks: ['Node.js runtime is v24 or later'] },
@@ -57,6 +58,7 @@ describe(compileCommand, () => {
             ],
             checklists: ['preflight', 'deploy'],
           }),
+          outputPath,
         }),
       );
 
@@ -94,7 +96,7 @@ describe(compileCommand, () => {
       using tree = createTempTree(SINGLE_TREE, { prefix: 'rdy-compile-manifest-' });
       using _cwd = pointCwdAt(tree.dir);
       mockCompileConfig.mockImplementation(async (inputPath, outputPath) => ({
-        ...(await buildCompileResult(inputPath, outputPath)),
+        ...(await buildCompileResult(inputPath, { outputPath })),
         bundledDependencies: { picomatch: '4.0.2', zod: '4.0.5' },
       }));
 
@@ -178,7 +180,7 @@ describe(compileCommand, () => {
     using tree = createTempTree(SINGLE_TREE, { prefix: 'rdy-compile-manifest-' });
     using _cwd = pointCwdAt(tree.dir);
     mockCompileConfig.mockImplementation(async (inputPath, outputPath) => {
-      const result = await buildCompileResult(inputPath, outputPath);
+      const result = await buildCompileResult(inputPath, { outputPath });
       return {
         ...result,
         inputs: [
@@ -209,7 +211,7 @@ describe(compileCommand, () => {
     using tree = createTempTree(SINGLE_TREE, { prefix: 'rdy-compile-manifest-' });
     using _cwd = pointCwdAt(tree.dir);
     mockCompileConfig.mockImplementation((inputPath, outputPath) =>
-      buildCompileResult(inputPath, outputPath, { sourceHash: 'e4721e50' }),
+      buildCompileResult(inputPath, { outputPath, sourceHash: 'e4721e50' }),
     );
 
     await compile(['deploy.ts']);
@@ -347,7 +349,8 @@ function arrangeTwoKitBatch(
     const sourceHash = isAlpha ? options.alphaHash : options.betaHash;
     const metadata = isAlpha ? options.alphaMetadata : undefined;
 
-    return buildCompileResult(inputPath, outputPath, {
+    return buildCompileResult(inputPath, {
+      outputPath,
       ...(sourceHash !== undefined && { sourceHash }),
       ...(metadata !== undefined && { metadata }),
     });

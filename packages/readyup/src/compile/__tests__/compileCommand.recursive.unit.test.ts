@@ -27,7 +27,7 @@ import { CompileOutputSchema } from '../../schemas/compileOutputSchema.ts';
 import { useFailingDirectoryRead } from '../../test-utils/useFailingDirectoryRead.ts';
 import { compileCommand } from '../compileCommand.ts';
 import type { CompileResult } from '../compileConfig.ts';
-import { buildCompileResult } from '../test-utils/compile-result-fixtures.ts';
+import { buildCompileResult, simulateCompileConfig } from '../test-utils/compile-result-fixtures.ts';
 import { compile, compileForPayload, compileRaising } from '../test-utils/compile-runners.ts';
 import { readTreeManifest } from '../test-utils/readTreeManifest.ts';
 
@@ -117,7 +117,7 @@ describe('compile --recursive', () => {
     .extend('reads', { auto: true }, ({ temp }) => useFailingDirectoryRead(mockReaddirSync, temp.dir));
 
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {
@@ -219,7 +219,7 @@ describe('compile --recursive', () => {
       mockCompileConfig.mockImplementation((inputPath, outputPath) =>
         inputPath.endsWith('deploy.ts')
           ? Promise.reject(new Error('bundle failed'))
-          : buildCompileResult(inputPath, outputPath),
+          : buildCompileResult(inputPath, { outputPath }),
       );
 
       const { exitCode, stdout, stderr } = await compile(['--recursive']);
@@ -271,7 +271,7 @@ describe('compile --recursive', () => {
 
       it('collects the warnings raised by kits across projects, naming paths against the sweep root', async () => {
         mockCompileConfig.mockImplementation(async (inputPath, outputPath) => {
-          const result = await buildCompileResult(inputPath, outputPath);
+          const result = await buildCompileResult(inputPath, { outputPath });
           if (!inputPath.endsWith('demo.ts') && !inputPath.endsWith('deploy.ts')) return result;
 
           const source = realpathSync(inputPath);

@@ -106,7 +106,7 @@ function loadSweptProject(
   }
 
   try {
-    const manifest = loadManifest(project.manifestPath, undefined, dependencies);
+    const manifest = loadManifest(project.manifestPath, { dependencies });
     const uncompiled = findUncompiledKits({
       manifest,
       manifestDir: path.dirname(project.manifestPath),

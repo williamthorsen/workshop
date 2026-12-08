@@ -75,8 +75,10 @@ export interface FindUncompiledKitsArgs {
  */
 export function loadManifest(
   manifestPath: string,
-  manifestFlag?: string,
-  dependencies: VerifyDependencies = defaultVerifyDependencies,
+  {
+    dependencies = defaultVerifyDependencies,
+    manifestFlag,
+  }: { dependencies?: VerifyDependencies; manifestFlag?: string | undefined } = {},
 ): RdyManifest {
   try {
     return dependencies.readManifest(manifestPath);

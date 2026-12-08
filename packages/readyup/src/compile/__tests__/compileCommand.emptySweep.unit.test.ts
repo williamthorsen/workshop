@@ -13,7 +13,7 @@ import { CompileOutputSchema } from '../../schemas/compileOutputSchema.ts';
 import { VERSION } from '../../version.ts';
 import { compileCommand } from '../compileCommand.ts';
 import type { CompileResult } from '../compileConfig.ts';
-import { buildCompileResult } from '../test-utils/compile-result-fixtures.ts';
+import { simulateCompileConfig } from '../test-utils/compile-result-fixtures.ts';
 import { compile, compileForPayload } from '../test-utils/compile-runners.ts';
 import { readTreeManifest } from '../test-utils/readTreeManifest.ts';
 
@@ -46,7 +46,7 @@ const RECORDED_ALPHA = {
 
 describe(compileCommand, () => {
   beforeEach(() => {
-    mockCompileConfig.mockImplementation(buildCompileResult);
+    mockCompileConfig.mockImplementation(simulateCompileConfig);
   });
 
   afterEach(() => {

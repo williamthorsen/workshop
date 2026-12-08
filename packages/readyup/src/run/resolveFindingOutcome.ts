@@ -11,16 +11,15 @@ import { suppressesFinding } from './suppressesFinding.ts';
  * that the reader can compare across them, and a suppressed site leaves both halves of it. `adoptedCount` is
  * the numerator; when it is omitted, the outcome has no progress at all.
  *
- * When a ledger is passed, the function records in it which sites the check's pragmas suppressed. The paths that
- * the check declared in `scanned` go to `recorder` when one is passed, and to the ledger otherwise. A sweep read
+ * When `ledger` is passed, the function records in it which sites the check's pragmas suppressed. The paths that
+ * the check declared in `scanned` go to `recorder` when one is passed, and to `ledger` otherwise. A sweep read
  * through `readTrackedSources` reports itself. What is passed here is the reading that a check did some other way.
  * A caller passes neither when the run should keep no record of a check.
  */
 export function resolveFindingOutcome(
   outcome: FindingOutcome,
   checkIds: readonly string[],
-  ledger?: PragmaLedger,
-  recorder: SweepRecorder | undefined = ledger,
+  { ledger, recorder = ledger }: { ledger?: PragmaLedger | undefined; recorder?: SweepRecorder | undefined } = {},
 ): CheckOutcome {
   if (outcome.scanned !== undefined) recorder?.recordScanned(outcome.scanned);
 

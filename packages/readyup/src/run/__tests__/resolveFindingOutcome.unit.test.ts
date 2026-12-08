@@ -129,7 +129,7 @@ describe(resolveFindingOutcome, () => {
     it('records the paths that the outcome declares as examined', ({ temp }) => {
       const ledger = createPragmaLedger();
 
-      resolveFindingOutcome({ adoptedCount: 0, findings: [], scanned: ['src/quiet.ts'] }, [], ledger);
+      resolveFindingOutcome({ adoptedCount: 0, findings: [], scanned: ['src/quiet.ts'] }, [], { ledger });
 
       expect(ledger.scannedPaths()).toStrictEqual([temp.resolve('src/quiet.ts')]);
     });
@@ -138,7 +138,7 @@ describe(resolveFindingOutcome, () => {
       const ledger = createPragmaLedger();
       const recorder = createExaminedRecorder();
 
-      resolveFindingOutcome({ adoptedCount: 0, findings: [], scanned: ['src/quiet.ts'] }, [], ledger, recorder);
+      resolveFindingOutcome({ adoptedCount: 0, findings: [], scanned: ['src/quiet.ts'] }, [], { ledger, recorder });
 
       expect(recorder.countExamined()).toBe(1);
       expect(ledger.scannedPaths()).toStrictEqual([]);
@@ -147,7 +147,7 @@ describe(resolveFindingOutcome, () => {
     it('records an examined path whose findings all survived', () => {
       const ledger = createPragmaLedger();
 
-      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE], scanned: ['src/errors.ts'] }, [], ledger);
+      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE], scanned: ['src/errors.ts'] }, [], { ledger });
 
       expect(ledger.scannedPaths()).toHaveLength(1);
     });
@@ -155,7 +155,7 @@ describe(resolveFindingOutcome, () => {
     it('records no examined path when the outcome declares no sweep', () => {
       const ledger = createPragmaLedger();
 
-      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE] }, [], ledger);
+      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE] }, [], { ledger });
 
       expect(ledger.scannedPaths()).toStrictEqual([]);
     });
@@ -164,7 +164,7 @@ describe(resolveFindingOutcome, () => {
       writeSourceLine(temp, 'src/errors.ts', 12, 'x; // rdy-ignore');
       const ledger = createPragmaLedger();
 
-      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE, INLINE] }, [], ledger);
+      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE, INLINE] }, [], { ledger });
 
       expect(ledger.hasSuppressed('src/errors.ts', 12)).toBe(true);
       expect(ledger.hasSuppressed('src/report.ts', 44)).toBe(false);
@@ -174,7 +174,7 @@ describe(resolveFindingOutcome, () => {
       writeSourceLine(temp, 'src/errors.ts', 12, 'x; // rdy-ignore other/check');
       const ledger = createPragmaLedger();
 
-      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE] }, NAMED, ledger);
+      resolveFindingOutcome({ adoptedCount: 0, findings: [CLONE] }, NAMED, { ledger });
 
       expect(ledger.hasSuppressed('src/errors.ts', 12)).toBe(false);
     });

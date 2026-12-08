@@ -267,7 +267,7 @@ async function executeCheck(check: RdyCheck, run: RunContext, depth = 0): Promis
     const durationMs = performance.now() - start;
     // `resolveCheckReturn` turns findings into an outcome before anything reads a verdict off them, so the
     // two structured arms are one branch below.
-    const outcome: unknown = resolveCheckReturn(raw, check, run.provenance, run.pragmaLedger, recorder);
+    const outcome: unknown = resolveCheckReturn(raw, check, run.provenance, { ledger: run.pragmaLedger, recorder });
     const examinedCount = isFindingOutcome(raw) ? recorder.countExamined() : null;
     let result: PassedResult | FailedResult;
     if (typeof outcome === 'boolean') {
