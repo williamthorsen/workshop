@@ -15,7 +15,7 @@ const JsonPathSpecSchema = z.array(z.union([z.string(), z.array(z.string())]));
  */
 const RecordedHashSchema = z
   .string()
-  .refine(isRecordedHash, { message: 'must be a lowercase hex digest prefix of 8 to 64 characters' });
+  .refine(isRecordedHash, { error: 'must be a lowercase hex digest prefix of 8 to 64 characters' });
 
 /**
  * Schema for one file read by the compile to produce a kit's bundle.
