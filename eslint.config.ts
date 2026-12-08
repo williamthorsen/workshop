@@ -67,7 +67,7 @@ const ROOT_MODULES: Readonly<Record<string, readonly string[]>> = {
   overlay: ['index.ts', 'overlay.ts'],
   // The exceptions name the package rather than a role within it.
   readyup: ['index.ts', 'readyupResolverHook.ts', 'version.ts'],
-  'repo-tools': [],
+  'repo-tools': ['index.ts'],
   'secret-tools': [],
   // The one exception is the entry point.
   'systemd-service': ['index.ts'],
