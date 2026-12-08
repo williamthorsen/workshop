@@ -2,6 +2,8 @@ import { createCli } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { INDEX_VARIABLE } from '../portable-index/index-location.ts';
 import { RUNTIMES } from '../portable-index/index-schema.ts';
+import { REPORT_SECTIONS, type ReportSection } from '../portable-index/report-index.ts';
+import { runPortableReport } from './runPortableReport.ts';
 import { runPortableSearch } from './runPortableSearch.ts';
 import { runPortableShow } from './runPortableShow.ts';
 import type { RepoContext } from './verb-run.ts';
@@ -22,6 +24,43 @@ const PORTABLE_INDEX_FLAG = {
 } as const;
 
 const PORTABLE_INDEX_HELP = `The index is a local file or a file on GitHub, written owner/name:ref:path, which is read through gh and cached under $XDG_CACHE_HOME/thor-repo or ~/.cache/thor-repo, revalidated by its ETag on each run; when the fetch fails, the cached copy is used with a warning. --index names it, else ${INDEX_VARIABLE}, else the portableIndex key of the config file, a source string or a mapping of repo, ref, and path.`;
+
+/** The `portable report` command. */
+export const PORTABLE_REPORT_COMMAND = defineCommand({
+  summary: 'Report duplicated, undescribed, and non-portable code in the index',
+  description: `Prints four lists, each grouped by repository: candidates that share a value export name with a candidate of another package or repository, candidates that share one with a published package, value exports without a doc description, and candidates that import code of their repository outside portable/. Names are compared lowercased and without - and _, and neither type exports nor default exports count as duplicates. A candidate is not reported against its own package, whose entry point re-exports it. --duplicates, --missing-descriptions, and --outside-imports each select their lists and combine; without any of them, the report prints all four. Exits 0 whatever the lists contain. ${PORTABLE_INDEX_HELP}`,
+  examples: [
+    { description: 'Print every list', command: '{invocation}' },
+    { description: 'Print the duplicates alone', command: '{invocation} --duplicates' },
+    {
+      description: 'Print the exports without a description as JSON',
+      command: '{invocation} --missing-descriptions --json',
+    },
+  ],
+  flags: {
+    config: PORTABLE_CONFIG_FLAG,
+    duplicates: {
+      type: 'boolean',
+      description: 'Print the candidates that duplicate another candidate or a published package',
+    },
+    index: PORTABLE_INDEX_FLAG,
+    json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
+    missingDescriptions: { type: 'boolean', description: 'Print the value exports without a doc description' },
+    outsideImports: { type: 'boolean', description: 'Print the candidates that import code outside portable/' },
+  },
+  run: ({ context, flags, stderr, stdout }) =>
+    runPortableReport(
+      context,
+      {
+        config: flags.config,
+        index: flags.index,
+        isJson: flags.json,
+        sections: selectSections(flags),
+      },
+      stdout,
+      stderr,
+    ),
+});
 
 /** The `portable search` command. */
 export const PORTABLE_SEARCH_COMMAND = defineCommand({
@@ -105,6 +144,11 @@ function parseLimit(raw: string): number {
   const limit = Number(raw);
   if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('must be a positive integer');
   return limit;
+}
+
+/** Returns the report sections whose flags are set. */
+function selectSections(flags: Record<ReportSection, boolean>): Set<ReportSection> {
+  return new Set(REPORT_SECTIONS.filter((section) => flags[section]));
 }
 
 // endregion | Helpers

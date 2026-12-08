@@ -2,7 +2,7 @@
 
 # @williamthorsen/repo-tools
 
-A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml`, so that scripts and agents can target the repos on a machine as a set, and that compiles and searches an index of their portable code and published packages.
+A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml`, so that scripts and agents can target the repos on a machine as a set, and that compiles, searches, and reports on an index of their portable code and published packages.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -88,7 +88,13 @@ thor-repo portable search convert an unknown thrown value to an Error --runtime 
 thor-repo portable show owner/app:src/portable/toError.ts
 ```
 
-Both read the index that [Index location](#index-location) describes rather than the registry. Every other verb reads `~/.config/repos.yaml` unless `--file` names another registry. `thor-repo --help` and `thor-repo <verb> --help` print the full options and the stack names that `--stack` accepts.
+`portable report` lists, grouped by repository, the code that is worth extracting or fixing: candidates that share a value export name with a candidate of another package or repository, candidates that share one with a published package other than their own, value exports without a doc description, and candidates that import code outside `portable/`. `--duplicates`, `--missing-descriptions`, and `--outside-imports` each select their lists, and without any of them it prints all four. [`report-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/portable-index/report-result.ts) defines the result that `--json` prints:
+
+```bash
+thor-repo portable report --duplicates
+```
+
+These three read the index that [Index location](#index-location) describes rather than the registry. Every other verb reads `~/.config/repos.yaml` unless `--file` names another registry. `thor-repo --help` and `thor-repo <verb> --help` print the full options and the stack names that `--stack` accepts.
 
 ## Registry format
 
@@ -117,7 +123,7 @@ repos:
 
 ## Index location
 
-`portable search` and `portable show` read the index from `--index`, else from `THOR_REPO_PORTABLE_INDEX`, else from the `portableIndex` key of `~/.config/thor-repo/config.yaml`, or of the config file that `--config` names. Each takes a local path or a file on GitHub, written `owner/name:ref:path`; the config file also takes the GitHub form as a mapping:
+`portable report`, `portable search`, and `portable show` read the index from `--index`, else from `THOR_REPO_PORTABLE_INDEX`, else from the `portableIndex` key of `~/.config/thor-repo/config.yaml`, or of the config file that `--config` names. Each takes a local path or a file on GitHub, written `owner/name:ref:path`; the config file also takes the GitHub form as a mapping:
 
 ```yaml
 portableIndex:
