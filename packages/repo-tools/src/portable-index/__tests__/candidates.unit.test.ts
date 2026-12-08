@@ -139,6 +139,61 @@ describe(deriveCandidates, () => {
     ]);
   });
 
+  it('classifies a `#` subpath or path-alias import by the file that it resolves to', () => {
+    const { candidates } = derive({
+      'package.json': JSON.stringify({ name: '@owner/lib', imports: { '#src/*': './src/*' } }),
+      'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '~/*': ['./src/*'] } } }),
+      'src/shared/errors.ts': 'export class AppError {}',
+      'src/portable/sha.ts': "import crypto from 'node:crypto';\nexport const hash = () => crypto.randomUUID();",
+      'src/portable/field/field-class.ts': 'export class Field {}',
+      'src/portable/field/index.ts': "import { Field } from '#src/portable/field/field-class.ts';\nexport { Field };",
+      'src/portable/run.ts': `
+        import { hash } from '~/portable/sha.ts';
+        import type { Field } from '#src/portable/field/field-class.ts';
+        import { AppError } from '#src/shared/errors.ts';
+        import { missing } from '#src/missing.ts';
+        export const run = () => [hash, AppError, missing];
+      `,
+    });
+
+    expect(summarize(candidates)).toStrictEqual([
+      { name: 'field', requires: [], runtime: 'universal' },
+      { name: 'run', requires: ['sha'], runtime: 'node' },
+      { name: 'sha', requires: [], runtime: 'node' },
+    ]);
+    expect(candidates.map(({ constraints }) => constraints.repoImports)).toStrictEqual([
+      [],
+      [
+        { isTypeOnly: false, specifier: '#src/shared/errors.ts' },
+        { isTypeOnly: false, specifier: '#src/missing.ts' },
+      ],
+      [],
+    ]);
+  });
+
+  it('resolves a conditional `#` target and an alias of an extended config, past an extends that it cannot read', () => {
+    const { candidates } = derive({
+      'packages/lib/package.json': JSON.stringify({
+        name: '@owner/lib',
+        imports: { '#digest': { types: './src/portable/digest.ts', default: './src/portable/digest.ts' } },
+      }),
+      'packages/lib/tsconfig.json': JSON.stringify({ extends: ['@tsconfig/strictest', '../../tsconfig.base.json'] }),
+      'tsconfig.base.json': JSON.stringify({ compilerOptions: { paths: { '@lib/*': ['./packages/lib/src/*'] } } }),
+      'packages/lib/src/portable/digest.ts': 'export const digest = () => 1;',
+      'packages/lib/src/portable/sha.ts': 'export const sha = () => 2;',
+      'packages/lib/src/portable/hashValue.ts': `
+        import { digest } from '#digest';
+        import { sha } from '@lib/portable/sha.ts';
+        export const hashValue = () => [digest(), sha()];
+      `,
+    });
+
+    expect(candidates.find(({ name }) => name === 'hashValue')).toMatchObject({
+      constraints: { repoImports: [] },
+      requires: ['digest', 'sha'],
+    });
+  });
+
   it('reports an import of a development dependency or an undeclared package, and does not record it', () => {
     const { candidates, problems } = derive({
       'package.json': MANIFEST,
