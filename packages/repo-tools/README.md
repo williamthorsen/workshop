@@ -175,7 +175,19 @@ import { loadRegistry } from '@williamthorsen/repo-tools';
 const names = loadRegistry().map((entry) => entry.name);
 ```
 
-`loadRegistry` takes `file`, `localFile`, and `home` options in place of the defaults, and throws when a tier cannot be read.
+`loadRegistry` takes `file`, `localFile`, and `home` options in place of the defaults, and throws when a tier cannot be read. `localFile: false` reads no local tier. `loadRegistryContents` takes the same options and returns the entries together with the registry's exemptions.
+
+The package also exports the comparison behind `unregistered`, so that a consumer that bundles its code can produce the result that `unregistered --json` prints without the CLI:
+
+```ts
+import { compareWithGitHub, createGhOwnerLister, loadRegistryContents } from '@williamthorsen/repo-tools';
+
+const registry = loadRegistryContents({ file: 'path/to/repos.yaml', localFile: false });
+const result = compareWithGitHub(registry, createGhOwnerLister(process.env));
+console.log(result.unregistered);
+```
+
+`createGhOwnerLister` lists an owner's repos through `gh` under the environment that it receives. A consumer can pass any function of the `GitHubOwnerLister` type in its place. [`unregistered-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/unregistered/unregistered-result.ts) defines the result's fields.
 
 ## Index location
 
