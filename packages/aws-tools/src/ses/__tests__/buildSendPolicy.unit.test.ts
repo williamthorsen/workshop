@@ -41,6 +41,16 @@ describe(arePoliciesEqual, () => {
     expect(arePoliciesEqual(document, reordered)).toBe(true);
   });
 
+  it('ignores a statement label', () => {
+    const labelled: unknown = JSON.parse(
+      '{"Version":"2012-10-17","Statement":[{"Sid":"SendSignInMail","Effect":"Allow","Action":"ses:SendEmail",' +
+        '"Resource":"arn:aws:ses:ca-central-1:123456789012:identity/example.com",' +
+        '"Condition":{"StringEquals":{"ses:FromAddress":"sign-in@example.com"}}}]}',
+    );
+
+    expect(arePoliciesEqual(labelled, document)).toBe(true);
+  });
+
   it('treats a document for another From address as different', () => {
     expect(arePoliciesEqual(document, buildSendPolicy({ ...INPUT, from: 'other@example.com' }).document)).toBe(false);
   });

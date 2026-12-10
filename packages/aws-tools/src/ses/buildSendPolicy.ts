@@ -23,9 +23,12 @@ export function buildSendPolicy({ accountId, from, identity, region }: SendPolic
   };
 }
 
-/** Reports whether two policy documents are equal, ignoring the order of object keys and the whitespace. */
+/**
+ * Reports whether two policy documents grant the same permissions, ignoring the order of object keys, the
+ * whitespace, and each statement's `Sid`, which only labels the statement.
+ */
 export function arePoliciesEqual(left: unknown, right: unknown): boolean {
-  return JSON.stringify(sortKeys(left)) === JSON.stringify(sortKeys(right));
+  return JSON.stringify(sortKeys(stripSids(left))) === JSON.stringify(sortKeys(stripSids(right)));
 }
 
 /** An inline IAM policy: its name and its document. */
@@ -54,6 +57,18 @@ function sortKeys(value: unknown): unknown {
       .toSorted()
       .map((key) => [key, sortKeys(value[key])]),
   );
+}
+
+/** Returns a copy of a policy document whose statements do not have a `Sid`. */
+function stripSids(document: unknown): unknown {
+  if (!isRecord(document) || !Array.isArray(document['Statement'])) return document;
+
+  const statements = document['Statement'].map((statement: unknown) => {
+    if (!isRecord(statement)) return statement;
+    const { Sid: _sid, ...rest } = statement;
+    return rest;
+  });
+  return { ...document, Statement: statements };
 }
 
 // endregion | Helpers
