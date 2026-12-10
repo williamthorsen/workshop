@@ -409,6 +409,24 @@ describe('thor-aws ses provision-sender', () => {
     });
   });
 
+  it('waits for the production domains to move to the redeployed deployment', async () => {
+    const world = createProvisionWorld({
+      deploymentUrl: DEPLOYMENT,
+      failures: { servingLag: 1 },
+      users: { 'app-ses': createUser() },
+    });
+
+    const { exitCode } = await runWorld(world.effects);
+
+    expect(exitCode).toBe(0);
+    expect(world.events.slice(-4)).toStrictEqual([
+      `vercel redeploy ${DEPLOYMENT}`,
+      'sleep 1000',
+      'aws deleteAccessKey AKIAOLD',
+      'pending delete',
+    ]);
+  });
+
   it('keeps the previous key when the redeployed deployment does not serve production', async () => {
     const world = createProvisionWorld({
       deploymentUrl: DEPLOYMENT,

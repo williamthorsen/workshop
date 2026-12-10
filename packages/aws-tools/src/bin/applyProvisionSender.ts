@@ -15,6 +15,9 @@ import {
 } from './provisionSender.ts';
 import { findStaleEntryProblem } from './variableLayout.ts';
 
+// The waits between reads of the production deployment after a redeploy.
+const SERVING_WAITS_MS = [1000, 2000, 4000, 8000, 8000];
+
 /**
  * Runs the planned steps in order, reporting each through `onStep` once it completes. The previous key is deleted
  * only after both variables are set and production is redeployed; a failure before then leaves it in place.
@@ -67,7 +70,7 @@ export async function applyProvisionSender(
   const set = setVariables(context, accessKey);
   if (set !== undefined) return set;
 
-  const replaced = replacePreviousKey(context);
+  const replaced = await replacePreviousKey(context);
   if (replaced !== undefined) return replaced;
 
   const { options, pendingPath } = plan;
@@ -191,7 +194,13 @@ async function proveOrRevoke(
  * Redeploys production, confirms that the new deployment serves production, and then deletes the previous key,
  * when the user had one. A failure keeps the pending file.
  */
-function replacePreviousKey({ complete, fail, plan, progress }: StepContext): ProvisionOutcome | undefined {
+async function replacePreviousKey({
+  complete,
+  effects,
+  fail,
+  plan,
+  progress,
+}: StepContext): Promise<ProvisionOutcome | undefined> {
   const { aws, options, previousKeyId, productionUrl, vercel } = plan;
   if (previousKeyId === undefined || productionUrl === undefined) return undefined;
 
@@ -204,8 +213,8 @@ function replacePreviousKey({ complete, fail, plan, progress }: StepContext): Pr
   );
 
   // A project under an instant rollback keeps serving the rolled-back deployment, which may still use the previous key.
-  const serving = vercel.findProductionDeployment(options.project);
-  if (serving.kind !== 'found' || redeployed.url === undefined || serving.url !== redeployed.url) {
+  const isServing = redeployed.url !== undefined && (await waitUntilServing(plan, redeployed.url, effects.sleep));
+  if (!isServing) {
     return fail(
       `the redeployed deployment does not serve ${options.project}'s production domains, so the serving deployment ` +
         `may still use previous key ${previousKeyId}; if the project is rolled back, promote the new deployment ` +
@@ -250,6 +259,23 @@ function setVariables({ complete, fail, plan }: StepContext, accessKey: AccessKe
 function toPendingKey({ options }: ReadyProvisionPlan, accessKey: AccessKey): PendingKey {
   const { from, identity, project, region, scope } = options;
   return { ...accessKey, from, identity, project, region, scope };
+}
+
+/**
+ * Reports whether the project record names `url` as the production deployment, reading it again after each wait,
+ * because Vercel assigns the production domains shortly after the deployment becomes ready.
+ */
+async function waitUntilServing(
+  { options, vercel }: ReadyProvisionPlan,
+  url: string,
+  sleep: (ms: number) => Promise<void>,
+): Promise<boolean> {
+  for (const wait of [0, ...SERVING_WAITS_MS]) {
+    if (wait > 0) await sleep(wait);
+    const serving = vercel.findProductionDeployment(options.project);
+    if (serving.kind === 'found' && serving.url === url) return true;
+  }
+  return false;
 }
 
 // endregion | Helpers

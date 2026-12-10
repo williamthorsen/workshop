@@ -22,6 +22,8 @@ export interface FakeFailures {
   redeploy?: VercelOutcome;
   /** Leaves production on the deployment that it served before a redeploy, as an instant rollback does. */
   rolledBack?: boolean;
+  /** The number of reads of the production deployment after a redeploy that still return the earlier one. */
+  servingLag?: number;
   setSensitiveVariable?: VercelOutcome;
   /** Makes a write succeed without changing any entry, as though `vercel` wrote somewhere else. */
   skipEntryUpdate?: boolean;
@@ -64,6 +66,8 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
   const variableEntries: Record<string, VariableEntry[]> = structuredClone(seed.variableEntries ?? {});
   let keyCount = 0;
   let servingUrl = seed.deploymentUrl;
+  let pendingServingUrl: string | undefined;
+  let lagLeft = failures.servingLag ?? 0;
   let clock = 1000;
 
   function findUser(user: string): FakeUser {
@@ -130,12 +134,17 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
 
   const vercel: VercelClient = {
     listVariableEntries: (_project, name) => ({ kind: 'ok', entries: [...(variableEntries[name] ?? [])] }),
-    findProductionDeployment: () =>
-      servingUrl === undefined ? { kind: 'absent' } : { kind: 'found', url: servingUrl },
+    findProductionDeployment() {
+      if (pendingServingUrl !== undefined) {
+        if (lagLeft === 0) servingUrl = pendingServingUrl;
+        else lagLeft -= 1;
+      }
+      return servingUrl === undefined ? { kind: 'absent' } : { kind: 'found', url: servingUrl };
+    },
     redeploy(url) {
       if (failures.redeploy !== undefined && failures.redeploy.kind !== 'ok') return failures.redeploy;
       events.push(`vercel redeploy ${url}`);
-      if (failures.rolledBack !== true) servingUrl = 'https://app-next.vercel.app';
+      if (failures.rolledBack !== true) pendingServingUrl = 'https://app-next.vercel.app';
       return { kind: 'ok', url: 'https://app-next.vercel.app' };
     },
     setSensitiveVariable({ name, project, value }) {
