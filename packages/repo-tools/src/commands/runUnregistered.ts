@@ -23,14 +23,6 @@ export function runUnregistered(run: VerbRun, isJson: boolean): number {
 
 // region | Helpers
 
-/** The text that follows `exempt <repo>` in the report of each kind of stale exemption. */
-const STALE_MESSAGES: Readonly<Record<StaleExemption['problem'], string>> = {
-  archived: 'is archived',
-  'not-found': 'does not exist on GitHub or is not visible to gh',
-  registered: 'is registered',
-  unowned: 'belongs to an owner that no entry names',
-};
-
 /**
  * Returns why an exemption is stale, checking in the order `unowned`, `registered`, `not-found`, `archived`, or
  * `undefined` when it is current or its owner could not be listed. The maps and the set are keyed by lowercased owner
@@ -101,5 +93,13 @@ function compareWithGitHub(registry: Registry, listOwnerRepos: GitHubOwnerLister
 function readOwner(repo: string): string {
   return repo.split('/', 1)[0] ?? repo;
 }
+
+/** The text that follows `exempt <repo>` in the report of each kind of stale exemption. */
+const STALE_MESSAGES: Readonly<Record<StaleExemption['problem'], string>> = {
+  archived: 'is archived',
+  'not-found': 'does not exist on GitHub or is not visible to gh',
+  registered: 'is registered',
+  unowned: 'belongs to an owner that no entry names',
+};
 
 // endregion | Helpers

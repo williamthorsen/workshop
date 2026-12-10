@@ -84,6 +84,13 @@ export interface EntrySelection {
   visibility?: string | undefined;
 }
 
+/** A GitHub repo that the registry keeps out of the `unregistered` report on purpose, and why. */
+export interface ExemptRepo {
+  reason: string;
+  /** The repo's `owner/name` path, as the tier that supplies the exemption writes it. */
+  repo: string;
+}
+
 /** Returns the first entry other than `entry` whose path, once normalized, is `target`, an already normalized path. */
 export function findPathClaimant(
   entries: readonly RegistryEntry[],
@@ -94,13 +101,6 @@ export function findPathClaimant(
   return entries.find(
     (other) => other !== entry && other.path !== undefined && normalizePath(other.path, home) === target,
   );
-}
-
-/** A GitHub repo that the registry keeps out of the `unregistered` report on purpose, and why. */
-export interface ExemptRepo {
-  reason: string;
-  /** The repo's `owner/name` path, as the tier that supplies the exemption writes it. */
-  repo: string;
 }
 
 /** The fields of an entry that are derived from GitHub. */
