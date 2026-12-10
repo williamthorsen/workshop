@@ -9,6 +9,7 @@ Open-source utilities by [William Thorsen](https://github.com/williamthorsen).
 | Package                                       | Description                                                                     |
 | --------------------------------------------- | ------------------------------------------------------------------------------- |
 | [`atlassian-tools`](packages/atlassian-tools) | Work with Jira Cloud from the command line                                      |
+| [`aws-tools`](packages/aws-tools)             | Run AWS account chores, under construction                                      |
 | [`chrome-tools`](packages/chrome-tools)       | Launch and manage Chrome debug sessions                                         |
 | [`demo-tools`](packages/demo-tools)           | Render and archive aidemo demos                                                 |
 | [`git-tools`](packages/git-tools)             | Utilities for working with git                                                  |

@@ -94,6 +94,9 @@
 - name: scope:atlassian-tools
   color: 00ff96
   description: ''
+- name: scope:aws-tools
+  color: 00ff96
+  description: ''
 - name: scope:chrome-tools
   color: 00ff96
   description: ''
