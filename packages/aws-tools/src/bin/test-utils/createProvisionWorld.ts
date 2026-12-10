@@ -1,5 +1,5 @@
 import type { AwsClient, AwsFailure, AwsOutcome } from '../../clients/aws/createAwsClient.ts';
-import type { VercelClient, VercelOutcome } from '../../clients/vercel/createVercelClient.ts';
+import type { VariableEntry, VercelClient, VercelOutcome } from '../../clients/vercel/createVercelClient.ts';
 import type { PendingKey, PendingKeyStore } from '../../ses/createPendingKeyStore.ts';
 import type { RunEffects } from '../run.ts';
 
@@ -21,6 +21,8 @@ export interface FakeFailures {
   otherSend?: AwsOutcome;
   redeploy?: VercelOutcome;
   setSensitiveVariable?: VercelOutcome;
+  /** Makes a write succeed without changing any entry, as though `vercel` wrote somewhere else. */
+  skipEntryUpdate?: boolean;
   writePending?: string;
 }
 
@@ -30,6 +32,8 @@ export interface FakeWorldSeed {
   readonly failures?: FakeFailures;
   readonly pending?: PendingKey;
   readonly users?: Record<string, FakeUser>;
+  /** The entries of each variable, by name. */
+  readonly variableEntries?: Record<string, VariableEntry[]>;
 }
 
 /** A world that the effects of `provision-sender` act on, and a log of every call that changed it. */
@@ -40,6 +44,8 @@ export interface ProvisionWorld {
   /** The pending key that the store holds. */
   readonly store: { pending: PendingKey | undefined };
   readonly users: Record<string, FakeUser>;
+  /** The entries of each variable, by name, which writes change the way that `vercel env add --force` does. */
+  readonly variableEntries: Record<string, VariableEntry[]>;
   readonly variables: Record<string, string>;
 }
 
@@ -53,7 +59,9 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
   const events: string[] = [];
   const users: Record<string, FakeUser> = structuredClone(seed.users ?? {});
   const variables: Record<string, string> = {};
+  const variableEntries: Record<string, VariableEntry[]> = structuredClone(seed.variableEntries ?? {});
   let keyCount = 0;
+  let clock = 1000;
 
   function findUser(user: string): FakeUser {
     const found = users[user];
@@ -118,6 +126,7 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
   };
 
   const vercel: VercelClient = {
+    listVariableEntries: (_project, name) => ({ kind: 'ok', entries: [...(variableEntries[name] ?? [])] }),
     findProductionDeployment: () =>
       seed.deploymentUrl === undefined ? { kind: 'absent' } : { kind: 'found', url: seed.deploymentUrl },
     redeploy(url) {
@@ -131,6 +140,23 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
       }
       variables[`${project}:${name}`] = value;
       events.push(`vercel setSensitiveVariable ${name}`);
+      if (failures.skipEntryUpdate !== true) {
+        clock += 1;
+        const entries = variableEntries[name] ?? [];
+        const updated: VariableEntry = {
+          createdAt: clock,
+          gitBranch: undefined,
+          targets: ['production', 'preview'],
+          updatedAt: clock,
+        };
+        // Overwrite the one entry that holds Production, as `--force` does, and leave every other entry alone.
+        const index = entries.findIndex(
+          (entry) => entry.gitBranch === undefined && entry.targets.includes('production'),
+        );
+        if (index === -1) entries.push(updated);
+        else entries[index] = { ...updated, createdAt: entries[index]?.createdAt ?? clock };
+        variableEntries[name] = entries;
+      }
       return { kind: 'ok' };
     },
   };
@@ -167,6 +193,7 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
     events,
     store,
     users,
+    variableEntries,
     variables,
   };
 }

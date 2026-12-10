@@ -12,6 +12,7 @@ import {
   SECRET_VARIABLE,
   type StepName,
 } from './provisionSender.ts';
+import { findStaleEntryProblem } from './variableLayout.ts';
 
 /**
  * Runs the planned steps in order, reporting each through `onStep` once it completes. The previous key is deleted
@@ -195,9 +196,12 @@ function replacePreviousKey({ complete, fail, plan }: StepContext): ProvisionOut
   return redeployed.url;
 }
 
-/** Sets the key's ID and secret in the project for Production and Preview. */
+/**
+ * Sets the key's ID and secret in the project for Production and Preview, then lists each variable's entries to
+ * confirm that one entry for both environments holds the value that the run wrote.
+ */
 function setVariables({ complete, fail, plan }: StepContext, accessKey: AccessKey): ProvisionOutcome | undefined {
-  const { project } = plan.options;
+  const { project, scope } = plan.options;
   const variables = [
     [KEY_ID_VARIABLE, accessKey.accessKeyId],
     [SECRET_VARIABLE, accessKey.secretAccessKey],
@@ -205,6 +209,11 @@ function setVariables({ complete, fail, plan }: StepContext, accessKey: AccessKe
   for (const [name, value] of variables) {
     const outcome = plan.vercel.setSensitiveVariable({ name, project, value });
     if (outcome.kind !== 'ok') return fail(describeVercelFailure(`set ${name} in ${project}`, outcome), true);
+
+    const listed = plan.vercel.listVariableEntries(project, name);
+    if (listed.kind !== 'ok') return fail(describeVercelFailure(`list the entries of ${name}`, listed), true);
+    const problem = findStaleEntryProblem(listed.entries, plan.variableUpdatedAt[name], { name, project, scope });
+    if (problem !== undefined) return fail(problem, true);
   }
   complete('set-variables', `set ${KEY_ID_VARIABLE} and ${SECRET_VARIABLE} in ${project} for Production and Preview`);
   return undefined;

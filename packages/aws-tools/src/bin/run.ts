@@ -25,11 +25,13 @@ identity, which must be refused; sets both variables; and, when the user had a p
 ready production deployment, waits until it is ready, and deletes the previous key. It then deletes the pending
 file.
 
-It refuses a user whose tag names another project, and a user that already has two keys, unless one of them is
-the pending key from which it resumes. When the proof fails, it deletes the new key and changes nothing in Vercel.
-When a Vercel write or the redeploy fails, it keeps the previous key and the pending file, and running the same
-command again finishes from that file. The secret is never printed or passed as an argument: aws receives it in
-its environment and vercel on stdin.
+It refuses a user whose tag names another project; a user that already has two keys, unless one of them is the
+pending key from which it resumes; and a variable whose Production or Preview values are in any entry other than
+one for both environments, which a single write could not replace, naming the vercel env rm commands that clear
+them. After each write, it confirms that the variable's one entry changed. When the proof fails, it deletes the new
+key and changes nothing in Vercel. When a Vercel write or the redeploy fails, it keeps the previous key and the
+pending file, and running the same command again finishes from that file. The secret is never printed or passed as
+an argument: aws receives it in its environment and vercel on stdin.
 
 The pending file is <state>/thor-aws/pending-keys/<profile>--<user>.json, where <state> is $XDG_STATE_HOME or
 ~/.local/state; only its owner can read it. Requires aws (v2) and vercel on PATH, each logged in.`;

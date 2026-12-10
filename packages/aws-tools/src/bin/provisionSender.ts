@@ -1,7 +1,7 @@
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import type { AwsClient, AwsFailure } from '../clients/aws/createAwsClient.ts';
-import type { VercelClient } from '../clients/vercel/createVercelClient.ts';
+import type { VercelClient, VercelFailure } from '../clients/vercel/createVercelClient.ts';
 import { arePoliciesEqual, buildSendPolicy, type SendPolicy } from '../ses/buildSendPolicy.ts';
 import type { PendingKey, PendingKeyStore } from '../ses/createPendingKeyStore.ts';
 import { describeAwsFailure, describeVercelFailure } from './describeCommandFailure.ts';
@@ -10,6 +10,7 @@ import {
   type ProvisionSenderFlags,
   validateProvisionOptions,
 } from './validateProvisionOptions.ts';
+import { findLayoutProblem } from './variableLayout.ts';
 
 /** The tag that names the Vercel project that an IAM user serves. */
 export const PROJECT_TAG = 'vercel-project';
@@ -42,7 +43,7 @@ export function listPlannedSteps(plan: ReadyProvisionPlan): StepName[] {
  */
 export function planProvisionSender(flags: ProvisionSenderFlags, effects: ProvisionSenderEffects): ProvisionPlan {
   const options = validateProvisionOptions(flags);
-  const { profile, project, user } = options;
+  const { profile, user } = options;
   const pendingPath = effects.pendingKeys.resolvePath(profile, user);
 
   const pendingRead = effects.pendingKeys.read(profile, user);
@@ -67,24 +68,8 @@ export function planProvisionSender(flags: ProvisionSenderFlags, effects: Provis
     policyNeedsPut = current.kind === 'absent' || !arePoliciesEqual(current.document, policy.document);
   }
 
-  let productionUrl: string | undefined;
-  if (state.previousKeyId !== undefined) {
-    const deployment = vercel.findProductionDeployment(project);
-    if (deployment.kind === 'absent') {
-      return refuse(
-        `${project} does not have a ready production deployment to redeploy, so previous key ` +
-          `${state.previousKeyId} could still be in use; deploy the project, then run the command again`,
-      );
-    }
-    if (deployment.kind !== 'found') {
-      return {
-        exitCode: deployment.kind === 'missing' ? 127 : 1,
-        kind: 'refused',
-        reason: describeVercelFailure('find the production deployment', deployment),
-      };
-    }
-    productionUrl = deployment.url;
-  }
+  const vercelState = readVercelState(vercel, options, state.previousKeyId);
+  if (vercelState.kind === 'refused') return vercelState;
 
   return {
     ...state,
@@ -94,8 +79,9 @@ export function planProvisionSender(flags: ProvisionSenderFlags, effects: Provis
     pendingPath,
     policy,
     policyNeedsPut,
-    productionUrl,
+    productionUrl: vercelState.productionUrl,
     stalePendingKeyId: pendingFound !== undefined && state.pending === undefined ? pendingFound.accessKeyId : undefined,
+    variableUpdatedAt: vercelState.variableUpdatedAt,
     vercel,
   };
 }
@@ -159,6 +145,8 @@ export interface ReadyProvisionPlan extends UserState {
   readonly productionUrl: string | undefined;
   /** The key of a pending file that IAM no longer has, which the run discards. */
   readonly stalePendingKeyId: string | undefined;
+  /** The update time of each variable's one entry before the run, when it has one. */
+  readonly variableUpdatedAt: Readonly<Record<string, number | undefined>>;
   readonly vercel: VercelClient;
 }
 
@@ -244,6 +232,39 @@ function readUserState(
   };
 }
 
+/**
+ * Reads the production deployment to redeploy, when a previous key will be replaced, and the entries of each
+ * variable, refusing a project without a deployment or with entries that one write cannot replace.
+ */
+function readVercelState(
+  vercel: VercelClient,
+  { project, scope }: ProvisionOptions,
+  previousKeyId: string | undefined,
+):
+  | ProvisionRefusal
+  | { kind: 'read'; productionUrl: string | undefined; variableUpdatedAt: Record<string, number | undefined> } {
+  const variableUpdatedAt: Record<string, number | undefined> = {};
+  for (const name of [KEY_ID_VARIABLE, SECRET_VARIABLE]) {
+    const listed = vercel.listVariableEntries(project, name);
+    if (listed.kind !== 'ok') return refuseVercel(`list the entries of ${name}`, listed);
+    const problem = findLayoutProblem(listed.entries, { name, project, scope });
+    if (problem !== undefined) return refuse(problem);
+    variableUpdatedAt[name] = listed.entries.find((entry) => entry.targets.includes('production'))?.updatedAt;
+  }
+
+  if (previousKeyId === undefined) return { kind: 'read', productionUrl: undefined, variableUpdatedAt };
+  const deployment = vercel.findProductionDeployment(project);
+  if (deployment.kind === 'absent') {
+    return refuse(
+      `${project} does not have a ready production deployment to redeploy, so previous key ` +
+        `${previousKeyId} could still be in use; deploy the project, then run the command again`,
+    );
+  }
+  if (deployment.kind !== 'found') return refuseVercel('find the production deployment', deployment);
+
+  return { kind: 'read', productionUrl: deployment.url, variableUpdatedAt };
+}
+
 /** Returns a refusal that exits 1. */
 function refuse(reason: string): ProvisionRefusal {
   return { exitCode: 1, kind: 'refused', reason };
@@ -255,6 +276,15 @@ function refuseAws(action: string, failure: AwsFailure, profile: string): Provis
     exitCode: failure.kind === 'missing' ? 127 : 1,
     kind: 'refused',
     reason: describeAwsFailure(action, failure, profile),
+  };
+}
+
+/** Returns the refusal for a failed `vercel` call: exit 127 when `vercel` is missing, and 1 otherwise. */
+function refuseVercel(action: string, failure: VercelFailure): ProvisionRefusal {
+  return {
+    exitCode: failure.kind === 'missing' ? 127 : 1,
+    kind: 'refused',
+    reason: describeVercelFailure(action, failure),
   };
 }
 

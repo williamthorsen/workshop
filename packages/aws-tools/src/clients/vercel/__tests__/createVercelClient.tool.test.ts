@@ -88,6 +88,35 @@ describe(createVercelClient, () => {
     });
   });
 
+  it("lists one variable's entries, with their environments and Git branches", () => {
+    using fake = createFakeCommand('vercel', [
+      {
+        match: ['env', 'ls'],
+        stdout: JSON.stringify({
+          envs: [
+            { key: 'SES_ACCESS_KEY_ID', target: ['production', 'preview'], createdAt: 1, updatedAt: 5 },
+            { key: 'SES_ACCESS_KEY_ID', target: ['preview'], gitBranch: 'beta', createdAt: 2, updatedAt: 2 },
+            { key: 'OTHER', target: ['production'], createdAt: 3, updatedAt: 3 },
+          ],
+        }),
+      },
+    ]);
+
+    const outcome = createVercelClient({ env: fake.env, scope: 'team' }).listVariableEntries(
+      'app',
+      'SES_ACCESS_KEY_ID',
+    );
+
+    expect(outcome).toStrictEqual({
+      kind: 'ok',
+      entries: [
+        { createdAt: 1, gitBranch: undefined, targets: ['production', 'preview'], updatedAt: 5 },
+        { createdAt: 2, gitBranch: 'beta', targets: ['preview'], updatedAt: 2 },
+      ],
+    });
+    expect(fake.readCalls()[0]?.args).toStrictEqual(['env', 'ls', '--project', 'app', '--json', '--scope', 'team']);
+  });
+
   it('reports a missing vercel as missing', () => {
     expect(createVercelClient({ env: { PATH: '/nonexistent' } }).findProductionDeployment('app')).toStrictEqual({
       kind: 'missing',

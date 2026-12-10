@@ -276,6 +276,66 @@ describe('thor-aws ses provision-sender', () => {
     },
   );
 
+  describe('given variable entries that one write cannot replace', () => {
+    it('refuses before creating a key, naming the removals', async () => {
+      const world = createProvisionWorld({
+        deploymentUrl: DEPLOYMENT,
+        users: { 'app-ses': createUser() },
+        variableEntries: {
+          SES_ACCESS_KEY_ID: [
+            { createdAt: 1, gitBranch: undefined, targets: ['production'], updatedAt: 1 },
+            { createdAt: 2, gitBranch: undefined, targets: ['preview'], updatedAt: 2 },
+          ],
+        },
+      });
+
+      const { exitCode, stderr } = await runWorld(world.effects);
+
+      expect(exitCode).toBe(1);
+      expect(world.events).toStrictEqual([]);
+      expect(stderr).toBe(
+        `${PREFIX}SES_ACCESS_KEY_ID in app has entries for [production] and [preview], which one write for ` +
+          'Production and Preview cannot replace; remove them with ' +
+          'vercel env rm SES_ACCESS_KEY_ID --environment production --project app and ' +
+          'vercel env rm SES_ACCESS_KEY_ID --environment preview --project app, then run the command again\n',
+      );
+    });
+
+    it('replaces one entry for Production and Preview', async () => {
+      const entry = { createdAt: 1, gitBranch: undefined, targets: ['production', 'preview'], updatedAt: 1 };
+      const world = createProvisionWorld({
+        deploymentUrl: DEPLOYMENT,
+        users: { 'app-ses': createUser() },
+        variableEntries: { SES_ACCESS_KEY_ID: [entry], SES_SECRET_ACCESS_KEY: [entry] },
+      });
+
+      const { exitCode } = await runWorld(world.effects);
+
+      expect(exitCode).toBe(0);
+      expect(world.variableEntries['SES_ACCESS_KEY_ID']).toHaveLength(1);
+    });
+
+    it('keeps the previous key when the entries after a write do not show the new value', async () => {
+      const entry = { createdAt: 1, gitBranch: undefined, targets: ['production', 'preview'], updatedAt: 1 };
+      const world = createProvisionWorld({
+        deploymentUrl: DEPLOYMENT,
+        failures: { skipEntryUpdate: true },
+        users: { 'app-ses': createUser() },
+        variableEntries: { SES_ACCESS_KEY_ID: [entry], SES_SECRET_ACCESS_KEY: [entry] },
+      });
+
+      const { exitCode, stderr } = await runWorld(world.effects);
+
+      expect(exitCode).toBe(1);
+      expect(world.users['app-ses']?.keys).toStrictEqual(['AKIAOLD', 'AKIANEW1']);
+      expect(world.events.some((event) => event.startsWith('vercel redeploy'))).toBe(false);
+      expect(stderr).toContain(
+        'could not confirm that SES_ACCESS_KEY_ID in app holds the new value: vercel env ls lists an entry for ' +
+          '[production, preview]',
+      );
+    });
+  });
+
   it('deletes the new key when it cannot save it to the pending file', async () => {
     const world = createProvisionWorld({ failures: { writePending: 'EACCES' } });
 

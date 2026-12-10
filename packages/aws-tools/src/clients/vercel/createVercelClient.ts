@@ -28,6 +28,29 @@ export function createVercelClient({ env, scope }: VercelClientOptions): VercelC
       return newest === undefined ? { kind: 'absent' } : { kind: 'found', url: `https://${newest.url}` };
     },
 
+    listVariableEntries(project, name) {
+      const result = runVercel(['env', 'ls', '--project', project, '--json']);
+      const failure = toFailure(result);
+      if (failure !== undefined) return failure;
+
+      const data = parseJson(result.stdout);
+      const envs = isRecord(data) ? data['envs'] : undefined;
+      if (!Array.isArray(envs)) {
+        return { kind: 'failed', detail: 'vercel env ls returned output of an unexpected shape' };
+      }
+
+      const entries = envs
+        .filter(isListedVariable)
+        .filter((entry) => entry.key === name)
+        .map((entry) => ({
+          createdAt: entry.createdAt,
+          gitBranch: typeof entry.gitBranch === 'string' ? entry.gitBranch : undefined,
+          targets: entry.target,
+          updatedAt: entry.updatedAt,
+        }));
+      return { kind: 'ok', entries };
+    },
+
     redeploy(url) {
       const result = runVercel(['redeploy', url]);
       const failure = toFailure(result);
@@ -67,6 +90,11 @@ export interface VercelClient {
   readonly findProductionDeployment: (
     project: string,
   ) => VercelFailure | { kind: 'absent' } | { kind: 'found'; url: string };
+  /** Returns the entries of one variable of `project`, one per set of environments that it is defined for. */
+  readonly listVariableEntries: (
+    project: string,
+    name: string,
+  ) => VercelFailure | { kind: 'ok'; entries: VariableEntry[] };
   /** Rebuilds a deployment and waits until the new one is ready, returning its URL when `vercel` prints one. */
   readonly redeploy: (url: string) => VercelFailure | { kind: 'ok'; url: string | undefined };
   /** Sets a sensitive variable for Production and Preview, passing its value on stdin. */
@@ -77,6 +105,14 @@ export interface VercelClient {
 export interface VercelClientOptions {
   readonly env: NodeJS.ProcessEnv;
   readonly scope?: string | undefined;
+}
+
+/** One entry of a variable: the environments and the Git branch for which it holds a value, and when it changed. */
+export interface VariableEntry {
+  readonly createdAt: number;
+  readonly gitBranch: string | undefined;
+  readonly targets: readonly string[];
+  readonly updatedAt: number;
 }
 
 /** A failed call: `vercel` missing from the `PATH`, or a call that failed. */
@@ -92,14 +128,32 @@ function isListedDeployment(entry: unknown): entry is { createdAt: number; url: 
   return isRecord(entry) && typeof entry['createdAt'] === 'number' && typeof entry['url'] === 'string';
 }
 
-/** Returns the deployments in `vercel list --json` output, or `undefined` when its shape is unexpected. */
-function readDeployments(text: string): { createdAt: number; url: string }[] | undefined {
-  let data: unknown;
+/** Reports whether a listed variable has the fields that the entry lookup reads. */
+function isListedVariable(
+  entry: unknown,
+): entry is { createdAt: number; gitBranch?: unknown; key: string; target: string[]; updatedAt: number } {
+  return (
+    isRecord(entry) &&
+    typeof entry['key'] === 'string' &&
+    typeof entry['createdAt'] === 'number' &&
+    typeof entry['updatedAt'] === 'number' &&
+    Array.isArray(entry['target']) &&
+    entry['target'].every((target) => typeof target === 'string')
+  );
+}
+
+/** Parses `vercel`'s JSON output, returning `undefined` for unparsable output. */
+function parseJson(text: string): unknown {
   try {
-    data = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
     return undefined;
   }
+}
+
+/** Returns the deployments in `vercel list --json` output, or `undefined` when its shape is unexpected. */
+function readDeployments(text: string): { createdAt: number; url: string }[] | undefined {
+  const data = parseJson(text);
   const deployments = isRecord(data) ? data['deployments'] : undefined;
   if (!Array.isArray(deployments)) return undefined;
 
