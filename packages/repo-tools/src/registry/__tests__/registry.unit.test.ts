@@ -322,6 +322,63 @@ describe('the local tier', () => {
   });
 });
 
+describe('exempt', () => {
+  it('reads the exemptions sorted by repo, and reads a missing or null map as empty', () => {
+    expect(parse('exempt:\n  owner/zeta: Archived elsewhere.\n  owner/alpha: A fork.\nrepos:\n').exempt).toStrictEqual([
+      { reason: 'A fork.', repo: 'owner/alpha' },
+      { reason: 'Archived elsewhere.', repo: 'owner/zeta' },
+    ]);
+    expect(parse('repos:\n').exempt).toStrictEqual([]);
+    expect(parse('exempt:\nrepos:\n').exempt).toStrictEqual([]);
+  });
+
+  it('adds the local exemptions and replaces a base one for the same repo regardless of case, keeping the local spelling', () => {
+    const registry = parseTiers(
+      'exempt:\n  Owner/App: Base reason.\n  owner/kept: Kept.\nrepos:\n',
+      'exempt:\n  owner/app: Local reason.\n  owner/scratch: Local only.\n',
+    );
+    expect(registry.exempt).toStrictEqual([
+      { reason: 'Local reason.', repo: 'owner/app' },
+      { reason: 'Kept.', repo: 'owner/kept' },
+      { reason: 'Local only.', repo: 'owner/scratch' },
+    ]);
+  });
+
+  it.each([
+    ['an exempt value that is not a map', 'exempt: [owner/app]\n', "'exempt' is not a map of repos to reasons"],
+    ['a key without an owner', 'exempt:\n  app: Why.\n', 'exempt: app is not an owner/name path'],
+    ['a key with a third segment', 'exempt:\n  owner/app/x: Why.\n', 'exempt: owner/app/x is not an owner/name path'],
+    [
+      'a key containing whitespace',
+      'exempt:\n  owner/my app: Why.\n',
+      'exempt: owner/my app is not an owner/name path',
+    ],
+    ['a missing reason', 'exempt:\n  owner/app:\n', 'exempt: owner/app does not state a reason'],
+    ['a blank reason', "exempt:\n  owner/app: ' '\n", 'exempt: owner/app does not state a reason'],
+    ['a reason that is not a string', 'exempt:\n  owner/app: [a]\n', 'exempt: owner/app does not state a reason'],
+    [
+      'two keys equal regardless of case',
+      'exempt:\n  owner/app: One.\n  Owner/App: Two.\n',
+      'exempt: owner/app and Owner/App name the same repo',
+    ],
+  ])('refuses %s', (_, text, message) => {
+    expect(parseRegistry(text)).toBe(message);
+  });
+
+  it('names the local tier when its exemptions are refused', () => {
+    expect(parseRegistry('repos:\n', 'exempt:\n  app: Why.\n')).toBe(
+      'local tier: exempt: app is not an owner/name path',
+    );
+  });
+
+  it('keeps the exemptions when a write rewrites the tier', () => {
+    const text = `exempt:\n  owner/old: Kept for reference.\n${FIXTURE}`;
+    const registry = parse(text);
+    writeStack(registry, entry(registry, 'gamma'), []);
+    expect(serializeRegistry(registry)).toContain('exempt:\n  owner/old: Kept for reference.\n');
+  });
+});
+
 describe(selectEntries, () => {
   it('matches a tag and a stack name exactly, and ANDs them', () => {
     const { entries } = parse(FIXTURE);
