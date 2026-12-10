@@ -2,12 +2,11 @@ import { createTextBuffer } from '@williamthorsen/toolbelt.cli/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { run, type RunEffects } from '../run.ts';
+import { createProvisionWorld } from '../test-utils/createProvisionWorld.ts';
 
 const VERSION = '9.9.9';
 
-const EFFECTS: RunEffects = {
-  resolveVersion: () => VERSION,
-};
+const EFFECTS: RunEffects = { ...createProvisionWorld().effects, resolveVersion: () => VERSION };
 
 describe(run, () => {
   describe('help and version', () => {
@@ -34,6 +33,7 @@ describe(run, () => {
 
     it('reports a failure to resolve the version as a usage error', async () => {
       const failing: RunEffects = {
+        ...EFFECTS,
         resolveVersion: () => {
           throw new Error('The manifest declares no version.');
         },
