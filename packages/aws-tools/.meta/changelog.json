@@ -1,0 +1,24 @@
+[
+  {
+    "version": "0.1.0",
+    "date": "2026-12-10",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `@williamthorsen/aws-tools` package with the `thor-aws` command, which prints its help and version and does not run any AWS commands yet. (#1055)",
+            "hash": "2e103a0da30ac0ef7db2a7095954dd34bb5e8179",
+            "entry": 1
+          },
+          {
+            "description": "Adds `thor-aws ses provision-sender`, which creates or rotates a Vercel app's SES sending key, tests the new key against the SES mailbox simulator, sets it in Vercel for Production and Preview, and deletes the previous key only after a production redeploy serves the new one. (#1057)",
+            "hash": "0dc6d1376e3afcf3a8c1b0268a242ad71dcd16ac",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  }
+]

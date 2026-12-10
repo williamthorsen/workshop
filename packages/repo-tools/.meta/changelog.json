@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.11.0",
+    "date": "2026-12-10",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `thor-repo unregistered` command, which lists through `gh` the repos of each owner that a registry entry names, prints each unarchived repo that the registry does not name, reports stale exemptions and owners that `gh` cannot list on stderr, and exits 1 on any finding. (#1056)",
+            "hash": "a372cda17d62425df7b85a5adeec5800a6da04c4",
+            "entry": 1
+          },
+          {
+            "description": "Adds an optional `exempt` map to the registry format, which maps an `owner/name` repo to the reason that it stays out of the registry, and which a local tier extends or overrides per repo regardless of case. (#1056)",
+            "hash": "a372cda17d62425df7b85a5adeec5800a6da04c4",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.10.0",
     "date": "2026-12-08",
     "sections": [

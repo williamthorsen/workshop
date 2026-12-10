@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.11.0 — 2026-12-10
+
+### 🎉 Features
+
+- Adds the `thor-repo unregistered` command, which lists through `gh` the repos of each owner that a registry entry names, prints each unarchived repo that the registry does not name, reports stale exemptions and owners that `gh` cannot list on stderr, and exits 1 on any finding. (#1056)
+- Adds an optional `exempt` map to the registry format, which maps an `owner/name` repo to the reason that it stays out of the registry, and which a local tier extends or overrides per repo regardless of case. (#1056)
+
 ## 0.10.0 — 2026-12-08
 
 ### 🎉 Features

@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/aws-tools",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "description": "Run AWS account chores from the command line",
   "keywords": [
