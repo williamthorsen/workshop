@@ -2,7 +2,7 @@
 
 # @williamthorsen/repo-tools
 
-A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml` with an optional [local tier](#local-tier) merged over it, so that scripts and agents can target the repos on a machine as a set, and that compiles, searches, and reports on an index of their portable code and published packages.
+A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml` with an optional [local tier](#local-tier) merged over it, so that scripts and agents can target the repos on a machine as a set; that reports the GitHub repos that the registry lacks; and that compiles, searches, and reports on an index of their portable code and published packages.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -38,6 +38,12 @@ thor-repo list --clone absent
 
 ```bash
 thor-repo scan --write --file path/to/branch-worktree/repos.yaml
+```
+
+`unregistered` reports the GitHub repos that the registry lacks. It lists, through `gh`, every repo of each owner that an entry's `repo` names, and prints the `owner/name` of each unarchived one, forks included, that no entry's `repo` names and the registry's [`exempt`](#registry-format) map does not name, comparing regardless of case. It covers only the repos that `gh` can see, so a private repo of an owner whose repos `gh` cannot read is missing from the report. It reports on stderr each stale exemption, one whose repo is archived, is not listed for its owner, is registered, or belongs to an owner that no entry names, and each owner that `gh` cannot list. It exits 0 when it finds nothing and 1 when it prints a repo or reports either problem. `--json` prints the result on stdout in place of the repos, and [`unregistered-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/commands/unregistered-result.ts) defines its fields:
+
+```bash
+thor-repo unregistered --json --file path/to/repos.yaml
 ```
 
 `add` prints the entry that registers a clone, deriving `name` from its `origin` remote, `stack` from its tracked files, and, for an origin on `github.com`, `repo` from the remote and `visibility` and `runner` from GitHub, which it omits when GitHub cannot be read. For an origin hosted elsewhere, `add` omits `repo`, `visibility`, and `runner` and does not query GitHub. `--write` appends the entry:
@@ -105,6 +111,8 @@ These three read the index that [Index location](#index-location) describes rath
 ## Registry format
 
 ```yaml
+exempt:
+  owner/old-client-app: An old client repo, kept for reference only.
 repos:
   - name: example
     path: ~/repos/example
@@ -116,6 +124,10 @@ repos:
     tags: [live]
     stack: [nmr, react]
 ```
+
+- `exempt`: optional, asserted by hand, a map of GitHub `owner/name` paths to the reason that each repo stays out of the registry. `unregistered` leaves these repos out of its report, and reports an exemption that has gone stale. Each reason is a non-blank string, and no two keys are equal regardless of case.
+
+Each entry of `repos` has these fields:
 
 - `name`: the repo's name on its remote.
 - `path`: the clone's location, written with a leading `~`; `list` expands it, and `list --json` leaves it as written.
@@ -146,6 +158,8 @@ repos:
   - name: scratch
     path: ~/repos/scratch
 ```
+
+The local tier can also declare `exempt`: Each local exemption is added, and one whose repo equals a base exemption's regardless of case replaces it.
 
 Each local entry has a `name`, which matches at most one base entry. Both files are optional: a missing default file is empty, and a file that `--file` or `--local-file` names must exist, except the one that `add --write` writes to.
 

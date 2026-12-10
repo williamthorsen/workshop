@@ -1,5 +1,35 @@
 import { spawnSync } from 'node:child_process';
 
+/**
+ * Builds a lister that reads, through `gh repo list`, every repo of an owner, archived and forked ones included. A
+ * listing as long as `limit` is reported as a failure, since `gh` may have cut it short.
+ */
+export function createGhOwnerLister(
+  env: Readonly<Record<string, string | undefined>>,
+  limit: number = OWNER_REPO_LIMIT,
+): GitHubOwnerLister {
+  return (owner) => {
+    const result = runGh(env, ['repo', 'list', owner, '--limit', String(limit), '--json', 'isArchived,nameWithOwner']);
+    if (typeof result === 'string') return result;
+    if (result.status !== 0) return describeGhFailure(result.stderr);
+    let listing: unknown;
+    try {
+      listing = JSON.parse(result.stdout);
+    } catch {
+      return 'gh printed a listing that is not JSON';
+    }
+    if (!Array.isArray(listing)) return 'gh printed a listing that is not a list';
+    const repos: OwnerRepo[] = [];
+    for (const item of listing) {
+      if (!isListedRepo(item)) return 'gh printed a listing whose items lack isArchived or nameWithOwner';
+      repos.push({ isArchived: item.isArchived, repo: item.nameWithOwner });
+    }
+    if (repos.length >= limit)
+      return `gh listed ${repos.length} repos, the most that it was asked for, so some may be missing`;
+    return repos;
+  };
+}
+
 /** Builds a reader that queries GitHub through `gh api`, running `gh` under the given environment. */
 export function createGhReader(env: Readonly<Record<string, string | undefined>>): GitHubReader {
   return (repo) => {
@@ -34,8 +64,21 @@ export interface GitHubFacts {
   visibility: 'public' | 'private';
 }
 
+/** Lists every repo of a GitHub user or organization, or returns the reason that they cannot be listed. */
+export type GitHubOwnerLister = (owner: string) => OwnerRepo[] | string;
+
 /** Reads a repo's facts by its `owner/name` path, or returns the reason that they cannot be read. */
 export type GitHubReader = (repo: string) => GitHubFacts | string;
+
+/** The most repos that `createGhOwnerLister` asks `gh` to list for one owner by default. */
+export const OWNER_REPO_LIMIT = 10_000;
+
+/** A repo that `gh repo list` reports for an owner. */
+export interface OwnerRepo {
+  isArchived: boolean;
+  /** The repo's `owner/name` path, as GitHub spells it. */
+  repo: string;
+}
 
 /**
  * Returns the runner label that a `CI_RUNS_ON` value selects, read as the workflows' `runs-on` expression reads it: A
@@ -68,6 +111,18 @@ export function parseVisibility(raw: string): 'public' | 'private' | undefined {
 /** Returns the first line of `gh`'s stderr, or a generic reason when it printed nothing. */
 function describeGhFailure(stderr: string): string {
   return stderr.trim().split('\n', 1)[0] || 'gh failed without a message';
+}
+
+/** Reports whether a listing item has the fields that `gh repo list --json isArchived,nameWithOwner` prints. */
+function isListedRepo(item: unknown): item is { isArchived: boolean; nameWithOwner: string } {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    'isArchived' in item &&
+    typeof item.isArchived === 'boolean' &&
+    'nameWithOwner' in item &&
+    typeof item.nameWithOwner === 'string'
+  );
 }
 
 /** Runs `gh` and returns its status and output, or the reason that it could not be started. */

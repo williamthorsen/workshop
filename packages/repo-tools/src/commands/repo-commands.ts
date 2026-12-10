@@ -20,6 +20,7 @@ import { CLONE_STATES, runList } from './runList.ts';
 import { runMove } from './runMove.ts';
 import { runPortableCompile } from './runPortableCompile.ts';
 import { runScan } from './runScan.ts';
+import { runUnregistered } from './runUnregistered.ts';
 import { buildVerbRun, type CloneAdapters, PROG, type RepoContext, type VerbRun } from './verb-run.ts';
 
 export const GIT_ADAPTERS: CloneAdapters = {
@@ -247,12 +248,27 @@ const scan = defineCommand({
     runVerb(context, flags, stdout, stderr, (run) => runScan(run, flags.write)),
 });
 
+const unregistered = defineCommand({
+  summary: "Print each GitHub repo of the registry's owners that no entry names and the registry does not exempt",
+  description:
+    "Lists, through gh, every repo of each owner that an entry's repo names, and prints the owner/name of each unarchived one, forks included, that no entry's repo names and the registry's exempt map does not name, comparing regardless of case. Reports on stderr each exemption that is stale: one whose repo is archived, is not listed for its owner, is registered, or belongs to an owner that no entry names. Reports on stderr each owner that gh cannot list. Covers only the repos that gh can see. Exits 0 when it finds nothing, and 1 when it prints a repo, reports a stale exemption, or cannot list an owner. --json prints the result as JSON on stdout in place of the repos, and keeps the reports on stderr.",
+  flags: {
+    file: FILE_FLAG,
+    localFile: LOCAL_FILE_FLAG,
+    json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
+  },
+  run: ({ context, flags, stderr, stdout }) =>
+    runVerb(context, flags, stdout, stderr, (run) => runUnregistered(run, flags.json)),
+});
+
 /** The `thor-repo` command tree. */
 export const REPO_COMMANDS = defineGroup({
   summary:
-    'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it',
-  commands: { add, 'apply-moves': applyMoves, list, move, portable, scan },
+    'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it, and report the GitHub repos that they lack',
+  commands: { add, 'apply-moves': applyMoves, list, move, portable, scan, unregistered },
   epilog: `Stack names: ${STACK_NAMES.join(', ')}
+
+The registry's optional exempt map names, by owner/name, each GitHub repo that stays out of the registry on purpose, with its reason, which unregistered leaves out of its report. A local exempt map is merged over the base's by repo, regardless of case.
 
 scan and add read visibility and runner through gh. runner is the label that a repo's CI_RUNS_ON Actions variable selects: a bare label, or a JSON string.
 
@@ -266,6 +282,7 @@ Examples:
   ${PROG} list --clone absent
   ${PROG} list --visibility public --runner imac2
   ${PROG} scan --write --file path/to/branch-worktree/repos.yaml
+  ${PROG} unregistered --json --file path/to/repos.yaml
   ${PROG} add ~/repos/example --write
   ${PROG} add ~/repos/example --local --write
   ${PROG} move example ~/repos/tools/example --dry-run --search ~/.config

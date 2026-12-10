@@ -37,6 +37,7 @@ describe('REPO_COMMANDS', () => {
         'move',
         'portable',
         'scan',
+        'unregistered',
       ]);
     });
   });

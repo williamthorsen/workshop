@@ -84,6 +84,13 @@ export interface EntrySelection {
   visibility?: string | undefined;
 }
 
+/** A GitHub repo that the registry keeps out of the `unregistered` report on purpose, and why. */
+export interface ExemptRepo {
+  reason: string;
+  /** The repo's `owner/name` path, as the tier that supplies the exemption writes it. */
+  repo: string;
+}
+
 /** Returns the first entry other than `entry` whose path, once normalized, is `target`, an already normalized path. */
 export function findPathClaimant(
   entries: readonly RegistryEntry[],
@@ -147,7 +154,7 @@ export function readEntryFields(entry: RegistryEntry): Record<string, unknown> {
 export function readRegistry(base: TierSource, local?: TierSource): Registry | string {
   const baseTier = readTier(base);
   if (typeof baseTier === 'string') return baseTier;
-  const localTier = local === undefined ? { ...buildEmptyTier(undefined), entries: [] } : readTier(local);
+  const localTier = local === undefined ? buildEmptyTier(undefined) : readTier(local);
   if (typeof localTier === 'string') return localTier;
   const registry = buildRegistry(baseTier, localTier);
   if ('entries' in registry) return registry;
@@ -186,9 +193,13 @@ export function recordMove(registry: Registry, entry: RegistryEntry, newPath: st
   entry.formerPaths = formerPaths;
 }
 
-/** A parsed registry: each tier, kept for writing back, and the merged entries, base entries first, in file order. */
+/**
+ * A parsed registry: each tier, kept for writing back, the merged entries, base entries first, in file order, and the
+ * merged exemptions, sorted by repo.
+ */
 export interface Registry {
   entries: RegistryEntry[];
+  exempt: ExemptRepo[];
   tiers: Record<TierName, Tier>;
 }
 
@@ -319,10 +330,11 @@ interface MergeFailure {
 /** The keys that `move` writes together. */
 const MOVE_KEYS = ['formerPaths', 'path'];
 
-/** The entries of one tier and its document, before the merge. */
+/** The entries and exemptions of one tier and its document, before the merge. */
 interface ParsedTier {
   document: Document;
   entries: TierEntry[];
+  exempt: ExemptRepo[];
 }
 
 /** One entry of a single tier, with the node from which it was read. */
@@ -335,18 +347,23 @@ interface TierEntry {
 const TIER_NAMES: readonly TierName[] = ['base', 'local'];
 
 /** Returns an empty tier for a file that does not exist, or for an absent local source when `file` is undefined. */
-function buildEmptyTier(file: string | undefined): Tier {
-  return { document: parseDocument(EMPTY_REGISTRY_TEXT), file, isChanged: false, isPresent: false };
+function buildEmptyTier(file: string | undefined): Tier & ParsedTier {
+  return {
+    document: parseDocument(EMPTY_REGISTRY_TEXT),
+    entries: [],
+    exempt: [],
+    file,
+    isChanged: false,
+    isPresent: false,
+  };
 }
 
 /**
- * Merges the local tier's entries over the base's by name, or returns the failure. A local entry with a new name is
- * added after the base entries, and one with a base name replaces each key that it declares.
+ * Merges the local tier's entries over the base's by name, and its exemptions over the base's by repo, or returns the
+ * failure. A local entry with a new name is added after the base entries, and one with a base name replaces each key
+ * that it declares.
  */
-function buildRegistry(
-  base: Tier & { entries: readonly TierEntry[] },
-  local: Tier & { entries: readonly TierEntry[] },
-): Registry | MergeFailure {
+function buildRegistry(base: Tier & ParsedTier, local: Tier & ParsedTier): Registry | MergeFailure {
   const entries: RegistryEntry[] = base.entries.map(({ fields, node }) => ({
     ...fields,
     baseNode: node,
@@ -384,6 +401,7 @@ function buildRegistry(
   if (duplicate !== undefined) return { message: duplicate, scope: 'merged' };
   return {
     entries,
+    exempt: mergeExempt(base.exempt, local.exempt),
     tiers: {
       base: { document: base.document, file: base.file, isChanged: false, isPresent: base.isPresent },
       local: { document: local.document, file: local.file, isChanged: false, isPresent: local.isPresent },
@@ -432,6 +450,19 @@ function isSameList(left: readonly string[], right: readonly string[]): boolean 
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+/**
+ * Returns the base's exemptions with each local one added or, for a repo equal regardless of case, replacing the base's,
+ * sorted by repo.
+ */
+function mergeExempt(base: readonly ExemptRepo[], local: readonly ExemptRepo[]): ExemptRepo[] {
+  const merged = new Map(base.map((exemption) => [exemption.repo.toLowerCase(), exemption]));
+  for (const exemption of local) merged.set(exemption.repo.toLowerCase(), exemption);
+  return merged
+    .values()
+    .toArray()
+    .toSorted((left, right) => left.repo.localeCompare(right.repo));
+}
+
 /** Moves a key of a map to the position after `anchor`, or leaves it last when the map lacks `anchor`. */
 function moveKeyAfter(node: YAMLMap, key: string, anchor: string): void {
   const index = node.items.findIndex((pair) => readKey(pair.key) === key);
@@ -446,8 +477,11 @@ function parseTier(text: string): ParsedTier | string {
   const document = parseDocument(text);
   if (document.errors.length > 0) return document.errors[0]?.message ?? 'invalid YAML';
 
+  const exempt = readExempt(document.get('exempt', true));
+  if (typeof exempt === 'string') return exempt;
+
   const repos = document.get('repos', true);
-  if (repos === undefined || (isScalar(repos) && repos.value === null)) return { document, entries: [] };
+  if (repos === undefined || (isScalar(repos) && repos.value === null)) return { document, entries: [], exempt };
   if (!isSeq(repos)) return "'repos' is not a list";
 
   const entries: TierEntry[] = [];
@@ -457,7 +491,7 @@ function parseTier(text: string): ParsedTier | string {
     if (typeof fields === 'string') return `entry ${index + 1}: ${fields}`;
     entries.push({ fields, node: item });
   }
-  return { document, entries };
+  return { document, entries, exempt };
 }
 
 /** Reads the typed fields of one entry, or returns a message naming the first field that is malformed. */
@@ -508,6 +542,31 @@ function readEntry(node: YAMLMap): EntryFields | string {
   }
 }
 
+/**
+ * Reads the optional `exempt` map of `owner/name` paths to reasons, or returns a message naming the first problem: a
+ * value that is not a map, a key that is not an `owner/name` path, a reason that is not a non-blank string, or two keys
+ * equal regardless of case.
+ */
+function readExempt(node: unknown): ExemptRepo[] | string {
+  if (node === undefined || (isScalar(node) && node.value === null)) return [];
+  if (!isMap(node)) return "'exempt' is not a map of repos to reasons";
+  const exempt: ExemptRepo[] = [];
+  const seen = new Map<string, string>();
+  for (const pair of node.items) {
+    const repo = readKey(pair.key);
+    if (typeof repo !== 'string' || !/^[^\s/]+\/[^\s/]+$/.test(repo)) {
+      return `exempt: ${String(repo)} is not an owner/name path`;
+    }
+    const reason: unknown = isScalar(pair.value) ? pair.value.value : pair.value;
+    if (typeof reason !== 'string' || reason.trim() === '') return `exempt: ${repo} does not state a reason`;
+    const earlier = seen.get(repo.toLowerCase());
+    if (earlier !== undefined) return `exempt: ${earlier} and ${repo} name the same repo`;
+    seen.set(repo.toLowerCase(), repo);
+    exempt.push({ reason, repo });
+  }
+  return exempt.toSorted((left, right) => left.repo.localeCompare(right.repo));
+}
+
 /** Returns the name of a map key: A parsed key is a `Scalar`, and a key added by `set` is the bare string. */
 function readKey(key: unknown): unknown {
   return isScalar(key) ? key.value : key;
@@ -527,7 +586,7 @@ function readTier(source: TierSource): (Tier & ParsedTier) | string {
   } catch (error) {
     if (!isMissingFileError(error)) return `cannot read the registry ${source.file}: ${describeError(error)}`;
     if (source.isRequired) return `registry not found: ${source.file}`;
-    return { ...buildEmptyTier(source.file), entries: [] };
+    return buildEmptyTier(source.file);
   }
   const tier = parseTier(text);
   if (typeof tier === 'string') return `cannot read the registry ${source.file}: ${tier}`;

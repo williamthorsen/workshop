@@ -8,7 +8,7 @@ import {
 
 import { readSessionsDir } from '../claude/claude-sessions.ts';
 import type { LinkedWorktree } from '../git/git-clone.ts';
-import type { GitHubReader } from '../github/github-repo.ts';
+import type { GitHubOwnerLister, GitHubReader } from '../github/github-repo.ts';
 import type { ReportLine } from '../move/settle-move.ts';
 import { isTildePath, readHome } from '../portable/paths.ts';
 import type { PortableSource } from '../portable-index/github-source.ts';
@@ -47,6 +47,7 @@ export function buildVerbRun(
     isFileExplicit: files.file !== undefined,
     isLocalFileExplicit: files.localFile !== undefined,
     isStdoutTty: context.isStdoutTty,
+    listOwnerRepos: context.listOwnerRepos,
     localFile: files.localFile ?? (home === '' ? undefined : `${home}/${LOCAL_REGISTRY_PATH}`),
     now: context.now,
     portableSource: context.portableSource,
@@ -140,6 +141,7 @@ export interface RepoContext {
   github: GitHubReader;
   indexFetcher: IndexFetcher;
   isStdoutTty: () => boolean;
+  listOwnerRepos: GitHubOwnerLister;
   now: () => Date;
   portableSource: PortableSource;
 }
@@ -196,6 +198,7 @@ export interface VerbRun {
   isFileExplicit: boolean;
   isLocalFileExplicit: boolean;
   isStdoutTty: () => boolean;
+  listOwnerRepos: GitHubOwnerLister;
   /** The local tier's file, or `undefined` when its default cannot be located. */
   localFile: string | undefined;
   now: () => Date;
