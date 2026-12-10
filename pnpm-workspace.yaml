@@ -15,7 +15,7 @@ catalog:
   '@tandryukha/aidemo': 0.20.6
   '@types/ws': 8.18.2
   '@vitest/coverage-v8': 5.1.2
-  '@williamthorsen/nmr': 2.4.0
+  '@williamthorsen/nmr': 2.6.0
   '@williamthorsen/readout': 0.2.0
   '@williamthorsen/toolbelt.arrays': 7.0.0
   '@williamthorsen/toolbelt.atlassian': 0.9.4
@@ -36,7 +36,7 @@ catalog:
   kokoro-js: 1.2.1
   stemmer: 2.0.1
   typescript: 6.0.3
-  vite: 8.4.1
+  vite: 8.4.2
   vitest: 5.1.2
   ws: 8.23.1
   yaml: 2.9.1

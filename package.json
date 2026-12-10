@@ -20,13 +20,13 @@
   },
   "devDependencies": {
     "@types/node": "24.19.4",
-    "@typescript-eslint/utils": "8.74.0",
+    "@typescript-eslint/utils": "8.75.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/eslint-plugin": "1.6.28",
-    "@williamthorsen/eslint-config-typescript": "23.2.0",
+    "@williamthorsen/eslint-config-typescript": "23.2.1",
     "@williamthorsen/nmr": "catalog:",
-    "@williamthorsen/release-kit": "18.7.3",
+    "@williamthorsen/release-kit": "18.7.4",
     "@williamthorsen/strict-lint": "16.1.0",
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.vitest": "catalog:",
@@ -38,11 +38,11 @@
     "prettier": "3.10.2",
     "readyup": "workspace:*",
     "typescript": "catalog:",
-    "v11y-check": "1.0.5",
+    "v11y-check": "1.0.6",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.28.0",
   "engines": {
     "node": ">=24.16.0"
   }
