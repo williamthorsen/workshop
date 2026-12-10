@@ -264,9 +264,11 @@ const unregistered = defineCommand({
 /** The `thor-repo` command tree. */
 export const REPO_COMMANDS = defineGroup({
   summary:
-    'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it',
+    'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it, and report the GitHub repos that they lack',
   commands: { add, 'apply-moves': applyMoves, list, move, portable, scan, unregistered },
   epilog: `Stack names: ${STACK_NAMES.join(', ')}
+
+The registry's optional exempt map names, by owner/name, each GitHub repo that stays out of the registry on purpose, with its reason, which unregistered leaves out of its report. A local exempt map is merged over the base's by repo, regardless of case.
 
 scan and add read visibility and runner through gh. runner is the label that a repo's CI_RUNS_ON Actions variable selects: a bare label, or a JSON string.
 
@@ -280,6 +282,7 @@ Examples:
   ${PROG} list --clone absent
   ${PROG} list --visibility public --runner imac2
   ${PROG} scan --write --file path/to/branch-worktree/repos.yaml
+  ${PROG} unregistered --json --file path/to/repos.yaml
   ${PROG} add ~/repos/example --write
   ${PROG} add ~/repos/example --local --write
   ${PROG} move example ~/repos/tools/example --dry-run --search ~/.config
