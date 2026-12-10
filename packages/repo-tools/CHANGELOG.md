@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.12.0 — 2026-12-10
+
+### 🎉 Features
+
+- Exports `compareWithGitHub`, `createGhOwnerLister`, and `loadRegistryContents`, which returns the registry's entries together with its exemptions, from `@williamthorsen/repo-tools`, so that a consumer that bundles its code can produce the result of `thor-repo unregistered --json` without running the CLI. (#1060)
+- Adds the option `localFile: false` to `loadRegistry` and `loadRegistryContents`, so that a caller can read the base registry without the machine's local tier. (#1060)
+
 ## 0.11.0 — 2026-12-10
 
 ### 🎉 Features
