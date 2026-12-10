@@ -457,7 +457,10 @@ function isSameList(left: readonly string[], right: readonly string[]): boolean 
 function mergeExempt(base: readonly ExemptRepo[], local: readonly ExemptRepo[]): ExemptRepo[] {
   const merged = new Map(base.map((exemption) => [exemption.repo.toLowerCase(), exemption]));
   for (const exemption of local) merged.set(exemption.repo.toLowerCase(), exemption);
-  return [...merged.values()].toSorted((left, right) => left.repo.localeCompare(right.repo));
+  return merged
+    .values()
+    .toArray()
+    .toSorted((left, right) => left.repo.localeCompare(right.repo));
 }
 
 /** Moves a key of a map to the position after `anchor`, or leaves it last when the map lacks `anchor`. */

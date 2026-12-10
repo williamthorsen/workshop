@@ -139,8 +139,11 @@ esac
 }
 
 /** Renders the shell commands that print a call's output and exit with its status, or fail for an absent call. */
-function renderCall(call: FakeCall = { status: 1, stderr: 'unexpected gh call' }): string {
+function renderCall(call: FakeCall = UNEXPECTED_CALL): string {
   return String.raw`printf '%s\n' '${call.stdout ?? ''}'; printf '%s\n' '${call.stderr ?? ''}' >&2; exit ${call.status ?? 0}`;
 }
+
+/** The output of a call that a test did not expect. */
+const UNEXPECTED_CALL: FakeCall = { status: 1, stderr: 'unexpected gh call' };
 
 // endregion | Helpers
