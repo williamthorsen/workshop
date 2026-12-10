@@ -1,7 +1,7 @@
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { loadRegistry } from '../load-registry.ts';
+import { loadRegistry, loadRegistryContents } from '../load-registry.ts';
 
 const BASE = 'repos:\n  - name: alpha\n    path: ~/repos/alpha\n    repo: owner/alpha\n    tags: [live]\n';
 const LOCAL = 'repos:\n  - name: alpha\n    path: /mnt/alpha\n  - name: beta\n    path: ~/repos/beta\n';
@@ -69,5 +69,45 @@ describe(loadRegistry, () => {
 
   it('throws without a home directory or a named base', () => {
     expect(() => loadRegistry({ home: '' })).toThrow('HOME is unset or empty');
+  });
+
+  it('reads no local tier under localFile: false', () => {
+    using home = createTempTree(
+      { '.config/repos.yaml': BASE, '.config/repos.local.yaml': LOCAL },
+      { prefix: 'repo-tools-' },
+    );
+    const entries = loadRegistry({ home: home.dir, localFile: false });
+    expect(entries.map(({ name, path }) => ({ name, path }))).toStrictEqual([{ name: 'alpha', path: '~/repos/alpha' }]);
+  });
+});
+
+describe(loadRegistryContents, () => {
+  it('returns the entries with the exemptions merged across tiers and sorted by repo', () => {
+    using home = createTempTree(
+      {
+        '.config/repos.yaml': `exempt:\n  owner/old: Archived.\n  owner/keep: Kept.\n${BASE}`,
+        '.config/repos.local.yaml': `exempt:\n  Owner/Old: Retired.\n  owner/extra: Local.\n${LOCAL}`,
+      },
+      { prefix: 'repo-tools-' },
+    );
+    const { entries, exempt } = loadRegistryContents({ home: home.dir });
+    expect(entries.map(({ name }) => name)).toStrictEqual(['alpha', 'beta']);
+    expect(exempt).toStrictEqual([
+      { reason: 'Local.', repo: 'owner/extra' },
+      { reason: 'Kept.', repo: 'owner/keep' },
+      { reason: 'Retired.', repo: 'Owner/Old' },
+    ]);
+  });
+
+  it('reads a named file and no local tier under localFile: false', () => {
+    using home = createTempTree(
+      { 'repos.yaml': `exempt:\n  owner/old: Archived.\n${BASE}`, '.config/repos.local.yaml': 'repos: {}\n' },
+      { prefix: 'repo-tools-' },
+    );
+    const contents = loadRegistryContents({ file: home.resolve('repos.yaml'), home: home.dir, localFile: false });
+    expect(contents.entries.map(({ name, path }) => ({ name, path }))).toStrictEqual([
+      { name: 'alpha', path: '~/repos/alpha' },
+    ]);
+    expect(contents.exempt).toStrictEqual([{ reason: 'Archived.', repo: 'owner/old' }]);
   });
 });
