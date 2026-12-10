@@ -4,7 +4,7 @@ import { runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { GIT_ADAPTERS, REPO_COMMANDS } from '../commands/repo-commands.ts';
 import { PROG, type RepoContext } from '../commands/verb-run.ts';
-import { createGhReader } from '../github/github-repo.ts';
+import { createGhOwnerLister, createGhReader } from '../github/github-repo.ts';
 import { createGhPortableSource } from '../portable-index/github-source.ts';
 import { createGhIndexFetcher } from '../portable-index/index-fetcher.ts';
 
@@ -36,6 +36,7 @@ function buildProcessOptions(): RunOptions {
       github: createGhReader(process.env),
       indexFetcher: createGhIndexFetcher(process.env),
       isStdoutTty: () => process.stdout.isTTY,
+      listOwnerRepos: createGhOwnerLister(process.env),
       now: () => new Date(),
       portableSource: createGhPortableSource(process.env),
     },
