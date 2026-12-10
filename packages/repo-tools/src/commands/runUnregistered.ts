@@ -33,7 +33,8 @@ const STALE_MESSAGES: Readonly<Record<StaleExemption['problem'], string>> = {
 
 /**
  * Returns why an exemption is stale, checking in the order `unowned`, `registered`, `not-found`, `archived`, or
- * `undefined` when it is current or its owner could not be listed. Every key is lowercased.
+ * `undefined` when it is current or its owner could not be listed. The maps and the set are keyed by lowercased owner
+ * or `owner/name` path.
  */
 function classifyExemption(
   repo: string,

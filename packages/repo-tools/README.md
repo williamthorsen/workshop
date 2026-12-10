@@ -2,7 +2,7 @@
 
 # @williamthorsen/repo-tools
 
-A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, and reports the GitHub repos that the registry lacks, `~/.config/repos.yaml` with an optional [local tier](#local-tier) merged over it, so that scripts and agents can target the repos on a machine as a set, and that compiles, searches, and reports on an index of their portable code and published packages.
+A CLI that lists, scans, registers, and moves the repositories indexed by a machine-local registry, `~/.config/repos.yaml` with an optional [local tier](#local-tier) merged over it, so that scripts and agents can target the repos on a machine as a set; that reports the GitHub repos that the registry lacks; and that compiles, searches, and reports on an index of their portable code and published packages.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 

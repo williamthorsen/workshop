@@ -360,8 +360,8 @@ function buildEmptyTier(file: string | undefined): Tier & ParsedTier {
 
 /**
  * Merges the local tier's entries over the base's by name, and its exemptions over the base's by repo, or returns the
- * failure. A local entry with a new name is
- * added after the base entries, and one with a base name replaces each key that it declares.
+ * failure. A local entry with a new name is added after the base entries, and one with a base name replaces each key
+ * that it declares.
  */
 function buildRegistry(base: Tier & ParsedTier, local: Tier & ParsedTier): Registry | MergeFailure {
   const entries: RegistryEntry[] = base.entries.map(({ fields, node }) => ({
