@@ -19,6 +19,7 @@
   },
   "scopes": {
     "atlassian-tools": "scope:atlassian-tools",
+    "aws-tools": "scope:aws-tools",
     "chrome-tools": "scope:chrome-tools",
     "compositor": "scope:compositor",
     "demo-tools": "scope:demo-tools",

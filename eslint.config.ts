@@ -52,6 +52,7 @@ const RESTRICTED_SYNTAX = [
  */
 const ROOT_MODULES: Readonly<Record<string, readonly string[]>> = {
   'atlassian-tools': [],
+  'aws-tools': [],
   'chrome-tools': [],
   // The exceptions are the entry point and the version accessor.
   compositor: ['getEngineVersion.ts', 'index.ts'],
