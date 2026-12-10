@@ -3,33 +3,33 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 const { defineGroup } = createCli<RunEffects>();
 
-const ROOT = defineGroup({
-  summary: 'Run AWS chores.',
-  epilog: `Its commands are not implemented yet.
-
-Exit codes:
-  0  Help or version printed
-  2  Usage or validation error`,
+const SES = defineGroup({
+  summary: 'Run Amazon SES chores',
   commands: {},
 });
 
+const ROOT = defineGroup({
+  summary: 'Run AWS chores.',
+  epilog: `Exit codes:
+  0    The command succeeded, or help or version was printed
+  1    A step failed or a check refused the run
+  2    Usage or validation error
+  127  aws or vercel is not on PATH`,
+  commands: { ses: SES },
+});
+
 /**
- * Runs the `thor-aws` command line, returning what to write and exit with rather than doing either, so that the
- * whole surface is exercisable without a process. An empty argv prints the help. Every failure is reported through
- * the result: Nothing throws.
+ * Runs the `thor-aws` command line, writing to the given writers and resolving to the exit code rather than
+ * exiting, so that the whole surface is exercisable without a process. An empty argv prints the help.
  */
-export async function run(args: readonly string[], effects: RunEffects): Promise<RunResult> {
-  const stdout = createTextBuffer();
-  const stderr = createTextBuffer();
-  const exitCode = await runCli(args.length === 0 ? ['--help'] : args, ROOT, {
+export async function run(args: readonly string[], effects: RunEffects, streams: RunStreams): Promise<number> {
+  return runCli(args.length === 0 ? ['--help'] : args, ROOT, {
     name: 'thor-aws',
     context: effects,
     version: () => resolveVersion(effects),
-    stdout,
-    stderr,
+    stdout: streams.stdout,
+    stderr: streams.stderr,
   });
-
-  return { exitCode, stderr: stderr.text, stdout: stdout.text };
 }
 
 /** The effects deferred to the entry point, which keeps the runner free of I/O. */
@@ -37,28 +37,13 @@ export interface RunEffects {
   readonly resolveVersion: () => string;
 }
 
-/** What the caller should write to each stream and exit with. */
-export interface RunResult {
-  readonly exitCode: number;
-  readonly stderr: string;
-  readonly stdout: string;
+/** The writers that receive the command's output. */
+export interface RunStreams {
+  readonly stderr: Writer;
+  readonly stdout: Writer;
 }
 
 // region | Helpers
-
-/** Returns a writer that accumulates what is written to it. */
-function createTextBuffer(): Writer & { readonly text: string } {
-  let text = '';
-
-  return {
-    get text() {
-      return text;
-    },
-    write(chunk: string) {
-      text += chunk;
-    },
-  };
-}
 
 /** Resolves the installed version, reporting a failure as a usage error, which exits 2. */
 function resolveVersion(effects: RunEffects): string {

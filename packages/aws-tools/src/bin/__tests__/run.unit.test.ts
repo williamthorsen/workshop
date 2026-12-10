@@ -1,3 +1,4 @@
+import { createTextBuffer } from '@williamthorsen/toolbelt.cli/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { run, type RunEffects } from '../run.ts';
@@ -11,23 +12,24 @@ const EFFECTS: RunEffects = {
 describe(run, () => {
   describe('help and version', () => {
     it.each([['--help'], ['-h']])('prints the root help on %o', async (flag) => {
-      const { exitCode, stderr, stdout } = await run([flag], EFFECTS);
+      const { exitCode, stderr, stdout } = await runWithBuffers([flag]);
 
       expect(exitCode).toBe(0);
       expect(stderr).toBe('');
       expect(stdout).toContain('Usage: thor-aws [options] <command>');
+      expect(stdout).toContain('ses');
       expect(stdout).toContain('Exit codes:');
     });
 
     it('prints the root help when given no arguments', async () => {
-      const bare = await run([], EFFECTS);
+      const bare = await runWithBuffers([]);
 
-      expect(bare).toStrictEqual(await run(['--help'], EFFECTS));
+      expect(bare).toStrictEqual(await runWithBuffers(['--help']));
       expect(bare.exitCode).toBe(0);
     });
 
     it.each([['--version'], ['-V']])('prints the resolved version on %o', async (flag) => {
-      await expect(run([flag], EFFECTS)).resolves.toStrictEqual({ exitCode: 0, stderr: '', stdout: `${VERSION}\n` });
+      await expect(runWithBuffers([flag])).resolves.toStrictEqual({ exitCode: 0, stderr: '', stdout: `${VERSION}\n` });
     });
 
     it('reports a failure to resolve the version as a usage error', async () => {
@@ -37,7 +39,7 @@ describe(run, () => {
         },
       };
 
-      await expect(run(['--version'], failing)).resolves.toStrictEqual({
+      await expect(runWithBuffers(['--version'], failing)).resolves.toStrictEqual({
         exitCode: 2,
         stderr: "thor-aws: The manifest declares no version.\nTry 'thor-aws --help'.\n",
         stdout: '',
@@ -50,7 +52,7 @@ describe(run, () => {
       { args: ['publish'], expected: 'thor-aws: Unknown command: publish' },
       { args: ['--bogus'], expected: 'thor-aws: Unknown option: --bogus' },
     ])('exits 2, pointing at the help: $args', async ({ args, expected }) => {
-      const { exitCode, stderr, stdout } = await run(args, EFFECTS);
+      const { exitCode, stderr, stdout } = await runWithBuffers(args);
 
       expect(exitCode).toBe(2);
       expect(stdout).toBe('');
@@ -59,3 +61,19 @@ describe(run, () => {
     });
   });
 });
+
+// region | Helpers
+
+/** Runs the CLI against text buffers, returning what each received and the exit code. */
+async function runWithBuffers(
+  args: readonly string[],
+  effects: RunEffects = EFFECTS,
+): Promise<{ exitCode: number; stderr: string; stdout: string }> {
+  const stderr = createTextBuffer();
+  const stdout = createTextBuffer();
+  const exitCode = await run(args, effects, { stderr, stdout });
+
+  return { exitCode, stderr: stderr.text, stdout: stdout.text };
+}
+
+// endregion | Helpers

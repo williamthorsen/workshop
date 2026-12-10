@@ -11,12 +11,9 @@ installCrashHandler('thor-aws');
 
 ignoreBrokenPipes();
 
-const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
-  resolveVersion: () => resolveSelfVersion(import.meta.url),
-});
-
-process.stdout.write(stdout);
-process.stderr.write(stderr);
-
 // Set rather than exit, so that buffered output reaches a pipe before the process ends.
-process.exitCode = exitCode;
+process.exitCode = await run(
+  process.argv.slice(2),
+  { resolveVersion: () => resolveSelfVersion(import.meta.url) },
+  { stderr: process.stderr, stdout: process.stdout },
+);
