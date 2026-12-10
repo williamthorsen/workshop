@@ -40,7 +40,7 @@ thor-repo list --clone absent
 thor-repo scan --write --file path/to/branch-worktree/repos.yaml
 ```
 
-`unregistered` reports the GitHub repos that the registry lacks. It lists, through `gh`, every repo of each owner that an entry's `repo` names, and prints the `owner/name` of each unarchived one, forks included, that no entry's `repo` names and the registry's [`exempt`](#registry-format) map does not name, comparing regardless of case. It covers only the repos that `gh` can see, so a private repo of an owner whose repos `gh` cannot read is missing from the report. It reports on stderr each stale exemption, one whose repo is archived, is not listed for its owner, is registered, or belongs to an owner that no entry names, and each owner that `gh` cannot list. It exits 0 when it finds nothing and 1 when it prints a repo or reports either problem. `--json` prints the result on stdout in place of the repos, and [`unregistered-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/commands/unregistered-result.ts) defines its fields:
+`unregistered` reports the GitHub repos that the registry lacks. It lists, through `gh`, every repo of each owner that an entry's `repo` names, and prints the `owner/name` of each unarchived one, forks included, that no entry's `repo` names and the registry's [`exempt`](#registry-format) map does not name, comparing regardless of case. It covers only the repos that `gh` can see, so a private repo of an owner whose repos `gh` cannot read is missing from the report. It reports on stderr each stale exemption, one whose repo is archived, is not listed for its owner, is registered, or belongs to an owner that no entry names, and each owner that `gh` cannot list. It exits 0 when it finds nothing and 1 when it prints a repo or reports either problem. `--json` prints the result on stdout in place of the repos, and [`unregistered-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/unregistered/unregistered-result.ts) defines its fields:
 
 ```bash
 thor-repo unregistered --json --file path/to/repos.yaml
@@ -175,7 +175,19 @@ import { loadRegistry } from '@williamthorsen/repo-tools';
 const names = loadRegistry().map((entry) => entry.name);
 ```
 
-`loadRegistry` takes `file`, `localFile`, and `home` options in place of the defaults, and throws when a tier cannot be read.
+`loadRegistry` takes `file`, `localFile`, and `home` options in place of the defaults, and throws when a tier cannot be read. `localFile: false` reads no local tier. `loadRegistryContents` takes the same options and returns the entries together with the registry's exemptions.
+
+The package also exports the comparison behind `unregistered`, so that a consumer that bundles its code can produce the result that `unregistered --json` prints without the CLI:
+
+```ts
+import { compareWithGitHub, createGhOwnerLister, loadRegistryContents } from '@williamthorsen/repo-tools';
+
+const registry = loadRegistryContents({ file: 'path/to/repos.yaml', localFile: false });
+const result = compareWithGitHub(registry, createGhOwnerLister(process.env));
+console.log(result.unregistered);
+```
+
+`createGhOwnerLister` lists an owner's repos through `gh` under the environment that it receives. A consumer can pass any function of the `GitHubOwnerLister` type in its place. [`unregistered-result.ts`](https://github.com/williamthorsen/workshop/blob/main/packages/repo-tools/src/unregistered/unregistered-result.ts) defines the result's fields.
 
 ## Index location
 
