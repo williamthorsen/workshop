@@ -189,6 +189,19 @@ describe('thor-aws ses provision-sender', () => {
       expect(stderr).toContain('discarded the pending file of key AKIAPEND, which IAM no longer has');
     });
 
+    it('discards a pending key that IAM no longer has, whatever settings it was created with', async () => {
+      const world = createProvisionWorld({
+        deploymentUrl: DEPLOYMENT,
+        pending: { ...createPending(), project: 'other' },
+        users: { 'app-ses': createUser() },
+      });
+
+      const { exitCode } = await runWorld(world.effects);
+
+      expect(exitCode).toBe(0);
+      expect(world.events[0]).toBe('pending delete');
+    });
+
     it('exits 2 when the pending key was created for another project', async () => {
       const world = createProvisionWorld({
         pending: { ...createPending(), project: 'other' },
@@ -366,10 +379,49 @@ describe('thor-aws ses provision-sender', () => {
       previousKeyDeleted: true,
       previousKeyId: 'AKIAOLD',
       project: 'app',
+      reason: null,
       redeployedUrl: 'https://app-next.vercel.app',
       steps: ['create-key', 'prove-key', 'set-variables', 'redeploy', 'delete-previous-key', 'delete-pending-file'],
       user: 'app-ses',
     });
+  });
+
+  it('prints the result of a failed run as JSON under --json, naming the pending file that it keeps', async () => {
+    const world = createProvisionWorld({
+      deploymentUrl: DEPLOYMENT,
+      failures: { redeploy: { kind: 'failed', detail: 'Build failed' } },
+      users: { 'app-ses': createUser() },
+    });
+
+    const { exitCode, stdout } = await runWorld(world.effects, ['--json']);
+
+    expect(exitCode).toBe(1);
+    expect(JSON.parse(stdout)).toStrictEqual({
+      keyId: 'AKIANEW1',
+      pendingFile: FAKE_PENDING_PATH,
+      previousKeyDeleted: false,
+      previousKeyId: 'AKIAOLD',
+      project: 'app',
+      reason: `could not redeploy ${DEPLOYMENT}: Build failed`,
+      redeployedUrl: null,
+      steps: ['create-key', 'prove-key', 'set-variables'],
+      user: 'app-ses',
+    });
+  });
+
+  it('keeps the previous key when the redeployed deployment does not serve production', async () => {
+    const world = createProvisionWorld({
+      deploymentUrl: DEPLOYMENT,
+      failures: { rolledBack: true },
+      users: { 'app-ses': createUser() },
+    });
+
+    const { exitCode, stderr } = await runWorld(world.effects);
+
+    expect(exitCode).toBe(1);
+    expect(world.users['app-ses']?.keys).toStrictEqual(['AKIAOLD', 'AKIANEW1']);
+    expect(world.store.pending?.accessKeyId).toBe('AKIANEW1');
+    expect(stderr).toContain("the redeployed deployment does not serve app's production domains");
   });
 
   it('reads every state and prints the steps under --dry-run, changing nothing', async () => {

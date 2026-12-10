@@ -20,6 +20,8 @@ export interface FakeFailures {
   deleteAccessKey?: AwsFailure;
   otherSend?: AwsOutcome;
   redeploy?: VercelOutcome;
+  /** Leaves production on the deployment that it served before a redeploy, as an instant rollback does. */
+  rolledBack?: boolean;
   setSensitiveVariable?: VercelOutcome;
   /** Makes a write succeed without changing any entry, as though `vercel` wrote somewhere else. */
   skipEntryUpdate?: boolean;
@@ -61,6 +63,7 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
   const variables: Record<string, string> = {};
   const variableEntries: Record<string, VariableEntry[]> = structuredClone(seed.variableEntries ?? {});
   let keyCount = 0;
+  let servingUrl = seed.deploymentUrl;
   let clock = 1000;
 
   function findUser(user: string): FakeUser {
@@ -128,10 +131,11 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
   const vercel: VercelClient = {
     listVariableEntries: (_project, name) => ({ kind: 'ok', entries: [...(variableEntries[name] ?? [])] }),
     findProductionDeployment: () =>
-      seed.deploymentUrl === undefined ? { kind: 'absent' } : { kind: 'found', url: seed.deploymentUrl },
+      servingUrl === undefined ? { kind: 'absent' } : { kind: 'found', url: servingUrl },
     redeploy(url) {
       if (failures.redeploy !== undefined && failures.redeploy.kind !== 'ok') return failures.redeploy;
       events.push(`vercel redeploy ${url}`);
+      if (failures.rolledBack !== true) servingUrl = 'https://app-next.vercel.app';
       return { kind: 'ok', url: 'https://app-next.vercel.app' };
     },
     setSensitiveVariable({ name, project, value }) {

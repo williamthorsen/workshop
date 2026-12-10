@@ -39,36 +39,24 @@ describe(createVercelClient, () => {
   });
 
   describe('findProductionDeployment', () => {
-    it('returns the URL of the newest deployment, whatever the listing order', () => {
+    it("returns the URL of the deployment that serves the project's production domains", () => {
       using fake = createFakeCommand('vercel', [
         {
-          match: ['list'],
-          stdout: JSON.stringify({
-            deployments: [
-              { createdAt: 100, url: 'app-old.vercel.app' },
-              { createdAt: 300, url: 'app-new.vercel.app' },
-              { createdAt: 200, url: 'app-mid.vercel.app' },
-            ],
-          }),
+          match: ['api'],
+          stdout: JSON.stringify({ targets: { production: { readyState: 'READY', url: 'app-current.vercel.app' } } }),
         },
       ]);
 
-      const outcome = createVercelClient({ env: fake.env }).findProductionDeployment('app');
+      const outcome = createVercelClient({ env: fake.env, scope: 'team' }).findProductionDeployment('app');
 
-      expect(outcome).toStrictEqual({ kind: 'found', url: 'https://app-new.vercel.app' });
-      expect(fake.readCalls()[0]?.args).toStrictEqual([
-        'list',
-        'app',
-        '--environment',
-        'production',
-        '--status',
-        'READY',
-        '--json',
-      ]);
+      expect(outcome).toStrictEqual({ kind: 'found', url: 'https://app-current.vercel.app' });
+      expect(fake.readCalls()[0]?.args).toStrictEqual(['api', '/v9/projects/app', '--scope', 'team']);
     });
 
     it('reports a project without a ready production deployment as absent', () => {
-      using fake = createFakeCommand('vercel', [{ match: ['list'], stdout: '{"deployments":[]}' }]);
+      using fake = createFakeCommand('vercel', [
+        { match: ['api'], stdout: JSON.stringify({ targets: { production: { readyState: 'ERROR', url: 'x' } } }) },
+      ]);
 
       expect(createVercelClient({ env: fake.env }).findProductionDeployment('app')).toStrictEqual({ kind: 'absent' });
     });

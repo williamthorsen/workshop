@@ -18,12 +18,12 @@ const PROVISION_SENDER_DESCRIPTION = `Create or rotate the access key of an IAM 
 set the key in that project's SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY variables for Production and Preview.
 
 In order, it creates the user when it is missing, tagged vercel-project=<project>; tags an existing user that has
-no tag; puts the inline policy ses-send-<local part>, which allows ses:SendEmail on the identity only from the
-From address, when it is missing or differs; creates a key and saves it to a pending file; proves the key with a
-send to SES's mailbox simulator from the From address, which must succeed, and one from another address on the
-identity, which must be refused; sets both variables; and, when the user had a previous key, redeploys the newest
-ready production deployment, waits until it is ready, and deletes the previous key. It then deletes the pending
-file.
+no tag; puts the inline policy ses-send-<local part>, which allows ses:SendEmail on the identity only from the From
+address, when it is missing or differs; creates a key and saves it to a pending file; proves the key with a send to
+SES's mailbox simulator from the From address, which must succeed, and one from another address on the identity,
+which must be refused; sets both variables; and, when the user had a previous key, redeploys the deployment that
+serves production, waits until it is ready, confirms that the new deployment serves production, and deletes the
+previous key. It then deletes the pending file.
 
 It refuses a user whose tag names another project; a user that already has two keys, unless one of them is the
 pending key from which it resumes; and a variable whose Production or Preview values are in any entry other than

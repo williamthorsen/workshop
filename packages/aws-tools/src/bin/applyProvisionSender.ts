@@ -7,6 +7,7 @@ import {
   KEY_ID_VARIABLE,
   PROJECT_TAG,
   type ProvisionOutcome,
+  type ProvisionResult,
   type ProvisionSenderEffects,
   type ReadyProvisionPlan,
   SECRET_VARIABLE,
@@ -26,6 +27,20 @@ export async function applyProvisionSender(
   onStep: (step: CompletedStep) => void,
 ): Promise<ProvisionOutcome> {
   const steps: StepName[] = [];
+  const progress: RunProgress = { keyId: undefined, previousKeyDeleted: false, redeployedUrl: undefined };
+  function buildResult(reason: string | undefined, pendingFile: string | undefined): ProvisionResult {
+    return {
+      keyId: progress.keyId ?? null,
+      pendingFile: pendingFile ?? null,
+      previousKeyDeleted: progress.previousKeyDeleted,
+      previousKeyId: plan.previousKeyId ?? null,
+      project: plan.options.project,
+      reason: reason ?? null,
+      redeployedUrl: progress.redeployedUrl ?? null,
+      steps,
+      user: plan.options.user,
+    };
+  }
   const context: StepContext = {
     complete(name, message) {
       steps.push(name);
@@ -34,11 +49,10 @@ export async function applyProvisionSender(
     effects,
     fail: (reason, keepsPendingFile) => ({
       kind: 'failed',
-      pendingPath: keepsPendingFile ? plan.pendingPath : undefined,
-      reason,
-      steps,
+      result: buildResult(reason, keepsPendingFile ? plan.pendingPath : undefined),
     }),
     plan,
+    progress,
   };
 
   const prepared = prepareUser(context);
@@ -54,26 +68,14 @@ export async function applyProvisionSender(
   if (set !== undefined) return set;
 
   const replaced = replacePreviousKey(context);
-  if (typeof replaced !== 'string' && replaced !== undefined) return replaced;
+  if (replaced !== undefined) return replaced;
 
   const { options, pendingPath } = plan;
   const removed = effects.pendingKeys.delete(options.profile, options.user);
   if (removed.kind === 'failed') return context.fail(`could not delete ${pendingPath}: ${removed.detail}`, true);
   context.complete('delete-pending-file', `deleted ${pendingPath}`);
 
-  return {
-    kind: 'done',
-    result: {
-      keyId: accessKey.accessKeyId,
-      pendingFile: null,
-      previousKeyDeleted: plan.previousKeyId !== undefined,
-      previousKeyId: plan.previousKeyId ?? null,
-      project: options.project,
-      redeployedUrl: replaced ?? null,
-      steps,
-      user: options.user,
-    },
-  };
+  return { kind: 'done', result: buildResult(undefined, undefined) };
 }
 
 // region | Helpers
@@ -84,14 +86,23 @@ interface StepContext {
   readonly effects: ProvisionSenderEffects;
   readonly fail: (reason: string, keepsPendingFile: boolean) => ProvisionOutcome;
   readonly plan: ReadyProvisionPlan;
+  readonly progress: RunProgress;
+}
+
+/** What a run has done so far that its result reports. */
+interface RunProgress {
+  keyId: string | undefined;
+  previousKeyDeleted: boolean;
+  redeployedUrl: string | undefined;
 }
 
 /** Creates a key and saves it to the pending file, or resumes the pending key; returns the key or the failure. */
-function obtainKey({ complete, effects, fail, plan }: StepContext): AccessKey | ProvisionOutcome {
+function obtainKey({ complete, effects, fail, plan, progress }: StepContext): AccessKey | ProvisionOutcome {
   const { aws, options, pendingPath } = plan;
   const { profile, user } = options;
   if (plan.pending !== undefined) {
     const { accessKeyId, secretAccessKey } = plan.pending;
+    progress.keyId = accessKeyId;
     complete('resume-key', `resumed key ${accessKeyId} from ${pendingPath}`);
     return { accessKeyId, secretAccessKey };
   }
@@ -99,6 +110,7 @@ function obtainKey({ complete, effects, fail, plan }: StepContext): AccessKey | 
   const created = aws.createAccessKey(user);
   if (created.kind !== 'ok') return fail(describeAwsFailure('create a key', created, profile), false);
   const { accessKey } = created;
+  progress.keyId = accessKey.accessKeyId;
 
   const saved = effects.pendingKeys.write(profile, user, toPendingKey(plan, accessKey));
   if (saved.kind === 'failed') {
@@ -176,24 +188,39 @@ async function proveOrRevoke(
 }
 
 /**
- * Redeploys production and then deletes the previous key, when the user had one. Returns the redeployed URL, or
- * the failure, which keeps the pending file.
+ * Redeploys production, confirms that the new deployment serves production, and then deletes the previous key,
+ * when the user had one. A failure keeps the pending file.
  */
-function replacePreviousKey({ complete, fail, plan }: StepContext): ProvisionOutcome | string | undefined {
+function replacePreviousKey({ complete, fail, plan, progress }: StepContext): ProvisionOutcome | undefined {
   const { aws, options, previousKeyId, productionUrl, vercel } = plan;
   if (previousKeyId === undefined || productionUrl === undefined) return undefined;
 
   const redeployed = vercel.redeploy(productionUrl);
   if (redeployed.kind !== 'ok') return fail(describeVercelFailure(`redeploy ${productionUrl}`, redeployed), true);
-  const suffix = redeployed.url === undefined ? '' : ` as ${redeployed.url}`;
-  complete('redeploy', `redeployed ${productionUrl} to production${suffix}`);
+  progress.redeployedUrl = redeployed.url;
+  complete(
+    'redeploy',
+    `redeployed ${productionUrl} to production${redeployed.url === undefined ? '' : ` as ${redeployed.url}`}`,
+  );
+
+  // A project under an instant rollback keeps serving the rolled-back deployment, which may still use the previous key.
+  const serving = vercel.findProductionDeployment(options.project);
+  if (serving.kind !== 'found' || redeployed.url === undefined || serving.url !== redeployed.url) {
+    return fail(
+      `the redeployed deployment does not serve ${options.project}'s production domains, so the serving deployment ` +
+        `may still use previous key ${previousKeyId}; if the project is rolled back, promote the new deployment ` +
+        'with vercel promote, then run the command again',
+      true,
+    );
+  }
 
   const deleted = aws.deleteAccessKey(options.user, previousKeyId);
   if (deleted.kind !== 'ok') {
     return fail(describeAwsFailure(`delete previous key ${previousKeyId}`, deleted, options.profile), true);
   }
+  progress.previousKeyDeleted = true;
   complete('delete-previous-key', `deleted previous key ${previousKeyId}`);
-  return redeployed.url;
+  return undefined;
 }
 
 /**

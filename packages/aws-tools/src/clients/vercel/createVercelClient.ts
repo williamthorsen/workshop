@@ -15,17 +15,19 @@ export function createVercelClient({ env, scope }: VercelClientOptions): VercelC
 
   return {
     findProductionDeployment(project) {
-      const result = runVercel(['list', project, '--environment', 'production', '--status', 'READY', '--json']);
+      const result = runVercel(['api', `/v9/projects/${encodeURIComponent(project)}`]);
       const failure = toFailure(result);
       if (failure !== undefined) return failure;
 
-      const deployments = readDeployments(result.stdout);
-      if (deployments === undefined) {
-        return { kind: 'failed', detail: 'vercel list returned output of an unexpected shape' };
+      const data = parseJson(result.stdout);
+      if (!isRecord(data)) return { kind: 'failed', detail: 'vercel api returned output of an unexpected shape' };
+      const targets = data['targets'];
+      const production = isRecord(targets) ? targets['production'] : undefined;
+      if (!isRecord(production) || production['readyState'] !== 'READY' || typeof production['url'] !== 'string') {
+        return { kind: 'absent' };
       }
-      const newest = deployments.toSorted((left, right) => right.createdAt - left.createdAt)[0];
 
-      return newest === undefined ? { kind: 'absent' } : { kind: 'found', url: `https://${newest.url}` };
+      return { kind: 'found', url: `https://${production['url']}` };
     },
 
     listVariableEntries(project, name) {
@@ -86,7 +88,7 @@ export function createVercelClient({ env, scope }: VercelClientOptions): VercelC
 
 /** The methods that `provision-sender` calls on Vercel. */
 export interface VercelClient {
-  /** Returns the URL of the newest READY production deployment of `project`. */
+  /** Returns the URL of the deployment that serves `project`'s production domains, when it is ready. */
   readonly findProductionDeployment: (
     project: string,
   ) => VercelFailure | { kind: 'absent' } | { kind: 'found'; url: string };
@@ -123,11 +125,6 @@ export type VercelOutcome = VercelFailure | { kind: 'ok' };
 
 // region | Helpers
 
-/** Reports whether a listed deployment has the creation time and URL that the lookup reads. */
-function isListedDeployment(entry: unknown): entry is { createdAt: number; url: string } {
-  return isRecord(entry) && typeof entry['createdAt'] === 'number' && typeof entry['url'] === 'string';
-}
-
 /** Reports whether a listed variable has the fields that the entry lookup reads. */
 function isListedVariable(
   entry: unknown,
@@ -149,15 +146,6 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined;
   }
-}
-
-/** Returns the deployments in `vercel list --json` output, or `undefined` when its shape is unexpected. */
-function readDeployments(text: string): { createdAt: number; url: string }[] | undefined {
-  const data = parseJson(text);
-  const deployments = isRecord(data) ? data['deployments'] : undefined;
-  if (!Array.isArray(deployments)) return undefined;
-
-  return deployments.filter(isListedDeployment);
 }
 
 /** Converts a spawn result into a failure, or returns `undefined` when the call succeeded. */

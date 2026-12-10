@@ -49,7 +49,6 @@ export function planProvisionSender(flags: ProvisionSenderFlags, effects: Provis
   const pendingRead = effects.pendingKeys.read(profile, user);
   if (pendingRead.kind === 'failed') return refuse(`could not read the pending key: ${pendingRead.detail}`);
   const pendingFound = pendingRead.kind === 'found' ? pendingRead.pending : undefined;
-  if (pendingFound !== undefined) assertPendingMatches(pendingFound, options, pendingPath);
 
   const aws = effects.createAwsClient({ profile, region: options.region });
   const vercel = effects.createVercelClient({ scope: options.scope });
@@ -59,6 +58,7 @@ export function planProvisionSender(flags: ProvisionSenderFlags, effects: Provis
 
   const state = readUserState(aws, options, pendingFound);
   if (state.kind === 'refused') return state;
+  if (state.pending !== undefined) assertPendingMatches(state.pending, options, pendingPath);
 
   const policy = buildSendPolicy({ ...options, accountId: account.accountId });
   let policyNeedsPut = true;
@@ -92,16 +92,11 @@ export interface CompletedStep {
   readonly name: StepName;
 }
 
-/** What `provision-sender` did: every step, or the steps that completed before a failure. */
-export type ProvisionOutcome =
-  | {
-      readonly kind: 'failed';
-      /** The pending file, when the run keeps it for a rerun to finish from. */
-      readonly pendingPath: string | undefined;
-      readonly reason: string;
-      readonly steps: readonly StepName[];
-    }
-  | { readonly kind: 'done'; readonly result: ProvisionResult };
+/** Whether a run finished every step, and its result. */
+export interface ProvisionOutcome {
+  readonly kind: 'done' | 'failed';
+  readonly result: ProvisionResult;
+}
 
 /** What checking a run found: a reason to refuse it, or the steps to run. */
 export type ProvisionPlan = ProvisionRefusal | ReadyProvisionPlan;
@@ -115,12 +110,17 @@ export interface ProvisionRefusal {
 
 /** The result of a run, which `--json` prints. Its fields are part of the command's interface. */
 export interface ProvisionResult {
-  readonly keyId: string;
-  readonly pendingFile: null;
+  /** The new or resumed key, once the run has one. */
+  readonly keyId: string | null;
+  /** The pending file that the run keeps for a rerun to finish from. */
+  readonly pendingFile: string | null;
   readonly previousKeyDeleted: boolean;
   readonly previousKeyId: string | null;
   readonly project: string;
+  /** Why the run failed. */
+  readonly reason: string | null;
   readonly redeployedUrl: string | null;
+  /** The steps that completed, in order. */
   readonly steps: readonly StepName[];
   readonly user: string;
 }

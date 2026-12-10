@@ -47,26 +47,24 @@ export function renderDryRun(plan: ReadyProvisionPlan, json: boolean): RenderedO
 
 /** Renders the closing line of a run, or its failure, and under `json` the result on stdout. */
 export function renderOutcome(outcome: ProvisionOutcome, json: boolean): RenderedOutput {
+  const { result } = outcome;
+  const stdout = json ? `${JSON.stringify(result, undefined, 2)}\n` : '';
   if (outcome.kind === 'failed') {
     const lines = [
-      outcome.reason,
-      ...(outcome.pendingPath === undefined
+      result.reason ?? 'the run failed',
+      ...(result.pendingFile === null
         ? []
-        : [`${outcome.pendingPath} keeps the new key; run the same command again to finish`]),
+        : [`${result.pendingFile} keeps the new key; run the same command again to finish`]),
     ];
-    return { exitCode: 1, stderr: toLines(lines), stdout: '' };
+    return { exitCode: 1, stderr: toLines(lines), stdout };
   }
 
-  const { keyId, previousKeyId, user } = outcome.result;
+  const { keyId, previousKeyId, user } = result;
   const closing =
     previousKeyId === null
-      ? `put key ${keyId} in place for user ${user}, which had no previous key`
-      : `replaced key ${previousKeyId} with key ${keyId} for user ${user}`;
-  return {
-    exitCode: 0,
-    stderr: toLines([closing]),
-    stdout: json ? `${JSON.stringify(outcome.result, undefined, 2)}\n` : '',
-  };
+      ? `put key ${keyId ?? ''} in place for user ${user}, which had no previous key`
+      : `replaced key ${previousKeyId} with key ${keyId ?? ''} for user ${user}`;
+  return { exitCode: 0, stderr: toLines([closing]), stdout };
 }
 
 /** Renders the reason for refusing a run. */

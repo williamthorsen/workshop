@@ -25,7 +25,7 @@ thor-aws ses provision-sender --profile admin --user app-ses-sign-in --from sign
 
 The same command provisions a new app: It creates the IAM user and its policy when they are missing. Add `--dry-run` to read the current state and print the steps without changing anything, and `--json` to print the result as JSON. `thor-aws ses provision-sender --help` describes every option and step.
 
-The command writes `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` for Production and Preview, and deletes the previous key only after a production redeploy is ready. Each variable must have no Production or Preview entry, or exactly one for both, because one `vercel env add --force` replaces only one entry; the command refuses any other layout and names the `vercel env rm` commands that clear it. A preview deployment built before the rotation keeps the previous key, so it stops sending once that key is deleted; redeploy the preview to give it the new key.
+The command writes `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` for Production and Preview, and deletes the previous key only after a production redeploy is ready and serves production. A project under an instant rollback keeps serving the rolled-back deployment, so the command keeps the previous key until a deployment is promoted with `vercel promote`. Each variable must have no Production or Preview entry, or exactly one for both, because one `vercel env add --force` replaces only one entry; the command refuses any other layout and names the `vercel env rm` commands that clear it. A preview deployment built before the rotation keeps the previous key, so it stops sending once that key is deleted; redeploy the preview to give it the new key.
 
 ### One project per user
 
