@@ -66,6 +66,15 @@ describe(renderIssueList, () => {
     expect(line).toBe(`PROJ-2  ${'x'.repeat(59)}…  To Do   ~2d ago`);
   });
 
+  it('cuts a summary between code points, keeping an emoji whole', () => {
+    const line = renderIssueList([buildSummary({ summary: `${'x'.repeat(58)}🚀${'y'.repeat(5)}` })], NOW).split(
+      '\n',
+      2,
+    )[1];
+
+    expect(line).toBe(`PROJ-2  ${'x'.repeat(58)}🚀…  To Do   ~2d ago`);
+  });
+
   it('keeps a summary that spans several lines on one line', () => {
     expect(renderIssueList([buildSummary({ summary: 'First line\r\n  second line\n' })], NOW)).toContain(
       'PROJ-2  First line second line  To Do',

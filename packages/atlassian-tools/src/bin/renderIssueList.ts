@@ -86,9 +86,11 @@ function fillCell(text: string): string {
   return text === '' ? '-' : text;
 }
 
-/** Cuts a text longer than `width` characters to `width`, the last of them `…`. */
+/** Cuts a text longer than `width` code points to `width`, the last of them `…`, without splitting a code point. */
 function truncate(text: string, width: number): string {
-  return text.length > width ? `${text.slice(0, width - 1)}…` : text;
+  const codePoints = Array.from(text);
+
+  return codePoints.length > width ? `${codePoints.slice(0, width - 1).join('')}…` : text;
 }
 
 // endregion | Helpers
