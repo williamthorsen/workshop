@@ -16,7 +16,7 @@ Node 24 or later is required. Storing the token in the keychain requires macOS.
 
 ## Usage
 
-Store the API token once, then list a project's open work items:
+Store the API token once, then list a project's open work items, each with its parent, open blockers, and age:
 
 ```bash
 export JIRA_EMAIL=me@example.com
@@ -35,7 +35,7 @@ thor-jira configure-project
 
 The run is idempotent, and it exits 5 when it wrote but the project still does not match the spec.
 
-Record the repos in which a work item's work is done, and `issue list` shows them in a column between status and summary:
+Record the repos in which a work item's work is done, and `issue list` shows them in its REPOS column:
 
 ```bash
 thor-jira repo set PROJ-123 workshop toolbelt

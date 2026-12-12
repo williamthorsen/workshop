@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { run } from '../run.ts';
-import type { FakeRoutes } from '../test-utils/createFakeRequest.ts';
+import type { FakeResponse, FakeRoutes } from '../test-utils/createFakeRequest.ts';
 import { createRunHarness, type HarnessOptions } from '../test-utils/createRunHarness.ts';
 
 const SEARCH_ROUTE = 'POST /rest/api/3/search/jql';
 const SPEC_PATH = '/repo/jira-project-spec.json';
 const STATUSES = [{ category: 'TODO', name: 'To Do' }];
+const UPDATED = '2026-12-01T10:00:00.000+0000';
 
 const SPEC_WITH_KEY = JSON.stringify({ projectKey: 'PROJ', site: 'spec.atlassian.net', statuses: STATUSES });
 const SPEC_WITHOUT_KEY = JSON.stringify({ site: 'spec.atlassian.net', statuses: STATUSES });
@@ -24,12 +25,33 @@ describe('thor-jira issue list', () => {
     const harness = createHarness();
 
     await expect(runSubcommand(harness, [])).resolves.toBe(0);
-    expect(harness.readOutput()).toBe('PROJ-2  In Progress  Second\nPROJ-1  To Do        First\n');
+    expect(harness.readOutput()).toBe(
+      [
+        'KEY     SUMMARY  STATUS       UPDATED',
+        'PROJ-2  Second   In Progress  ~11d ago',
+        'PROJ-1  First    To Do        ~11d ago',
+        '',
+      ].join('\n'),
+    );
     expect(harness.calls[0]?.body).toStrictEqual({
-      fields: ['status', 'summary'],
+      fields: ['issuelinks', 'parent', 'status', 'subtasks', 'summary', 'updated'],
       jql: 'project = "PROJ" AND statusCategory != Done ORDER BY created DESC',
       maxResults: 20,
     });
+  });
+
+  it("shows each work item's parent, open blockers, and children", async () => {
+    const harness = createHarness({ routes: { [SEARCH_ROUTE]: answerRelatedSearch } });
+
+    await expect(runSubcommand(harness, [])).resolves.toBe(0);
+    expect(harness.readOutput()).toBe(
+      [
+        'KEY       SUMMARY  STATUS       PARENT  BLOCKERS  UPDATED',
+        'PROJ-3    Third    To Do        PROJ-2  PROJ-1    ~11d ago',
+        'PROJ-2 ☂  Second   In Progress  -       -         ~11d ago',
+        '',
+      ].join('\n'),
+    );
   });
 
   describe('the repo column', () => {
@@ -43,7 +65,12 @@ describe('thor-jira issue list', () => {
       await expect(runSubcommand(harness, [])).resolves.toBe(0);
 
       expect(harness.readOutput().slice(before)).toBe(
-        'PROJ-2  In Progress            Second\nPROJ-1  To Do        workshop  First\n',
+        [
+          'KEY     SUMMARY  STATUS       REPOS     UPDATED',
+          'PROJ-2  Second   In Progress  -         ~11d ago',
+          'PROJ-1  First    To Do        workshop  ~11d ago',
+          '',
+        ].join('\n'),
       );
     });
 
@@ -246,17 +273,56 @@ describe('thor-jira issue', () => {
 });
 
 // region | Helpers
-/** Builds the search route, which returns two work items in the order in which the search lists them. */
+/**
+ * Answers the search with a child, PROJ-3, blocked by an open PROJ-1 and a done PROJ-4, and its parent, PROJ-2, and
+ * answers the children search with PROJ-3.
+ */
+function answerRelatedSearch(body: unknown): FakeResponse {
+  if (readBodyJql(body)?.startsWith('parent in') === true) {
+    return { json: { issues: [{ fields: { parent: { key: 'PROJ-2' } }, key: 'PROJ-3' }] } };
+  }
+
+  return {
+    json: {
+      issues: [
+        {
+          fields: {
+            issuelinks: [buildBlockerLink('PROJ-1', 'indeterminate'), buildBlockerLink('PROJ-4', 'done')],
+            parent: { key: 'PROJ-2' },
+            status: { name: 'To Do' },
+            summary: 'Third',
+            updated: UPDATED,
+          },
+          key: 'PROJ-3',
+        },
+        { fields: { status: { name: 'In Progress' }, summary: 'Second', updated: UPDATED }, key: 'PROJ-2' },
+      ],
+    },
+  };
+}
+
+/** Builds an inward link of Jira Cloud's built-in "Blocks" type from a blocker in a status category. */
+function buildBlockerLink(key: string, category: string): unknown {
+  return { inwardIssue: { fields: { status: { statusCategory: { key: category } } }, key }, type: { id: '10000' } };
+}
+
+/**
+ * Builds the search route, which returns two work items in the order in which the search lists them, and answers
+ * the children search with no children.
+ */
 function buildRoutes(): FakeRoutes {
   return {
-    [SEARCH_ROUTE]: {
-      json: {
-        issues: [
-          { fields: { status: { name: 'In Progress' }, summary: 'Second' }, key: 'PROJ-2' },
-          { fields: { status: { name: 'To Do' }, summary: 'First' }, key: 'PROJ-1' },
-        ],
-      },
-    },
+    [SEARCH_ROUTE]: (body) =>
+      readBodyJql(body)?.startsWith('parent in') === true
+        ? { json: { issues: [] } }
+        : {
+            json: {
+              issues: [
+                { fields: { status: { name: 'In Progress' }, summary: 'Second', updated: UPDATED }, key: 'PROJ-2' },
+                { fields: { status: { name: 'To Do' }, summary: 'First', updated: UPDATED }, key: 'PROJ-1' },
+              ],
+            },
+          },
   };
 }
 
@@ -270,11 +336,16 @@ function createHarness(options: HarnessOptions = {}): ReturnType<typeof createRu
   });
 }
 
-/** Reads the JQL of the first search that the run issued. */
-function readJql(harness: ReturnType<typeof createRunHarness>): unknown {
-  const body = harness.calls[0]?.body;
+/** Reads the JQL of a search request body. */
+function readBodyJql(body: unknown): string | undefined {
+  return typeof body === 'object' && body !== null && 'jql' in body && typeof body.jql === 'string'
+    ? body.jql
+    : undefined;
+}
 
-  return typeof body === 'object' && body !== null && 'jql' in body ? body.jql : undefined;
+/** Reads the JQL of the first search that the run issued. */
+function readJql(harness: ReturnType<typeof createRunHarness>): string | undefined {
+  return readBodyJql(harness.calls[0]?.body);
 }
 
 /** Runs `issue list` through the whole command line, so that dispatch is exercised alongside it. */

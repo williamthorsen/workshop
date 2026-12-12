@@ -21,9 +21,12 @@ const { defineCommand } = createCli<RunEffects>();
  */
 export const issueListCommand: Command<RunEffects> = defineCommand({
   summary: "List a project's work items, newest first",
-  description: "List a Jira project's work items, newest first, one per line: key, status, repos, and summary.",
-  epilog: `The repos are those that \`thor-jira repo set\` recorded in the local ledger. The column is absent when none of
-the listed work items has any.
+  description: "List a Jira project's work items, newest first, with each one's parent, open blockers, repos, and age.",
+  epilog: `A key followed by ☂ marks a work item that has children. A summary longer than 60 characters is cut to end in …,
+and an empty cell reads -. BLOCKERS lists the work items that block each one and are outside the Done status
+category. REPOS lists the repos that \`thor-jira repo set\` recorded in the local ledger. Each of PARENT, BLOCKERS,
+and REPOS is absent when none of the listed work items has a value for it. UPDATED reads as an approximate age, such
+as ~2d ago, in minutes, hours, days, 30-day months, or years.
 
 \`open\` lists the work items outside the Done status category, \`closed\` those in it, and \`all\` both.
 
@@ -57,7 +60,7 @@ Resolution orders, each stopping at the first source that supplies a value:
       const request = await createSubcommandRequest(effects, flags, loaded?.spec);
       const jql = composeIssueListJql({ projectKey, state: flags.state });
       const summaries = await listIssueSummaries(request, { jql, limit: flags.limit });
-      if (summaries.length > 0) effects.write(`${renderIssueList(summaries, ledger)}\n`);
+      if (summaries.length > 0) effects.write(`${renderIssueList(summaries, effects.now(), ledger)}\n`);
 
       return EXIT_OK;
     }),

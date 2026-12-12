@@ -202,8 +202,8 @@ catalogs:
       specifier: 7.0.0
       version: 7.0.0
     '@williamthorsen/toolbelt.atlassian':
-      specifier: 0.9.4
-      version: 0.9.4
+      specifier: 0.10.0
+      version: 0.10.0
     '@williamthorsen/toolbelt.cli':
       specifier: 0.14.0
       version: 0.14.0
@@ -346,7 +346,7 @@ importers:
     dependencies:
       '@williamthorsen/toolbelt.atlassian':
         specifier: 'catalog:'
-        version: 0.9.4
+        version: 0.10.0
       '@williamthorsen/toolbelt.cli':
         specifier: 'catalog:'
         version: 0.14.0
@@ -1937,8 +1937,8 @@ packages:
     resolution: {integrity: sha512-dTi2D2kZ2Y1lUhilELaRew7DCEsU6qNr3MMQK+gB2pL343iiO/A21wo+P5eVFgiahMtJno92AJo+x6xQLmbrjw==}
     engines: {node: '>=24.0.0'}
 
-  '@williamthorsen/toolbelt.atlassian@0.9.4':
-    resolution: {integrity: sha512-5zXq7ioteMGF3d+ywxyaprYxPmOTNdGWGiw2LN6z+K51Hhdj5WC9hCtf8wCUDThdqfWn6TiS+A0UsHW1WM2Byw==}
+  '@williamthorsen/toolbelt.atlassian@0.10.0':
+    resolution: {integrity: sha512-/aGSgpssYFQSrUNjEV4J+jXwxaMJiOjHUFLA1XJCmQS4m59lILO7SYjhBRG+0PmLhNDCpn/ClhV0rrYcVDAWpg==}
     engines: {node: '>=24.0.0'}
 
   '@williamthorsen/toolbelt.cli@0.14.0':
@@ -4692,7 +4692,7 @@ snapshots:
       '@williamthorsen/toolbelt.guards': 4.2.7
       '@williamthorsen/toolbelt.numbers': 9.0.0
 
-  '@williamthorsen/toolbelt.atlassian@0.9.4':
+  '@williamthorsen/toolbelt.atlassian@0.10.0':
     dependencies:
       '@williamthorsen/toolbelt.errors': 0.11.4
       '@williamthorsen/toolbelt.objects': 5.0.0
