@@ -24,6 +24,9 @@ const READ_ONLY_POSTS = new Set(['/rest/api/3/search/jql', '/rest/api/3/workflow
 
 export const HARNESS_VERSION = '9.9.9';
 
+/** The instant at which a harness's clock stands unless `now` overrides it. */
+export const HARNESS_NOW = Date.parse('2026-12-12T12:00:00.000Z');
+
 /**
  * Builds a runner harness over an in-memory keychain and a fake transport, collecting what a run writes to each
  * stream. The site's tenant-info read is answered here too, so no test reaches the network.
@@ -37,6 +40,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     home = '/home',
     isTty = false,
     keystoreFault,
+    now = HARNESS_NOW,
     prompted = '',
     readOnly = false,
     routes = {},
@@ -107,6 +111,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
       },
       homeDir: () => home,
       isStdinTty: () => isTty,
+      now: () => now,
       promptSecret: () => Promise.resolve(prompted),
       readStdin: () => Promise.resolve(stdin),
       readTextFile: (filePath) => {
@@ -145,6 +150,8 @@ export interface HarnessOptions {
   isTty?: boolean;
   /** Makes every keychain call throw, which is how an unreachable keychain is exercised. */
   keystoreFault?: string;
+  /** The instant, in milliseconds since the epoch, at which the clock stands. */
+  now?: number;
   prompted?: string;
   /** Fails the run on any call that writes, which is how a dry run is held to writing nothing. */
   readOnly?: boolean;

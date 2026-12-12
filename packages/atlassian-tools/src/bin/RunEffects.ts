@@ -13,6 +13,8 @@ export interface RunEffects {
   readonly findSpecPath: (fromDir: string) => string | undefined;
   readonly homeDir: () => string;
   readonly isStdinTty: () => boolean;
+  /** Reads the current time, in milliseconds since the epoch. */
+  readonly now: () => number;
   /** Reads a token from the terminal, echoing nothing and asking twice. */
   readonly promptSecret: () => Promise<string>;
   readonly readStdin: () => Promise<string>;
