@@ -1,13 +1,7 @@
 import path from 'node:path';
 
-import {
-  BASE_REGISTRY_PATH,
-  type EntryFields,
-  type ExemptRepo,
-  LOCAL_REGISTRY_PATH,
-  readRegistry,
-  type TierSource,
-} from './registry.ts';
+import type { EntryFields, ExemptRepo } from './parse-tier.ts';
+import { BASE_REGISTRY_PATH, LOCAL_REGISTRY_PATH, readRegistry, type TierSource } from './registry.ts';
 
 /**
  * Reads the repo registry, the local tier merged over the base by `name`, and returns its entries: base entries in
