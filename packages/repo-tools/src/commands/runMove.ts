@@ -8,14 +8,8 @@ import type { Move, MovePlan } from '../move/move-plan.ts';
 import { type SettleEvent, settleMove } from '../move/settle-move.ts';
 import { expandTilde, formatDisplayPath, normalizePath } from '../portable/paths.ts';
 import type { ReferenceReport } from '../references/find-references.ts';
-import {
-  assertWritable,
-  findPathClaimant,
-  recordMove,
-  type RegistryEntry,
-  resolveMoveTier,
-  saveRegistry,
-} from '../registry/registry.ts';
+import { findPathClaimant, type RegistryEntry } from '../registry/registry.ts';
+import { assertWritable, recordMove, resolveMoveTier, saveRegistry } from '../registry/write-registry.ts';
 import { collectReferences, type MoveOptions, planCloneMove } from './move-report.ts';
 import { deriveMoveStatus, type MoveResult, type RegistryWrite } from './move-result.ts';
 import { renderMoveLines } from './render-move.ts';

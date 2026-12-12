@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readCurrentBranch } from '../../git/git-clone.ts';
 import { git } from '../../test-utils/git-fixture.ts';
-import { assertWritable } from '../registry.ts';
+import { assertWritable } from '../write-registry.ts';
 
 const FIXTURE = 'repos:\n  - name: alpha\n    path: ~/repos/alpha\n';
 
