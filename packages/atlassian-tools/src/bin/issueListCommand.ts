@@ -7,6 +7,7 @@ import { type LoadedProjectSpec, loadProjectSpec } from './loadProjectSpec.ts';
 import { renderIssueList } from './renderIssueList.ts';
 import { EXIT_OK, reportFailures } from './reportFailures.ts';
 import type { RunEffects } from './RunEffects.ts';
+import { readLedger } from './work-item-ledger.ts';
 
 const DEFAULT_LIMIT = 20;
 
@@ -20,8 +21,11 @@ const { defineCommand } = createCli<RunEffects>();
  */
 export const issueListCommand: Command<RunEffects> = defineCommand({
   summary: "List a project's work items, newest first",
-  description: "List a Jira project's work items, newest first, one per line: key, status, and summary.",
-  epilog: `\`open\` lists the work items outside the Done status category, \`closed\` those in it, and \`all\` both.
+  description: "List a Jira project's work items, newest first, one per line: key, status, repos, and summary.",
+  epilog: `The repos are those that \`thor-jira repo set\` recorded in the local ledger. The column is absent when none of
+the listed work items has any.
+
+\`open\` lists the work items outside the Done status category, \`closed\` those in it, and \`all\` both.
 
 The spec is optional here. When the upward search finds no \`jira-project-spec.json\`, the project, site, and
 email come from the flags and the environment alone.
@@ -48,11 +52,12 @@ Resolution orders, each stopping at the first source that supplies a value:
     reportFailures(stderr, async () => {
       const loaded = loadProjectSpec(effects, flags.spec);
       const projectKey = selectProjectKey(flags.project, loaded, effects.cwd());
+      const ledger = readLedger(effects);
 
       const request = await createSubcommandRequest(effects, flags, loaded?.spec);
       const jql = composeIssueListJql({ projectKey, state: flags.state });
       const summaries = await listIssueSummaries(request, { jql, limit: flags.limit });
-      if (summaries.length > 0) effects.write(`${renderIssueList(summaries)}\n`);
+      if (summaries.length > 0) effects.write(`${renderIssueList(summaries, ledger)}\n`);
 
       return EXIT_OK;
     }),

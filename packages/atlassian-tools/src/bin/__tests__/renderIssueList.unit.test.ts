@@ -22,6 +22,24 @@ describe(renderIssueList, () => {
     expect(renderIssueList([{ key: 'PROJ-1', status: 'Done', summary: '' }])).toBe('PROJ-1  Done');
   });
 
+  it('adds a repo column between status and summary, padded for a work item without repos', () => {
+    expect(
+      renderIssueList(
+        [
+          { key: 'PROJ-2', status: 'To Do', summary: 'Second' },
+          { key: 'PROJ-1', status: 'To Do', summary: 'First' },
+        ],
+        new Map([['PROJ-1', ['workshop', 'toolbelt']]]),
+      ),
+    ).toBe([`PROJ-2  To Do  ${' '.repeat(17)}  Second`, 'PROJ-1  To Do  workshop,toolbelt  First'].join('\n'));
+  });
+
+  it('omits the repo column when none of the listed work items has repos', () => {
+    expect(
+      renderIssueList([{ key: 'PROJ-1', status: 'Done', summary: 'First' }], new Map([['PROJ-9', ['workshop']]])),
+    ).toBe('PROJ-1  Done  First');
+  });
+
   it('renders an empty listing as an empty string', () => {
     expect(renderIssueList([])).toBe('');
   });
