@@ -12,7 +12,7 @@ export type IssueState = (typeof ISSUE_STATES)[number];
 /** The predicates of a listing, each of which contributes at most one clause. */
 export interface IssueListQuery {
   /** The keys to which the listing is held, absent when it is not held to any. It is never empty. */
-  readonly keys?: readonly string[];
+  readonly keys?: readonly string[] | undefined;
   readonly projectKey: string;
   readonly state: IssueState;
 }

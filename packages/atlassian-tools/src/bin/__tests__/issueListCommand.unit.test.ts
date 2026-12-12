@@ -4,6 +4,7 @@ import { run } from '../run.ts';
 import type { FakeResponse, FakeRoutes } from '../test-utils/createFakeRequest.ts';
 import { createRunHarness, type HarnessOptions } from '../test-utils/createRunHarness.ts';
 
+const LEDGER_FILE = '/home/.config/thor-jira/work-item-repos.json';
 const SEARCH_ROUTE = 'POST /rest/api/3/search/jql';
 const SPEC_PATH = '/repo/jira-project-spec.json';
 const STATUSES = [{ category: 'TODO', name: 'To Do' }];
@@ -79,6 +80,68 @@ describe('thor-jira issue list', () => {
 
       await expect(runSubcommand(harness, [])).resolves.toBe(2);
       expect(harness.readErrors()).toContain(`${ledgerFile} is not valid JSON`);
+      expect(harness.calls).toHaveLength(0);
+    });
+  });
+
+  describe('the repo scope', () => {
+    const ledger = {
+      [LEDGER_FILE]: JSON.stringify({
+        version: 1,
+        workItems: { 'OTHER-1': ['workshop'], 'PROJ-1': ['workshop', 'toolbelt'], 'PROJ-2': ['toolbelt'] },
+      }),
+    };
+    const origin = { '/repo': 'git@github.com:owner/workshop.git' };
+
+    it('holds the listing to the work items of the project for which the ledger records --repo', async () => {
+      const harness = createHarness({ files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY } });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(readJql(harness)).toBe(
+        'project = "PROJ" AND statusCategory != Done AND key in ("PROJ-1") ORDER BY created DESC',
+      );
+      expect(harness.readErrors()).toBe('');
+    });
+
+    it("defaults to the repo named by the working directory's origin, and says so on stderr", async () => {
+      const harness = createHarness({ files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY }, origins: origin });
+
+      await expect(runSubcommand(harness, [])).resolves.toBe(0);
+      expect(readJql(harness)).toContain('AND key in ("PROJ-1")');
+      expect(harness.readErrors()).toBe(
+        'Listing the work items recorded for workshop; pass --repo all to list every one.\n',
+      );
+    });
+
+    it('lists every work item for --repo all, even inside a repo', async () => {
+      const harness = createHarness({ files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY }, origins: origin });
+
+      await runSubcommand(harness, ['--repo', 'all']);
+
+      expect(readJql(harness)).toBe('project = "PROJ" AND statusCategory != Done ORDER BY created DESC');
+      expect(harness.readErrors()).toBe('');
+    });
+
+    it('lists every work item outside a repo', async () => {
+      const harness = createHarness({ files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY } });
+
+      await runSubcommand(harness, []);
+
+      expect(readJql(harness)).toBe('project = "PROJ" AND statusCategory != Done ORDER BY created DESC');
+    });
+
+    it('prints nothing and sends no request when the ledger records the repo for no work item of the project', async () => {
+      const harness = createHarness({ files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY } });
+
+      await expect(runSubcommand(harness, ['--repo', 'readyup'])).resolves.toBe(0);
+      expect(harness.readOutput()).toBe('');
+      expect(harness.calls).toHaveLength(0);
+    });
+
+    it.each(['', 'a b', 'a,b'])('refuses a --repo of %j as a usage error', async (repo) => {
+      const harness = createHarness();
+
+      await expect(runSubcommand(harness, [`--repo=${repo}`])).resolves.toBe(2);
       expect(harness.calls).toHaveLength(0);
     });
   });

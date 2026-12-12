@@ -1,5 +1,6 @@
 import { createCli, type Group, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
+import { assertRepoName } from './assertRepoName.ts';
 import { EXIT_NO_RESULT, EXIT_OK, reportFailures } from './reportFailures.ts';
 import type { RunEffects } from './RunEffects.ts';
 import { LEDGER_PATH, readLedger, writeLedger } from './work-item-ledger.ts';
@@ -88,13 +89,7 @@ function normalizeKey(raw: string): string {
 
 /** Refuses a name that is empty or contains whitespace or a comma, and drops repeated names. */
 function parseRepos(raw: readonly string[]): string[] {
-  for (const repo of raw) {
-    if (repo === '' || /[\s,]/.test(repo)) {
-      throw new UsageError(
-        `Invalid repo name: ${JSON.stringify(repo)}. A repo name is non-empty and contains no whitespace or commas.`,
-      );
-    }
-  }
+  for (const repo of raw) assertRepoName(repo);
 
   return [...new Set(raw)];
 }
