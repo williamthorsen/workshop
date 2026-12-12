@@ -32,6 +32,30 @@ describe('thor-jira issue list', () => {
     });
   });
 
+  describe('the repo column', () => {
+    const ledgerFile = '/home/.config/thor-jira/work-item-repos.json';
+
+    it('shows the repos that the ledger records for a listed work item', async () => {
+      const harness = createHarness();
+
+      await run(['repo', 'set', 'PROJ-1', 'workshop'], harness.effects);
+      const before = harness.readOutput().length;
+      await expect(runSubcommand(harness, [])).resolves.toBe(0);
+
+      expect(harness.readOutput().slice(before)).toBe(
+        'PROJ-2  In Progress            Second\nPROJ-1  To Do        workshop  First\n',
+      );
+    });
+
+    it('is an error, before any request, when the ledger is malformed', async () => {
+      const harness = createHarness({ files: { [SPEC_PATH]: SPEC_WITH_KEY, [ledgerFile]: '{' } });
+
+      await expect(runSubcommand(harness, [])).resolves.toBe(2);
+      expect(harness.readErrors()).toContain(`${ledgerFile} is not valid JSON`);
+      expect(harness.calls).toHaveLength(0);
+    });
+  });
+
   it('authenticates with a token stored by tb-jira under the default keychain service', async () => {
     // The service is a literal so that an upgrade which renames the library default fails here.
     const harness = createHarness({

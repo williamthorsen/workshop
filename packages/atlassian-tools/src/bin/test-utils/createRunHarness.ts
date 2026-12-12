@@ -33,7 +33,8 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     cwd = '/repo',
     env = {},
     fetchFault,
-    files = {},
+    files: initialFiles = {},
+    home = '/home',
     isTty = false,
     keystoreFault,
     prompted = '',
@@ -44,6 +45,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     unstorable,
   } = options;
 
+  const files: Record<string, string> = { ...initialFiles };
   const secrets = new Map(Object.entries(stored));
   const output: string[] = [];
   const errors: string[] = [];
@@ -103,6 +105,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
 
         return files[specPath] === undefined ? undefined : specPath;
       },
+      homeDir: () => home,
       isStdinTty: () => isTty,
       promptSecret: () => Promise.resolve(prompted),
       readStdin: () => Promise.resolve(stdin),
@@ -112,12 +115,17 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
 
         return text;
       },
+      readTextFileIfExists: (filePath) => files[filePath],
       resolveVersion: () => HARNESS_VERSION,
       write: (text) => void output.push(text),
       writeError: (text) => void errors.push(text),
+      writeTextFile: (filePath, text) => {
+        files[filePath] = text;
+      },
     },
     fetchedUrls: () => fetchedUrls,
     readErrors: () => errors.join(''),
+    readFile: (filePath) => files[filePath],
     readOutput: () => output.join(''),
     secretReads: () => secretReads,
     stored: () => Object.fromEntries(secrets),
@@ -130,8 +138,10 @@ export interface HarnessOptions {
   env?: Record<string, string | undefined>;
   /** Rejects the tenant-info read with this error, which is how an unreachable site is exercised. */
   fetchFault?: Error;
-  /** What `readTextFile` returns, keyed by path. */
+  /** What `readTextFile` and `readTextFileIfExists` return, keyed by path; `writeTextFile` adds to a copy. */
   files?: Record<string, string>;
+  /** The home directory, under which the work item ledger lives. */
+  home?: string;
   isTty?: boolean;
   /** Makes every keychain call throw, which is how an unreachable keychain is exercised. */
   keystoreFault?: string;
@@ -152,6 +162,8 @@ export interface RunHarness {
   /** Every URL with which `fetch` was called, which is the site from which the cloudId was read. */
   fetchedUrls: () => string[];
   readErrors: () => string;
+  /** Returns a file's text as the run left it, including one that the run wrote. */
+  readFile: (filePath: string) => string | undefined;
   readOutput: () => string;
   /** How many times the token itself was retrieved, which reporting a source must never do. */
   secretReads: () => number;

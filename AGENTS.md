@@ -8,7 +8,7 @@ A monorepo of open-source utilities. Currently houses `readyup`, a pre-deploymen
 
 Packages live under `packages/`:
 
-- **`atlassian-tools`**: CLI that reconciles a Jira Cloud project against a declarative spec, lists its work items, and manages the API token in the macOS keychain. Binary: `thor-jira`.
+- **`atlassian-tools`**: CLI that reconciles a Jira Cloud project against a declarative spec, lists its work items, records in a machine-local ledger the repos to which each work item belongs, and manages the API token in the macOS keychain. Binary: `thor-jira`.
 - **`aws-tools`**: CLI for AWS account chores: `ses provision-sender` creates or rotates a Vercel app's SES sending key through the `aws` and `vercel` CLIs, and its tests run fakes of both. Binary: `thor-aws`.
 - **`chrome-tools`**: CLI that launches and manages Chrome debug sessions, each on a profile and port derived from the working directory's repository and branch. macOS only. Binary: `thor-chrome`.
 - **`compositor`**: Content-agnostic engine that resolves declared content across precedence-ordered sources and plans idempotent writes to targets. Private and unreleased; no binary.

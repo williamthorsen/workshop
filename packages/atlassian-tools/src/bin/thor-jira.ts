@@ -1,6 +1,7 @@
 /* eslint n/hashbang: off -- this is the CLI entrypoint; the build prepends the hashbang. */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import process from 'node:process';
 
 import { createTokenTransport } from '@williamthorsen/toolbelt.atlassian/candidate';
@@ -8,6 +9,7 @@ import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@william
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 import { createKeychainStore, promptSecret } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import { readTextFileIfExists, writeTextFile } from './file-effects.ts';
 import { findSpecPath } from './findSpecPath.ts';
 import { PROGRAM_NAME } from './reportFailures.ts';
 import { run } from './run.ts';
@@ -23,11 +25,16 @@ process.exitCode = await run(process.argv.slice(2), {
   env: process.env,
   fetch,
   findSpecPath: (fromDir) => findSpecPath(fromDir),
+  homeDir: () => os.homedir(),
   isStdinTty: () => process.stdin.isTTY,
   promptSecret: () => promptSecret(process.stdin, process.stderr),
   readStdin: () => readStreamText(process.stdin),
   readTextFile: (filePath) => fs.readFileSync(filePath, 'utf8'),
+  readTextFileIfExists: (filePath) => readTextFileIfExists(filePath),
   resolveVersion: () => resolveSelfVersion(import.meta.url),
   write: (text) => void process.stdout.write(text),
   writeError: (text) => void process.stderr.write(text),
+  writeTextFile: (filePath, text) => {
+    writeTextFile(filePath, text);
+  },
 });

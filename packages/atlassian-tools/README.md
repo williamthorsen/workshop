@@ -2,7 +2,7 @@
 
 # @williamthorsen/atlassian-tools
 
-A CLI that reconciles a Jira Cloud project against a declarative spec, lists the project's work items, and manages the API token with which it authenticates.
+A CLI that reconciles a Jira Cloud project against a declarative spec, lists the project's work items, records the repos to which they belong, and manages the API token with which it authenticates.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -34,5 +34,14 @@ thor-jira configure-project
 ```
 
 The run is idempotent, and it exits 5 when it wrote but the project still does not match the spec.
+
+Record the repos in which a work item's work is done, and `issue list` shows them in a column between status and summary:
+
+```bash
+thor-jira repo set PROJ-123 workshop toolbelt
+thor-jira repo show PROJ-123
+```
+
+The record lives in a ledger on this machine, `~/.config/thor-jira/work-item-repos.json`, outside any repo; nothing is written to Jira.
 
 `thor-jira --help` and each command's `--help` list the flags, the order in which each value is resolved, and the exit codes.

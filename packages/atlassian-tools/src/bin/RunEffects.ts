@@ -11,12 +11,17 @@ export interface RunEffects {
   readonly fetch: typeof globalThis.fetch;
   /** Finds the consuming repo's project spec by ascending from a directory, returning `undefined` if none is found. */
   readonly findSpecPath: (fromDir: string) => string | undefined;
+  readonly homeDir: () => string;
   readonly isStdinTty: () => boolean;
   /** Reads a token from the terminal, echoing nothing and asking twice. */
   readonly promptSecret: () => Promise<string>;
   readonly readStdin: () => Promise<string>;
   readonly readTextFile: (filePath: string) => string;
+  /** Reads a text file, returning `undefined` when nothing exists at the path. */
+  readonly readTextFileIfExists: (filePath: string) => string | undefined;
   readonly resolveVersion: () => string;
   readonly write: (text: string) => void;
   readonly writeError: (text: string) => void;
+  /** Writes a text file atomically, creating its parent directory. */
+  readonly writeTextFile: (filePath: string, text: string) => void;
 }
