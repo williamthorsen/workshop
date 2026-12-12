@@ -1,0 +1,102 @@
+import { createCli, type Group, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
+
+import { EXIT_NO_RESULT, EXIT_OK, reportFailures } from './reportFailures.ts';
+import type { RunEffects } from './RunEffects.ts';
+import { LEDGER_PATH, readLedger, writeLedger } from './work-item-ledger.ts';
+
+const WORK_ITEM_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
+
+const LEDGER_EPILOG = `The ledger is ~/${LEDGER_PATH}, a file on this machine outside any repo. It is the record of
+which repos a work item's work belongs to, and nothing is written to Jira. A missing ledger is an empty one.`;
+
+const { defineCommand, defineGroup } = createCli<RunEffects>();
+
+/** The `repo set` command, which replaces the repos recorded for a work item. */
+const repoSetCommand = defineCommand({
+  summary: 'Record the repos to which a work item belongs',
+  description: "Record the repos in which a work item's work is done, replacing any that were recorded for it.",
+  epilog: `A repo is any name without whitespace or commas; the name under which the repo registry
+(~/.config/repos.yaml) lists the repo keeps the names consistent. A repo named twice is recorded once.
+
+${LEDGER_EPILOG}`,
+  operands: [
+    { name: 'key', description: 'The work item key, such as PROJ-123' },
+    { name: 'repos', description: 'The repos in which its work is done', variadic: true },
+  ],
+  run: ({ context: effects, operands, stderr }) =>
+    reportFailures(stderr, () => {
+      const key = normalizeKey(operands.key);
+      const repos = parseRepos(operands.repos);
+
+      const ledger = new Map(readLedger(effects));
+      ledger.set(key, repos);
+      writeLedger(effects, ledger);
+
+      effects.write(`Recorded ${key}: ${repos.join(', ')}.\n`);
+      return EXIT_OK;
+    }),
+});
+
+/** The `repo show` command, which prints the repos recorded for a work item. */
+const repoShowCommand = defineCommand({
+  summary: 'Print the repos recorded for a work item',
+  description: 'Print the repos recorded for a work item, one per line.',
+  epilog: `Exits 1 when no repo is recorded for the work item.
+
+${LEDGER_EPILOG}`,
+  operands: [{ name: 'key', description: 'The work item key, such as PROJ-123' }],
+  run: ({ context: effects, operands, stderr }) =>
+    reportFailures(stderr, () => {
+      const key = normalizeKey(operands.key);
+      const repos = readLedger(effects).get(key);
+
+      if (repos === undefined || repos.length === 0) {
+        effects.write(`No repo is recorded for ${key}.\n`);
+        return EXIT_NO_RESULT;
+      }
+
+      effects.write(`${repos.join('\n')}\n`);
+      return EXIT_OK;
+    }),
+});
+
+/**
+ * The `repo` command group, which records in a local ledger the repos to which each work item belongs.
+ *
+ * @internal
+ */
+export const repoGroup: Group<RunEffects> = defineGroup({
+  summary: 'Record and print the repos to which work items belong',
+  description: "Record and print, in a ledger on this machine, the repos in which each work item's work is done.",
+  epilog: LEDGER_EPILOG,
+  commands: { set: repoSetCommand, show: repoShowCommand },
+});
+
+// region | Helpers
+
+/** Upper-cases a work item key and refuses one that is not of the form `PROJ-123`. */
+function normalizeKey(raw: string): string {
+  const key = raw.toUpperCase();
+  if (!WORK_ITEM_KEY_PATTERN.test(key)) {
+    throw new UsageError(
+      `Invalid work item key: ${raw}. Expected a project key, a hyphen, and a number, such as PROJ-123.`,
+    );
+  }
+
+  return key;
+}
+
+/** Refuses a name that is empty or contains whitespace or a comma, and drops repeated names. */
+function parseRepos(raw: readonly string[]): string[] {
+  for (const repo of raw) {
+    if (repo === '' || /[\s,]/.test(repo)) {
+      throw new UsageError(
+        `Invalid repo name: ${JSON.stringify(repo)}. A repo name is non-empty and contains no whitespace or commas.`,
+      );
+    }
+  }
+
+  return [...new Set(raw)];
+}
+
+// endregion | Helpers

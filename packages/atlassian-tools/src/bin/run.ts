@@ -3,6 +3,7 @@ import { createCli, runCli } from '@williamthorsen/toolbelt.cli/candidate';
 import { authCommand } from './authCommand.ts';
 import { configureProjectCommand } from './configureProjectCommand.ts';
 import { issueGroup } from './issueGroup.ts';
+import { repoGroup } from './repoGroup.ts';
 import { PROGRAM_NAME } from './reportFailures.ts';
 import type { RunEffects } from './RunEffects.ts';
 
@@ -10,10 +11,10 @@ const { defineGroup } = createCli<RunEffects>();
 
 const ROOT = defineGroup({
   summary:
-    'Reconcile a Jira Cloud project against a declarative spec, list its work items, and manage the API token with which it authenticates.',
+    'Reconcile a Jira Cloud project against a declarative spec, list its work items, record the repos to which they belong, and manage the API token with which it authenticates.',
   epilog: `Exit codes:
   0  The command succeeded
-  1  No token is stored, nothing was there to remove, or thor-jira hit an internal error
+  1  No token is stored, nothing was there to remove, no repo is recorded, or thor-jira hit an internal error
   2  Usage or validation error
   3  The keychain could not be reached
   4  A Jira request failed, or its response could not be read
@@ -25,6 +26,7 @@ Jira Cloud and team-managed projects only.`,
     auth: authCommand,
     'configure-project': configureProjectCommand,
     issue: issueGroup,
+    repo: repoGroup,
   },
 });
 
