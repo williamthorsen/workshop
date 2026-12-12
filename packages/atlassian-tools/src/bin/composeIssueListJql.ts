@@ -11,6 +11,8 @@ export type IssueState = (typeof ISSUE_STATES)[number];
 
 /** The predicates of a listing, each of which contributes at most one clause. */
 export interface IssueListQuery {
+  /** The keys to which the listing is held, absent when it is not held to any. It is never empty. */
+  readonly keys?: readonly string[] | undefined;
   readonly projectKey: string;
   readonly state: IssueState;
 }
@@ -19,6 +21,7 @@ export interface IssueListQuery {
 const CLAUSE_BUILDERS: ReadonlyArray<(query: IssueListQuery) => string | undefined> = [
   ({ projectKey }) => `project = ${quoteJqlValue(projectKey)}`,
   ({ state }) => STATE_CLAUSES[state],
+  ({ keys }) => (keys === undefined ? undefined : `key in (${keys.map((key) => quoteJqlValue(key)).join(', ')})`),
 ];
 
 const STATE_CLAUSES: Readonly<Record<IssueState, string | undefined>> = {
@@ -33,6 +36,8 @@ const STATE_CLAUSES: Readonly<Record<IssueState, string | undefined>> = {
  * @internal
  */
 export function composeIssueListJql(query: IssueListQuery): string {
+  if (query.keys?.length === 0) throw new RangeError('A listing held to keys names at least one key.');
+
   const clauses = CLAUSE_BUILDERS.flatMap((build) => build(query) ?? []);
 
   return `${clauses.join(' AND ')} ORDER BY created DESC`;

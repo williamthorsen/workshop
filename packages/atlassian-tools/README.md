@@ -44,4 +44,6 @@ thor-jira repo show PROJ-123
 
 The record lives in a ledger on this machine, `~/.config/thor-jira/work-item-repos.json`, outside any repo; nothing is written to Jira.
 
+`issue list --repo workshop` lists only the work items for which the ledger records `workshop`, and `--repo all` lists every work item. Inside a git repo, `issue list` defaults to the repo named by the last path segment of its `origin` remote, and says so on stderr; outside a repo, or in one without `origin`, it lists every work item.
+
 `thor-jira --help` and each command's `--help` list the flags, the order in which each value is resolved, and the exit codes.
