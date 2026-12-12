@@ -18,7 +18,7 @@ catalog:
   '@williamthorsen/nmr': 2.6.0
   '@williamthorsen/readout': 0.2.0
   '@williamthorsen/toolbelt.arrays': 7.0.0
-  '@williamthorsen/toolbelt.atlassian': 0.9.4
+  '@williamthorsen/toolbelt.atlassian': 0.10.0
   '@williamthorsen/toolbelt.cli': 0.14.0
   '@williamthorsen/toolbelt.errors': 0.11.4
   '@williamthorsen/toolbelt.filesystem': 0.12.0
