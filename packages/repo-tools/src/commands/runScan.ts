@@ -1,15 +1,14 @@
 import path from 'node:path';
 
 import { expandTilde } from '../portable/paths.ts';
+import type { Registry, RegistryEntry } from '../registry/registry.ts';
 import {
   assertWritable,
   listChangedTiers,
-  type Registry,
-  type RegistryEntry,
   saveRegistry,
   writeGitHubFields,
   writeStack,
-} from '../registry/registry.ts';
+} from '../registry/write-registry.ts';
 import { detectStack } from '../stacks/stack-detection.ts';
 import {
   findUnexpandablePath,

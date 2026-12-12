@@ -1,16 +1,14 @@
 import path from 'node:path';
 
 import { expandTilde, formatDisplayPath } from '../portable/paths.ts';
+import { LOCAL_REGISTRY_PATH, parseRegistry, type TierName } from '../registry/registry.ts';
 import {
   appendEntry,
   assertWritable,
-  LOCAL_REGISTRY_PATH,
   type NewEntry,
-  parseRegistry,
   saveRegistry,
   serializeRegistry,
-  type TierName,
-} from '../registry/registry.ts';
+} from '../registry/write-registry.ts';
 import { scanClone } from './runScan.ts';
 import {
   findUnexpandablePath,

@@ -5,22 +5,24 @@ import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
 import {
-  appendEntry,
-  assertWritable,
   findPathClaimant,
-  listChangedTiers,
   parseRegistry,
   readEntryFields,
   readRegistry,
-  recordMove,
   type Registry,
+  selectEntries,
+} from '../registry.ts';
+import {
+  appendEntry,
+  assertWritable,
+  listChangedTiers,
+  recordMove,
   resolveMoveTier,
   saveRegistry,
-  selectEntries,
   serializeRegistry,
   writeGitHubFields,
   writeStack,
-} from '../registry.ts';
+} from '../write-registry.ts';
 
 const FIXTURE = `# A registry header.
 #
