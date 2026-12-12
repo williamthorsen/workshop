@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { run } from '../run.ts';
-import type { FakeRoutes } from '../test-utils/createFakeRequest.ts';
+import type { FakeResponse, FakeRoutes } from '../test-utils/createFakeRequest.ts';
 import { createRunHarness, type HarnessOptions } from '../test-utils/createRunHarness.ts';
 
 const SEARCH_ROUTE = 'POST /rest/api/3/search/jql';
@@ -25,12 +25,33 @@ describe('thor-jira issue list', () => {
     const harness = createHarness();
 
     await expect(runSubcommand(harness, [])).resolves.toBe(0);
-    expect(harness.readOutput()).toBe('PROJ-2  In Progress  Second\nPROJ-1  To Do        First\n');
+    expect(harness.readOutput()).toBe(
+      [
+        'KEY     SUMMARY  STATUS       UPDATED',
+        'PROJ-2  Second   In Progress  ~11d ago',
+        'PROJ-1  First    To Do        ~11d ago',
+        '',
+      ].join('\n'),
+    );
     expect(harness.calls[0]?.body).toStrictEqual({
       fields: ['issuelinks', 'parent', 'status', 'subtasks', 'summary', 'updated'],
       jql: 'project = "PROJ" AND statusCategory != Done ORDER BY created DESC',
       maxResults: 20,
     });
+  });
+
+  it("shows each work item's parent, open blockers, and children", async () => {
+    const harness = createHarness({ routes: { [SEARCH_ROUTE]: answerRelatedSearch } });
+
+    await expect(runSubcommand(harness, [])).resolves.toBe(0);
+    expect(harness.readOutput()).toBe(
+      [
+        'KEY       SUMMARY  STATUS       PARENT  BLOCKERS  UPDATED',
+        'PROJ-3    Third    To Do        PROJ-2  PROJ-1    ~11d ago',
+        'PROJ-2 ☂  Second   In Progress  -       -         ~11d ago',
+        '',
+      ].join('\n'),
+    );
   });
 
   describe('the repo column', () => {
@@ -44,7 +65,12 @@ describe('thor-jira issue list', () => {
       await expect(runSubcommand(harness, [])).resolves.toBe(0);
 
       expect(harness.readOutput().slice(before)).toBe(
-        'PROJ-2  In Progress            Second\nPROJ-1  To Do        workshop  First\n',
+        [
+          'KEY     SUMMARY  STATUS       REPOS     UPDATED',
+          'PROJ-2  Second   In Progress  -         ~11d ago',
+          'PROJ-1  First    To Do        workshop  ~11d ago',
+          '',
+        ].join('\n'),
       );
     });
 
@@ -247,6 +273,39 @@ describe('thor-jira issue', () => {
 });
 
 // region | Helpers
+/**
+ * Answers the search with a child, PROJ-3, blocked by an open PROJ-1 and a done PROJ-4, and its parent, PROJ-2, and
+ * answers the children search with PROJ-3.
+ */
+function answerRelatedSearch(body: unknown): FakeResponse {
+  if (readBodyJql(body)?.startsWith('parent in') === true) {
+    return { json: { issues: [{ fields: { parent: { key: 'PROJ-2' } }, key: 'PROJ-3' }] } };
+  }
+
+  return {
+    json: {
+      issues: [
+        {
+          fields: {
+            issuelinks: [buildBlockerLink('PROJ-1', 'indeterminate'), buildBlockerLink('PROJ-4', 'done')],
+            parent: { key: 'PROJ-2' },
+            status: { name: 'To Do' },
+            summary: 'Third',
+            updated: UPDATED,
+          },
+          key: 'PROJ-3',
+        },
+        { fields: { status: { name: 'In Progress' }, summary: 'Second', updated: UPDATED }, key: 'PROJ-2' },
+      ],
+    },
+  };
+}
+
+/** Builds an inward link of Jira Cloud's built-in "Blocks" type from a blocker in a status category. */
+function buildBlockerLink(key: string, category: string): unknown {
+  return { inwardIssue: { fields: { status: { statusCategory: { key: category } } }, key }, type: { id: '10000' } };
+}
+
 /**
  * Builds the search route, which returns two work items in the order in which the search lists them, and answers
  * the children search with no children.

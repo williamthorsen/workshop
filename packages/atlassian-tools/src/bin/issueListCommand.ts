@@ -57,7 +57,7 @@ Resolution orders, each stopping at the first source that supplies a value:
       const request = await createSubcommandRequest(effects, flags, loaded?.spec);
       const jql = composeIssueListJql({ projectKey, state: flags.state });
       const summaries = await listIssueSummaries(request, { jql, limit: flags.limit });
-      if (summaries.length > 0) effects.write(`${renderIssueList(summaries, ledger)}\n`);
+      if (summaries.length > 0) effects.write(`${renderIssueList(summaries, effects.now(), ledger)}\n`);
 
       return EXIT_OK;
     }),
