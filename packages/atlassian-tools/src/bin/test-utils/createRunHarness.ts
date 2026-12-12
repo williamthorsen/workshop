@@ -41,6 +41,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     isTty = false,
     keystoreFault,
     now = HARNESS_NOW,
+    origins = {},
     prompted = '',
     readOnly = false,
     routes = {},
@@ -113,6 +114,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
       isStdinTty: () => isTty,
       now: () => now,
       promptSecret: () => Promise.resolve(prompted),
+      readOriginUrl: (dir) => origins[dir],
       readStdin: () => Promise.resolve(stdin),
       readTextFile: (filePath) => {
         const text = files[filePath];
@@ -152,6 +154,8 @@ export interface HarnessOptions {
   keystoreFault?: string;
   /** The instant, in milliseconds since the epoch, at which the clock stands. */
   now?: number;
+  /** The `origin` URL of the repo containing each directory; a directory absent here is outside any repo. */
+  origins?: Record<string, string>;
   prompted?: string;
   /** Fails the run on any call that writes, which is how a dry run is held to writing nothing. */
   readOnly?: boolean;
