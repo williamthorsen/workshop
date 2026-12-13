@@ -42,6 +42,7 @@
   "dependencies": {
     "@williamthorsen/toolbelt.atlassian": "catalog:",
     "@williamthorsen/toolbelt.cli": "catalog:",
+    "@williamthorsen/toolbelt.git": "catalog:",
     "@williamthorsen/toolbelt.packaging": "catalog:",
     "@williamthorsen/toolbelt.secrets": "catalog:"
   },

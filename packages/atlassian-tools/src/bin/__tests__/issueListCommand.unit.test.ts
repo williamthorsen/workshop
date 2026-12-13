@@ -108,9 +108,7 @@ describe('thor-jira issue list', () => {
 
       await expect(runSubcommand(harness, [])).resolves.toBe(0);
       expect(readJql(harness)).toContain('AND key in ("PROJ-1")');
-      expect(harness.readErrors()).toBe(
-        'Listing the work items recorded for workshop; pass --repo all to list every one.\n',
-      );
+      expect(harness.readErrors()).toBe('Listing the work items of workshop; pass --repo all to list every one.\n');
     });
 
     it('lists every work item for --repo all, even inside a repo', async () => {
@@ -143,6 +141,153 @@ describe('thor-jira issue list', () => {
 
       await expect(runSubcommand(harness, [`--repo=${repo}`])).resolves.toBe(2);
       expect(harness.calls).toHaveLength(0);
+    });
+  });
+
+  describe('repo resolution', () => {
+    const fieldId = 'customfield_10042';
+    const operatorsRoute = 'GET /rest/api/3/jql/autocompletedata';
+    const specWithField = JSON.stringify({
+      projectKey: 'PROJ',
+      repoFieldId: fieldId,
+      site: 'spec.atlassian.net',
+      statuses: STATUSES,
+    });
+    const registry = { repos: [{ name: 'workshop', path: '~/repos/workshop' }] };
+
+    it('takes repos from the field, then the worktrees, and records them in the ledger', async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        registry,
+        routes: { [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-1': undefined, 'PROJ-2': 'toolbelt' }) },
+        worktrees: { '/home/repos/workshop': ['main', 'PROJ-1_fix'] },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'all'])).resolves.toBe(0);
+      expect(harness.readOutput()).toBe(
+        [
+          'KEY     SUMMARY  STATUS  REPOS     UPDATED',
+          'PROJ-2  PROJ-2   To Do   toolbelt  ~11d ago',
+          'PROJ-1  PROJ-1   To Do   workshop  ~11d ago',
+          '',
+        ].join('\n'),
+      );
+      expect(harness.calls[0]?.body).toMatchObject({ fields: expect.arrayContaining([fieldId]) });
+      expect(harness.readErrors()).toBe('Recorded the repos of 2 work items in the ledger.\n');
+      expect(JSON.parse(harness.readFile(LEDGER_FILE) ?? '')).toStrictEqual({
+        version: 1,
+        workItems: { 'PROJ-1': ['workshop'], 'PROJ-2': ['toolbelt'] },
+      });
+    });
+
+    it('keeps the ledger before the fallbacks, and neither reads the registry nor writes when it has every entry', async () => {
+      const harness = createHarness({
+        files: {
+          [LEDGER_FILE]: JSON.stringify({ version: 1, workItems: { 'PROJ-1': ['a'], 'PROJ-2': ['b'] } }),
+          [SPEC_PATH]: specWithField,
+        },
+        registry,
+        routes: { [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-1': 'x', 'PROJ-2': 'y' }) },
+      });
+      const before = harness.readFile(LEDGER_FILE);
+
+      await runSubcommand(harness, ['--repo', 'all']);
+
+      expect(harness.readOutput()).toContain('PROJ-2  PROJ-2   To Do   b      ~11d ago');
+      expect(harness.registryReads()).toBe(0);
+      expect(harness.readFile(LEDGER_FILE)).toBe(before);
+      expect(harness.readErrors()).toBe('');
+    });
+
+    it('still lists when the registry cannot be listed, and says so once on stderr', async () => {
+      const harness = createHarness({
+        registry: { failure: 'thor-repo is not on PATH' },
+        routes: { [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-1': undefined, 'PROJ-2': undefined }) },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'all'])).resolves.toBe(0);
+      expect(harness.readOutput()).toContain('PROJ-1');
+      expect(harness.readErrors()).toBe(
+        'Cannot list the repo registry (thor-repo is not on PATH); skipping local worktrees.\n',
+      );
+      expect(harness.readFile(LEDGER_FILE)).toBeUndefined();
+    });
+
+    it('selects the work items that the repo worktrees encode under --repo', async () => {
+      const harness = createHarness({
+        registry,
+        routes: { [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-1': undefined }) },
+        worktrees: { '/home/repos/workshop': ['PROJ-1_fix'] },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(readJql(harness)).toBe(
+        'project = "PROJ" AND statusCategory != Done AND key in ("PROJ-1") ORDER BY created DESC',
+      );
+      expect(harness.readOutput()).toContain('PROJ-1  PROJ-1   To Do   workshop');
+    });
+
+    it('ORs a = match on the field when the field supports =', async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        routes: {
+          [operatorsRoute]: answerOperators(['=', '!=', 'in']),
+          [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-2': 'workshop' }),
+        },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(readJql(harness)).toBe(
+        'project = "PROJ" AND statusCategory != Done AND cf[10042] = "workshop" ORDER BY created DESC',
+      );
+      expect(harness.readOutput()).toContain('PROJ-2  PROJ-2   To Do   workshop');
+    });
+
+    it('matches through ~ when the field lacks =, and drops a match that names another repo', async () => {
+      const harness = createHarness({
+        files: {
+          [LEDGER_FILE]: JSON.stringify({ version: 1, workItems: { 'PROJ-3': ['workshop'] } }),
+          [SPEC_PATH]: specWithField,
+        },
+        routes: {
+          [operatorsRoute]: answerOperators(['~', '!~']),
+          [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-1': 'workshop-tools', 'PROJ-2': 'workshop', 'PROJ-3': undefined }),
+        },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(readJql(harness)).toBe(
+        'project = "PROJ" AND statusCategory != Done AND (key in ("PROJ-3") OR cf[10042] ~ "workshop") ORDER BY created DESC',
+      );
+      expect(harness.readOutput()).not.toContain('PROJ-1');
+      expect(harness.readOutput()).toContain('PROJ-2');
+      expect(harness.readOutput()).toContain('PROJ-3');
+    });
+
+    it('leaves the field out of selection, with a note, when it supports neither operator', async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        routes: { [operatorsRoute]: answerOperators(['in']) },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(harness.readErrors()).toBe(
+        `The repo field ${fieldId} supports neither = nor ~; --repo does not select through it.\n`,
+      );
+      expect(harness.calls.map(({ method, path }) => `${method} ${path}`)).toStrictEqual([operatorsRoute]);
+    });
+
+    it('leaves the field out of selection, with a note naming the id, when the site does not list it', async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        routes: { [operatorsRoute]: { json: { visibleFieldNames: [] } } },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(harness.readErrors()).toBe(
+        `The repo field ${fieldId} is not listed by the site, or not visible to this account; --repo does not select through it.\n`,
+      );
+      expect(harness.calls.map(({ method, path }) => `${method} ${path}`)).toStrictEqual([operatorsRoute]);
     });
   });
 
@@ -337,6 +482,31 @@ describe('thor-jira issue', () => {
 
 // region | Helpers
 /**
+ * Builds a search route that returns a To Do work item for each key, newest first, whose repo field holds the given
+ * value, and that answers the children search with no children.
+ */
+function answerFieldSearch(fieldValues: Record<string, unknown>): (body: unknown) => FakeResponse {
+  return (body) =>
+    readBodyJql(body)?.startsWith('parent in') === true
+      ? { json: { issues: [] } }
+      : {
+          json: {
+            issues: Object.entries(fieldValues)
+              .toReversed()
+              .map(([key, value]) => ({
+                fields: { customfield_10042: value, status: { name: 'To Do' }, summary: key, updated: UPDATED },
+                key,
+              })),
+          },
+        };
+}
+
+/** Answers a JQL reference-data read with one custom field, `cf[10042]`, that supports the given operators. */
+function answerOperators(operators: readonly string[]): FakeResponse {
+  return { json: { visibleFieldNames: [{ cfid: 'cf[10042]', operators, value: 'cf[10042]' }] } };
+}
+
+/**
  * Answers the search with a child, PROJ-3, blocked by an open PROJ-1 and a done PROJ-4, and its parent, PROJ-2, and
  * answers the children search with PROJ-3.
  */
@@ -408,7 +578,7 @@ function readBodyJql(body: unknown): string | undefined {
 
 /** Reads the JQL of the first search that the run issued. */
 function readJql(harness: ReturnType<typeof createRunHarness>): string | undefined {
-  return readBodyJql(harness.calls[0]?.body);
+  return readBodyJql(harness.calls.find(({ path }) => path.startsWith('/rest/api/3/search/jql'))?.body);
 }
 
 /** Runs `issue list` through the whole command line, so that dispatch is exercised alongside it. */

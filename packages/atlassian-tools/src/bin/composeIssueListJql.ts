@@ -11,17 +11,31 @@ export type IssueState = (typeof ISSUE_STATES)[number];
 
 /** The predicates of a listing, each of which contributes at most one clause. */
 export interface IssueListQuery {
-  /** The keys to which the listing is held, absent when it is not held to any. It is never empty. */
-  readonly keys?: readonly string[] | undefined;
   readonly projectKey: string;
+  /** The predicate that holds the listing to a repo's work items, absent when the listing is not held to a repo. */
+  readonly repo?: RepoPredicate | undefined;
   readonly state: IssueState;
+}
+
+/** Selects a repo's work items by key, by the project's repo field, or by either, and never by neither. */
+export interface RepoPredicate {
+  /** The custom field, of the form `customfield_{digits}`, that names the repo, absent when none is searched. */
+  readonly field?: RepoFieldMatch | undefined;
+  readonly keys: readonly string[];
+}
+
+/** Matches a repo in a custom field through the operator that the field supports. */
+export interface RepoFieldMatch {
+  readonly fieldId: string;
+  readonly operator: '=' | '~';
+  readonly repo: string;
 }
 
 /** Builds each predicate's clause, or `undefined` when the predicate does not restrict the listing. */
 const CLAUSE_BUILDERS: ReadonlyArray<(query: IssueListQuery) => string | undefined> = [
   ({ projectKey }) => `project = ${quoteJqlValue(projectKey)}`,
   ({ state }) => STATE_CLAUSES[state],
-  ({ keys }) => (keys === undefined ? undefined : `key in (${keys.map((key) => quoteJqlValue(key)).join(', ')})`),
+  ({ repo }) => (repo === undefined ? undefined : composeRepoClause(repo)),
 ];
 
 const STATE_CLAUSES: Readonly<Record<IssueState, string | undefined>> = {
@@ -36,9 +50,26 @@ const STATE_CLAUSES: Readonly<Record<IssueState, string | undefined>> = {
  * @internal
  */
 export function composeIssueListJql(query: IssueListQuery): string {
-  if (query.keys?.length === 0) throw new RangeError('A listing held to keys names at least one key.');
+  if (query.repo !== undefined && query.repo.keys.length === 0 && query.repo.field === undefined) {
+    throw new RangeError('A listing held to a repo names at least one key or a field to search.');
+  }
 
   const clauses = CLAUSE_BUILDERS.flatMap((build) => build(query) ?? []);
 
   return `${clauses.join(' AND ')} ORDER BY created DESC`;
 }
+
+// region | Helpers
+
+/** ORs the key clause and the field clause, parenthesizing them when there are both. */
+function composeRepoClause({ field, keys }: RepoPredicate): string {
+  const clauses: string[] = [];
+  if (keys.length > 0) clauses.push(`key in (${keys.map((key) => quoteJqlValue(key)).join(', ')})`);
+  if (field !== undefined) {
+    clauses.push(`cf[${field.fieldId.slice('customfield_'.length)}] ${field.operator} ${quoteJqlValue(field.repo)}`);
+  }
+
+  return clauses.length === 1 ? clauses.join('') : `(${clauses.join(' OR ')})`;
+}
+
+// endregion | Helpers

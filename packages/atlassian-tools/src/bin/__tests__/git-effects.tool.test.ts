@@ -3,7 +3,27 @@ import { spawnSync } from 'node:child_process';
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { readOriginUrl } from '../git-effects.ts';
+import { listWorktreeBranches, readOriginUrl } from '../git-effects.ts';
+
+describe(listWorktreeBranches, () => {
+  it('lists the branch of the main worktree and of each linked one, skipping a detached worktree', () => {
+    using tree = createTempTree({ 'repo/file.txt': 'x' }, { prefix: 'atlassian-tools-' });
+    const repo = tree.resolve('repo');
+    git(repo, 'init', '--quiet', '--initial-branch=main');
+    git(repo, 'add', '.');
+    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '--message=init');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'PROJ-12_fix', tree.resolve('linked'));
+    git(repo, 'worktree', 'add', '--quiet', '--detach', tree.resolve('detached'));
+
+    expect(listWorktreeBranches(tree.resolve('linked'))).toStrictEqual(['main', 'PROJ-12_fix']);
+  });
+
+  it('returns none for a directory outside any repo', () => {
+    using tree = createTempTree({ 'plain/.keep': '' }, { prefix: 'atlassian-tools-' });
+
+    expect(listWorktreeBranches(tree.resolve('plain'))).toStrictEqual([]);
+  });
+});
 
 describe(readOriginUrl, () => {
   it("returns the origin's URL from a subdirectory of the repo", () => {
