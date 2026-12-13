@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 — 2026-12-13
+
+### 🎉 Features
+
+- Adds the `thor-jira repo set` and `thor-jira repo show` commands, which record and print the repos of a work item in a ledger on the local machine at `~/.config/thor-jira/work-item-repos.json` without writing anything to Jira. (#1068)
+- Adds a repo column between the status and summary columns of `thor-jira issue list`, which lists each work item's recorded repos and is left out when none of the listed work items has a repo. (#1068)
+- Changes `thor-jira issue list` to print a table with a header row, in which each work item shows its key, summary, status, parent, open blockers, repos, and age, and a ☂ after the key marks a work item that has children. (#1069)
+- Adds `--repo <name>` to `thor-jira issue list`, which lists only the work items for which the local ledger records that repo, and makes the repo named by the working directory's `origin` remote the default, with `--repo all` listing every work item. (#1070)
+- Fills the REPOS column of `thor-jira issue list` for a work item that the ledger lacks, from the custom field that the spec's `repoFieldId` names or else from the worktrees of the repos that `thor-repo list` reports, whose branch encodes the work item's key, and records those repos in the ledger. (#1071)
+- Extends `issue list --repo` to select work items through the repo field (by `=` when Jira supports it for the field, else by `~`) and through the local worktrees as well as the ledger, which means that a listing can contain fewer work items than `--limit`, because rows whose repos do not include the repo are dropped. (#1071)
+
 ## 0.2.6 — 2026-12-08
 
 ### ♻️ Refactoring

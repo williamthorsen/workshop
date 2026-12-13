@@ -1,5 +1,48 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-13",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `thor-jira repo set` and `thor-jira repo show` commands, which record and print the repos of a work item in a ledger on the local machine at `~/.config/thor-jira/work-item-repos.json` without writing anything to Jira. (#1068)",
+            "hash": "daac6bc90d2289d85f411b0acf01d6fa997c4ff2",
+            "entry": 1
+          },
+          {
+            "description": "Adds a repo column between the status and summary columns of `thor-jira issue list`, which lists each work item's recorded repos and is left out when none of the listed work items has a repo. (#1068)",
+            "hash": "daac6bc90d2289d85f411b0acf01d6fa997c4ff2",
+            "entry": 2
+          },
+          {
+            "description": "Changes `thor-jira issue list` to print a table with a header row, in which each work item shows its key, summary, status, parent, open blockers, repos, and age, and a ☂ after the key marks a work item that has children. (#1069)",
+            "migration": "Update a script that parses `thor-jira issue list` to skip the header row and to find each column by its header, because `thor-jira` omits each of the PARENT, BLOCKERS, and REPOS columns unless a listed work item has a value for it, prints `-` in an empty cell, and cuts a summary longer than 60 characters to end in `…`.",
+            "hash": "a8f9817387420990df752a0d28cbe58e87ff7a50",
+            "entry": 1
+          },
+          {
+            "description": "Adds `--repo <name>` to `thor-jira issue list`, which lists only the work items for which the local ledger records that repo, and makes the repo named by the working directory's `origin` remote the default, with `--repo all` listing every work item. (#1070)",
+            "hash": "96f4b1fc27b572a2c8ade8301b263f9f2922162f",
+            "entry": 1
+          },
+          {
+            "description": "Fills the REPOS column of `thor-jira issue list` for a work item that the ledger lacks, from the custom field that the spec's `repoFieldId` names or else from the worktrees of the repos that `thor-repo list` reports, whose branch encodes the work item's key, and records those repos in the ledger. (#1071)",
+            "hash": "e4f7dacbc4ad3081390aa6782086097f2c3d3cf5",
+            "entry": 1
+          },
+          {
+            "description": "Extends `issue list --repo` to select work items through the repo field (by `=` when Jira supports it for the field, else by `~`) and through the local worktrees as well as the ledger, which means that a listing can contain fewer work items than `--limit`, because rows whose repos do not include the repo are dropped. (#1071)",
+            "hash": "e4f7dacbc4ad3081390aa6782086097f2c3d3cf5",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.2.6",
     "date": "2026-12-08",
     "sections": [

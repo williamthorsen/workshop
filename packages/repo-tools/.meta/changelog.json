@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.12.1",
+    "date": "2026-12-13",
+    "sections": [
+      {
+        "title": "♻️ Refactoring",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Splits `registry/registry.ts` in `repo-tools` into `parse-tier.ts` for per-tier parsing and `write-registry.ts` for the write and save functions, with the unit tests and their shared fixtures split to match. (#1067)",
+            "hash": "97fd7c9911f4a060792422a0d43aac52872bce01",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.12.0",
     "date": "2026-12-10",
     "sections": [

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.12.1 — 2026-12-13
+
+### ♻️ Refactoring
+
+- Splits `registry/registry.ts` in `repo-tools` into `parse-tier.ts` for per-tier parsing and `write-registry.ts` for the write and save functions, with the unit tests and their shared fixtures split to match. (#1067)
+
 ## 0.12.0 — 2026-12-10
 
 ### 🎉 Features
