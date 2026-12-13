@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.13.0 — 2026-12-13
+
+### 🎉 Features
+
+- Makes `thor-repo unregistered` report on stderr each registry entry whose `repo` is not in its owner's GitHub listing, as after a rename, and exit 1 when it reports one, skipping the entries of an owner that `gh` cannot list. (#1073)
+- Adds a `staleEntries` field to the `UnregisteredResult` returned by `compareWithGitHub` and printed by `thor-repo unregistered --json`, and exports `StaleEntry`, the type of each element, which contains the entry's `repo` and, when the entry declares one, its `name`. (#1073)
+
 ## 0.12.1 — 2026-12-13
 
 ### ♻️ Refactoring
