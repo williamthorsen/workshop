@@ -11,7 +11,8 @@ import { createKeychainStore, promptSecret } from '@williamthorsen/toolbelt.secr
 
 import { readTextFileIfExists, writeTextFile } from './file-effects.ts';
 import { findSpecPath } from './findSpecPath.ts';
-import { readOriginUrl } from './git-effects.ts';
+import { listWorktreeBranches, readOriginUrl } from './git-effects.ts';
+import { listRegisteredRepos } from './registry-effects.ts';
 import { PROGRAM_NAME } from './reportFailures.ts';
 import { run } from './run.ts';
 
@@ -28,6 +29,8 @@ process.exitCode = await run(process.argv.slice(2), {
   findSpecPath: (fromDir) => findSpecPath(fromDir),
   homeDir: () => os.homedir(),
   isStdinTty: () => process.stdin.isTTY,
+  listRegisteredRepos: () => listRegisteredRepos(),
+  listWorktreeBranches: (dir) => listWorktreeBranches(dir),
   now: () => Date.now(),
   promptSecret: () => promptSecret(process.stdin, process.stderr),
   readOriginUrl: (dir) => readOriginUrl(dir),

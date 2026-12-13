@@ -1,6 +1,8 @@
 import type { JiraRequest, TokenTransportOptions } from '@williamthorsen/toolbelt.atlassian/candidate';
 import type { WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import type { RegistryListing } from './registry-effects.ts';
+
 /** The effects deferred to the entry point, which keeps every subcommand free of I/O. */
 export interface RunEffects {
   /** Builds the transport through which every Jira call is issued. */
@@ -13,6 +15,10 @@ export interface RunEffects {
   readonly findSpecPath: (fromDir: string) => string | undefined;
   readonly homeDir: () => string;
   readonly isStdinTty: () => boolean;
+  /** Lists the registered repos cloned on this machine, or the reason that they could not be listed. */
+  readonly listRegisteredRepos: () => RegistryListing;
+  /** Lists the branch checked out in each worktree of the repo containing a directory. */
+  readonly listWorktreeBranches: (dir: string) => readonly string[];
   /** Reads the current time, in milliseconds since the epoch. */
   readonly now: () => number;
   /** Reads a token from the terminal, echoing nothing and asking twice. */

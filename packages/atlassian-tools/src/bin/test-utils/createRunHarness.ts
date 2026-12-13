@@ -8,6 +8,7 @@ import {
   type WritableSecretStore,
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import type { RegistryListing } from '../registry-effects.ts';
 import type { RunEffects } from '../RunEffects.ts';
 import { createFakeRequest, type FakeCall, type FakeRoutes } from './createFakeRequest.ts';
 
@@ -44,10 +45,12 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     origins = {},
     prompted = '',
     readOnly = false,
+    registry = { repos: [] },
     routes = {},
     stdin = '',
     stored = {},
     unstorable,
+    worktrees = {},
   } = options;
 
   const files: Record<string, string> = { ...initialFiles };
@@ -60,6 +63,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
 
   const refusal = keystoreFault === undefined ? undefined : new SecretStoreError(keystoreFault);
 
+  let registryReads = 0;
   let secretReads = 0;
   const store: WritableSecretStore = {
     deleteSecret: (query) => {
@@ -112,6 +116,12 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
       },
       homeDir: () => home,
       isStdinTty: () => isTty,
+      listRegisteredRepos: () => {
+        registryReads += 1;
+
+        return registry;
+      },
+      listWorktreeBranches: (dir) => worktrees[dir] ?? [],
       now: () => now,
       promptSecret: () => Promise.resolve(prompted),
       readOriginUrl: (dir) => origins[dir],
@@ -134,6 +144,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     readErrors: () => errors.join(''),
     readFile: (filePath) => files[filePath],
     readOutput: () => output.join(''),
+    registryReads: () => registryReads,
     secretReads: () => secretReads,
     stored: () => Object.fromEntries(secrets),
     transportOptions: () => transportOptions,
@@ -159,11 +170,15 @@ export interface HarnessOptions {
   prompted?: string;
   /** Fails the run on any call that writes, which is how a dry run is held to writing nothing. */
   readOnly?: boolean;
+  /** What listing the registry returns, an empty one unless set. */
+  registry?: RegistryListing;
   routes?: FakeRoutes;
   stdin?: string;
   stored?: Record<string, string>;
   /** Makes `setSecret` raise `UnstorableSecretError`, which the keychain never sees. */
   unstorable?: string;
+  /** The branches checked out in the worktrees of the repo at each directory; a directory absent here yields none. */
+  worktrees?: Record<string, readonly string[]>;
 }
 
 export interface RunHarness {
@@ -176,6 +191,8 @@ export interface RunHarness {
   /** Returns a file's text as the run left it, including one that the run wrote. */
   readFile: (filePath: string) => string | undefined;
   readOutput: () => string;
+  /** How many times the registry was listed, which happens only when a listing needs the worktrees. */
+  registryReads: () => number;
   /** How many times the token itself was retrieved, which reporting a source must never do. */
   secretReads: () => number;
   stored: () => Record<string, string>;
