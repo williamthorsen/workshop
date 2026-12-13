@@ -1,5 +1,6 @@
 import {
   findCustomFieldOperators,
+  type IssueSummary,
   type JiraRequest,
   listIssueSummaries,
 } from '@williamthorsen/toolbelt.atlassian/candidate';
@@ -12,7 +13,7 @@ import { deriveRepoName } from './deriveRepoName.ts';
 import { type LoadedProjectSpec, loadProjectSpec } from './loadProjectSpec.ts';
 import { renderIssueList } from './renderIssueList.ts';
 import { EXIT_OK, reportFailures } from './reportFailures.ts';
-import { resolveWorkItemRepos } from './resolveWorkItemRepos.ts';
+import { type RepoSources, resolveWorkItemRepos } from './resolveWorkItemRepos.ts';
 import type { RunEffects } from './RunEffects.ts';
 import { readLedger, type WorkItemLedger, writeLedger } from './work-item-ledger.ts';
 import { buildWorktreeIndex, type WorktreeIndex } from './worktree-repos.ts';
@@ -112,15 +113,7 @@ Resolution orders, each stopping at the first source that supplies a value:
       const customFields = repoFieldId === undefined ? [] : [repoFieldId];
       const summaries = await listIssueSummaries(request, { customFields, jql, limit: flags.limit });
 
-      const { found, reposByKey } = resolveWorkItemRepos(summaries, { ledger, readWorktreeIndex, repoFieldId });
-      const rows =
-        repo === undefined ? summaries : summaries.filter(({ key }) => reposByKey.get(key)?.includes(repo) === true);
-      if (rows.length > 0) effects.write(`${renderIssueList(rows, effects.now(), reposByKey)}\n`);
-
-      if (found.size > 0) {
-        writeLedger(effects, new Map([...ledger, ...found]));
-        effects.writeError(`Recorded the repos of ${countWorkItems(found.size)} in the ledger.\n`);
-      }
+      reportListing(effects, summaries, { ledger, readWorktreeIndex, repo, repoFieldId });
 
       return EXIT_OK;
     }),
@@ -174,6 +167,27 @@ function parseRepo(value: string): string {
   assertRepoName(value);
 
   return value;
+}
+
+/**
+ * Resolves the repos of the listed work items, prints those whose repos include the repo when the listing is held
+ * to one, and records in the ledger the repos that a fallback found.
+ */
+function reportListing(
+  effects: RunEffects,
+  summaries: ReadonlyArray<IssueSummary<string>>,
+  sources: RepoSources & { readonly repo: string | undefined },
+): void {
+  const { ledger, repo } = sources;
+  const { found, reposByKey } = resolveWorkItemRepos(summaries, sources);
+  const rows =
+    repo === undefined ? summaries : summaries.filter(({ key }) => reposByKey.get(key)?.includes(repo) === true);
+  if (rows.length > 0) effects.write(`${renderIssueList(rows, effects.now(), reposByKey)}\n`);
+
+  if (found.size === 0) return;
+
+  writeLedger(effects, new Map([...ledger, ...found]));
+  effects.writeError(`Recorded the repos of ${countWorkItems(found.size)} in the ledger.\n`);
 }
 
 /**
