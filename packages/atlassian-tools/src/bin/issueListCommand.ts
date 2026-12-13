@@ -34,17 +34,25 @@ export const issueListCommand: Command<RunEffects> = defineCommand({
   description: "List a Jira project's work items, newest first, with each one's parent, open blockers, repos, and age.",
   epilog: `A key followed by ☂ marks a work item that has children. A summary longer than 60 characters is cut to end in …,
 and an empty cell reads -. BLOCKERS lists the work items that block each one and are outside the Done status
-category. REPOS lists the repos that \`thor-jira repo set\` recorded in the local ledger. Each of PARENT, BLOCKERS,
-and REPOS is absent when none of the listed work items has a value for it. UPDATED reads as an approximate age, such
-as ~2d ago, in minutes, hours, days, 30-day months, or years.
+category. REPOS lists each work item's repos, from the first of these sources that names any: the local ledger that
+\`thor-jira repo set\` writes; the custom field that the spec's \`repoFieldId\` names; the local worktrees of the
+repos that \`thor-repo list\` reports, whose checked-out branch encodes the work item's key. Repos found in the field
+or the worktrees are recorded in the ledger, and a note on stderr counts them. When \`thor-repo\` cannot list the
+registry, the worktrees are skipped, with a note on stderr. Each of PARENT, BLOCKERS, and REPOS is absent when none of
+the listed work items has a value for it. UPDATED reads as an approximate age, such as ~2d ago, in minutes, hours,
+days, 30-day months, or years.
 
 \`open\` lists the work items outside the Done status category, \`closed\` those in it, and \`all\` both.
 
---repo lists only the work items for which the ledger records that repo, and \`--repo all\` lists every work item,
-so \`all\` cannot name a repo. Without the flag, inside a git repo with an \`origin\` remote, the repo is the last
-path segment of that remote's URL, without \`.git\`, and a note on stderr names it; outside a repo, or in one
-without \`origin\`, every work item is listed. Jira refuses the search when the ledger records the repo for a
-work item that no longer exists, and its message names the key.
+--repo lists only the work items whose repos include that repo, and \`--repo all\` lists every work item, so \`all\`
+cannot name a repo. The search selects the work items for which the ledger records the repo, those that the ledger
+lacks and the repo's worktrees encode, and those whose repo field matches the repo, through \`=\` when Jira reports
+that the field supports it and else through \`~\`; a field that supports neither is not searched, with a note on
+stderr. A work item that the search selects but whose repos do not include the repo is not listed, so a listing can
+hold fewer work items than --limit. Without the flag, inside a git repo with an \`origin\` remote, the repo is the
+last path segment of that remote's URL, without \`.git\`, and a note on stderr names it; outside a repo, or in one
+without \`origin\`, every work item is listed. Jira refuses the search when the ledger records the repo for a work
+item that no longer exists, or a worktree's branch encodes such a work item, and its message names the key.
 
 The spec is optional here. When the upward search finds no \`jira-project-spec.json\`, the project, site, and
 email come from the flags and the environment alone.
@@ -83,7 +91,7 @@ Resolution orders, each stopping at the first source that supplies a value:
 
       const flagRepo = flags.repo ?? inferRepo(effects);
       if (flags.repo === undefined && flagRepo !== undefined) {
-        effects.writeError(`Listing the work items recorded for ${flagRepo}; pass --repo all to list every one.\n`);
+        effects.writeError(`Listing the work items of ${flagRepo}; pass --repo all to list every one.\n`);
       }
       const repo = flagRepo === ALL_REPOS ? undefined : flagRepo;
       const keys = repo === undefined ? [] : selectRepoKeys(ledger, readWorktreeIndex, projectKey, repo);

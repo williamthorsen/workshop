@@ -108,9 +108,7 @@ describe('thor-jira issue list', () => {
 
       await expect(runSubcommand(harness, [])).resolves.toBe(0);
       expect(readJql(harness)).toContain('AND key in ("PROJ-1")');
-      expect(harness.readErrors()).toBe(
-        'Listing the work items recorded for workshop; pass --repo all to list every one.\n',
-      );
+      expect(harness.readErrors()).toBe('Listing the work items of workshop; pass --repo all to list every one.\n');
     });
 
     it('lists every work item for --repo all, even inside a repo', async () => {
