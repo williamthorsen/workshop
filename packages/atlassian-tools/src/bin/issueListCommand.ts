@@ -48,12 +48,13 @@ days, 30-day months, or years.
 --repo lists only the work items whose repos include that repo, and \`--repo all\` lists every work item, so \`all\`
 cannot name a repo. The search selects the work items for which the ledger records the repo, those that the ledger
 lacks and the repo's worktrees encode, and those whose repo field matches the repo, through \`=\` when Jira reports
-that the field supports it and else through \`~\`; a field that supports neither is not searched, with a note on
-stderr. A work item that the search selects but whose repos do not include the repo is not listed, so a listing can
-hold fewer work items than --limit. Without the flag, inside a git repo with an \`origin\` remote, the repo is the
-last path segment of that remote's URL, without \`.git\`, and a note on stderr names it; outside a repo, or in one
-without \`origin\`, every work item is listed. Jira refuses the search when the ledger records the repo for a work
-item that no longer exists, or a worktree's branch encodes such a work item, and its message names the key.
+that the field supports it and else through \`~\`; a field that supports neither, or that Jira does not list for the
+account, is not searched, with a note on stderr that names which. A work item that the search selects but whose
+repos do not include the repo is not listed, so a listing can hold fewer work items than --limit. Without the flag,
+inside a git repo with an \`origin\` remote, the repo is the last path segment of that remote's URL, without
+\`.git\`, and a note on stderr names it; outside a repo, or in one without \`origin\`, every work item is listed.
+Jira refuses the search when the ledger records the repo for a work item that no longer exists, or a worktree's
+branch encodes such a work item, and its message names the key.
 
 The spec is optional here. When the upward search finds no \`jira-project-spec.json\`, the project, site, and
 email come from the flags and the environment alone.
@@ -201,11 +202,13 @@ async function selectFieldMatch(
   fieldId: string,
   repo: string,
 ): Promise<RepoFieldMatch | undefined> {
-  const operators = (await findCustomFieldOperators(request, fieldId)) ?? [];
-  if (operators.includes('=')) return { fieldId, operator: '=', repo };
-  if (operators.includes('~')) return { fieldId, operator: '~', repo };
+  const operators = await findCustomFieldOperators(request, fieldId);
+  if (operators?.includes('=') === true) return { fieldId, operator: '=', repo };
+  if (operators?.includes('~') === true) return { fieldId, operator: '~', repo };
 
-  effects.writeError(`The repo field ${fieldId} supports neither = nor ~; --repo does not select through it.\n`);
+  const fault =
+    operators === undefined ? 'is not listed by the site, or not visible to this account' : 'supports neither = nor ~';
+  effects.writeError(`The repo field ${fieldId} ${fault}; --repo does not select through it.\n`);
 
   return undefined;
 }

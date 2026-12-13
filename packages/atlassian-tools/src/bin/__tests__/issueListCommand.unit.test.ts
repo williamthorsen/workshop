@@ -276,6 +276,19 @@ describe('thor-jira issue list', () => {
       );
       expect(harness.calls.map(({ method, path }) => `${method} ${path}`)).toStrictEqual([operatorsRoute]);
     });
+
+    it('leaves the field out of selection, with a note naming the id, when the site does not list it', async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        routes: { [operatorsRoute]: { json: { visibleFieldNames: [] } } },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(harness.readErrors()).toBe(
+        `The repo field ${fieldId} is not listed by the site, or not visible to this account; --repo does not select through it.\n`,
+      );
+      expect(harness.calls.map(({ method, path }) => `${method} ${path}`)).toStrictEqual([operatorsRoute]);
+    });
   });
 
   it('authenticates with a token stored by tb-jira under the default keychain service', async () => {
