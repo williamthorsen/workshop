@@ -87,6 +87,17 @@ describe('unregistered', () => {
     });
   });
 
+  it('exits 1 when a stale entry is its only finding', async () => {
+    const { result } = await run(['unregistered'], {
+      registry: `${REGISTRY}  - path: ~/repos/gone\n    repo: owner/gone\n`,
+    });
+    expect(result).toStrictEqual({
+      status: 1,
+      stderr: 'thor-repo: an entry names owner/gone, which does not exist on GitHub or is not visible to gh',
+      stdout: '',
+    });
+  });
+
   it('reports an owner that cannot be listed, still reports the others, and leaves its exemptions unjudged', async () => {
     const { result } = await run(['unregistered', '--json'], {
       owners: { owner: [...REGISTERED, listed('owner/new')] },
