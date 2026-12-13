@@ -41,6 +41,7 @@ describe('unregistered', () => {
     });
     expect(JSON.parse(result.stdout)).toStrictEqual({
       failures: [],
+      staleEntries: [],
       staleExemptions: [{ problem: 'archived', reason: 'Archived.', repo: 'owner/old' }],
       unregistered: ['owner/new'],
     });
@@ -72,6 +73,7 @@ describe('unregistered', () => {
     });
     expect(JSON.parse(result.stdout)).toStrictEqual({
       failures: [{ owner: 'other', reason: 'no such owner' }],
+      staleEntries: [],
       staleExemptions: [],
       unregistered: ['owner/new'],
     });

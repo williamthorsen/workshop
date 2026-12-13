@@ -4,8 +4,8 @@ import type { StaleExemption, UnregisteredResult } from './unregistered-result.t
 
 /**
  * Lists the repos of each owner that an entry's `repo` names, once per owner regardless of case, and reports each
- * unarchived repo that no entry names and no exemption covers, each stale exemption, and each owner that cannot be
- * listed, comparing repos regardless of case.
+ * unarchived repo that no entry names and no exemption covers, each entry whose repo its owner's listing lacks, each
+ * stale exemption, and each owner that cannot be listed, comparing repos regardless of case.
  */
 export function compareWithGitHub(registry: RegistryContents, listOwnerRepos: GitHubOwnerLister): UnregisteredResult {
   const registered = new Set<string>();
@@ -19,7 +19,7 @@ export function compareWithGitHub(registry: RegistryContents, listOwnerRepos: Gi
   const exempted = new Set(registry.exempt.map(({ repo }) => repo.toLowerCase()));
 
   const listings = new Map<string, Map<string, OwnerRepo>>();
-  const result: UnregisteredResult = { failures: [], staleExemptions: [], unregistered: [] };
+  const result: UnregisteredResult = { failures: [], staleEntries: [], staleExemptions: [], unregistered: [] };
   const sortedOwners = [...owners].toSorted(([left], [right]) => compareText(left, right));
   for (const [key, owner] of sortedOwners) {
     const listing = listOwnerRepos(owner);
@@ -34,6 +34,15 @@ export function compareWithGitHub(registry: RegistryContents, listOwnerRepos: Gi
     }
   }
   result.unregistered.sort(compareText);
+
+  for (const { name, repo } of registry.entries) {
+    if (repo === undefined) continue;
+    const listing = listings.get(readOwner(repo).toLowerCase());
+    if (listing !== undefined && !listing.has(repo.toLowerCase())) result.staleEntries.push({ name, repo });
+  }
+  result.staleEntries.sort(
+    (left, right) => compareText(left.repo, right.repo) || compareText(left.name ?? '', right.name ?? ''),
+  );
 
   for (const { reason, repo } of registry.exempt) {
     const problem = classifyExemption(repo, owners, registered, listings);

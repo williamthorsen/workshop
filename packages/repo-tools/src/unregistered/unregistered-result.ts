@@ -1,3 +1,10 @@
+/** A registry entry whose `repo` its owner's GitHub listing does not contain, as after a rename or a deletion. */
+export interface StaleEntry {
+  /** The entry's `name`, absent when the entry does not declare one. */
+  name: string | undefined;
+  repo: string;
+}
+
 /** An exemption that no longer keeps a repo out of the report: why it is stale, and the reason that it states. */
 export interface StaleExemption {
   /**
@@ -13,6 +20,8 @@ export interface StaleExemption {
 export interface UnregisteredResult {
   /** The owners whose repos could not be listed, and why. */
   failures: { owner: string; reason: string }[];
+  /** The entries whose `repo` is not in its owner's listing; an owner that could not be listed contributes none. */
+  staleEntries: StaleEntry[];
   staleExemptions: StaleExemption[];
   /** The `owner/name` path of each unarchived repo that no entry names and no exemption covers. */
   unregistered: string[];
