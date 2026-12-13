@@ -8,4 +8,4 @@ export {
 } from './registry/load-registry.ts';
 export type { ExemptRepo } from './registry/parse-tier.ts';
 export { compareWithGitHub } from './unregistered/compare-with-github.ts';
-export type { StaleExemption, UnregisteredResult } from './unregistered/unregistered-result.ts';
+export type { StaleEntry, StaleExemption, UnregisteredResult } from './unregistered/unregistered-result.ts';

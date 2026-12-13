@@ -24,6 +24,7 @@ describe('the main entry', () => {
 
     expect(compareWithGitHub(registry, listOwnerRepos)).toStrictEqual({
       failures: [],
+      staleEntries: [],
       staleExemptions: [{ problem: 'archived', reason: 'Archived.', repo: 'owner/old' }],
       unregistered: ['owner/new'],
     });

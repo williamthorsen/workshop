@@ -41,6 +41,7 @@ describe('unregistered', () => {
     });
     expect(JSON.parse(result.stdout)).toStrictEqual({
       failures: [],
+      staleEntries: [],
       staleExemptions: [{ problem: 'archived', reason: 'Archived.', repo: 'owner/old' }],
       unregistered: ['owner/new'],
     });
@@ -65,6 +66,38 @@ describe('unregistered', () => {
     expect(result.status).toBe(1);
   });
 
+  it('reports each entry whose repo its owner does not list, in repo order, and exits 1', async () => {
+    const options = {
+      owners: { owner: [listed('owner/alpha'), listed('owner/beta-renamed'), listed('owner/gamma')] },
+      registry: `${REGISTRY}  - path: ~/repos/gone\n    repo: owner/gone\n`,
+    };
+    const { result } = await run(['unregistered'], options);
+    expect(result).toStrictEqual({
+      status: 1,
+      stderr: [
+        'thor-repo: entry beta names owner/beta, which does not exist on GitHub or is not visible to gh',
+        'thor-repo: an entry names owner/gone, which does not exist on GitHub or is not visible to gh',
+      ].join('\n'),
+      stdout: 'owner/beta-renamed',
+    });
+
+    const { result: jsonResult } = await run(['unregistered', '--json'], options);
+    expect(JSON.parse(jsonResult.stdout)).toMatchObject({
+      staleEntries: [{ name: 'beta', repo: 'owner/beta' }, { repo: 'owner/gone' }],
+    });
+  });
+
+  it('exits 1 when a stale entry is its only finding', async () => {
+    const { result } = await run(['unregistered'], {
+      registry: `${REGISTRY}  - path: ~/repos/gone\n    repo: owner/gone\n`,
+    });
+    expect(result).toStrictEqual({
+      status: 1,
+      stderr: 'thor-repo: an entry names owner/gone, which does not exist on GitHub or is not visible to gh',
+      stdout: '',
+    });
+  });
+
   it('reports an owner that cannot be listed, still reports the others, and leaves its exemptions unjudged', async () => {
     const { result } = await run(['unregistered', '--json'], {
       owners: { owner: [...REGISTERED, listed('owner/new')] },
@@ -72,6 +105,7 @@ describe('unregistered', () => {
     });
     expect(JSON.parse(result.stdout)).toStrictEqual({
       failures: [{ owner: 'other', reason: 'no such owner' }],
+      staleEntries: [],
       staleExemptions: [],
       unregistered: ['owner/new'],
     });
@@ -82,7 +116,7 @@ describe('unregistered', () => {
   it('lists each owner once, under the spelling of its first entry', async () => {
     // The fake lister fails for `Owner`, so a second listing would add a failure and repeat `owner/new`.
     const { result } = await run(['unregistered'], {
-      owners: { owner: [...REGISTERED, listed('owner/new')] },
+      owners: { owner: [...REGISTERED, listed('owner/DELTA'), listed('owner/new')] },
       registry: `${REGISTRY}  - name: delta\n    path: ~/repos/delta\n    repo: Owner/delta\n`,
     });
     expect(result).toStrictEqual({ status: 1, stderr: '', stdout: 'owner/new' });
