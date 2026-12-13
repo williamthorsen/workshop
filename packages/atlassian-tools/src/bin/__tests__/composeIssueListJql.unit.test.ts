@@ -20,13 +20,29 @@ describe(composeIssueListJql, () => {
   });
 
   it('holds the listing to the given keys after the status clause', () => {
-    expect(composeIssueListJql({ keys: ['PROJ-1', 'PROJ-7'], projectKey: 'PROJ', state: 'open' })).toBe(
+    expect(composeIssueListJql({ projectKey: 'PROJ', repo: { keys: ['PROJ-1', 'PROJ-7'] }, state: 'open' })).toBe(
       'project = "PROJ" AND statusCategory != Done AND key in ("PROJ-1", "PROJ-7") ORDER BY created DESC',
     );
   });
 
-  it('refuses an empty list of keys, which JQL cannot express', () => {
-    expect(() => composeIssueListJql({ keys: [], projectKey: 'PROJ', state: 'open' })).toThrow(RangeError);
+  it("ORs the keys with a match on the repo field's number", () => {
+    const field = { fieldId: 'customfield_10042', operator: '=', repo: 'workshop' } as const;
+
+    expect(composeIssueListJql({ projectKey: 'PROJ', repo: { field, keys: ['PROJ-1'] }, state: 'all' })).toBe(
+      'project = "PROJ" AND (key in ("PROJ-1") OR cf[10042] = "workshop") ORDER BY created DESC',
+    );
+  });
+
+  it('holds the listing to the repo field alone when there are no keys', () => {
+    const field = { fieldId: 'customfield_7', operator: '~', repo: 'workshop' } as const;
+
+    expect(composeIssueListJql({ projectKey: 'PROJ', repo: { field, keys: [] }, state: 'all' })).toBe(
+      'project = "PROJ" AND cf[7] ~ "workshop" ORDER BY created DESC',
+    );
+  });
+
+  it('refuses a repo predicate without keys or a field, which JQL cannot express', () => {
+    expect(() => composeIssueListJql({ projectKey: 'PROJ', repo: { keys: [] }, state: 'open' })).toThrow(RangeError);
   });
 
   it('escapes a quote or backslash in a value rather than ending the string', () => {
