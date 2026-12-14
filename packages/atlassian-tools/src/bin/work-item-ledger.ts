@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
+import { deriveRepoName } from './deriveRepoName.ts';
 import { describeError } from './reportFailures.ts';
 import type { RunEffects } from './RunEffects.ts';
 
@@ -77,7 +78,10 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
-/** Validates the parsed file's shape, naming the file and the first fault that it finds. */
+/**
+ * Validates the parsed file's shape, naming the file and the first fault that it finds. Each recorded repo reads as
+ * the name that `deriveRepoName` derives from it, and a key without any such name is left out.
+ */
 function parseLedger(value: unknown, ledgerPath: string): WorkItemLedger {
   if (!isRecord(value)) throw new UsageError(`${ledgerPath} is not a JSON object.`);
   if (value['version'] !== LEDGER_VERSION) {
@@ -91,7 +95,8 @@ function parseLedger(value: unknown, ledgerPath: string): WorkItemLedger {
     if (!isStringArray(repos)) {
       throw new UsageError(`${ledgerPath}: the entry for ${key} is not an array of repo names.`);
     }
-    ledger.set(key, repos);
+    const names = [...new Set(repos.flatMap((repo) => deriveRepoName(repo) ?? []))];
+    if (names.length > 0) ledger.set(key, names);
   }
 
   return ledger;
