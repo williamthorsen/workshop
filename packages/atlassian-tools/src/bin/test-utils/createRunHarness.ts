@@ -51,6 +51,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     stored = {},
     unstorable,
     worktrees = {},
+    writeFault,
   } = options;
 
   const files: Record<string, string> = { ...initialFiles };
@@ -137,6 +138,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
       write: (text) => void output.push(text),
       writeError: (text) => void errors.push(text),
       writeTextFile: (filePath, text) => {
+        if (writeFault !== undefined) throw writeFault;
         files[filePath] = text;
       },
     },
@@ -179,6 +181,8 @@ export interface HarnessOptions {
   unstorable?: string;
   /** The branches checked out in the worktrees of the repo at each directory; a directory absent here yields none. */
   worktrees?: Record<string, readonly string[]>;
+  /** Makes `writeTextFile` throw this error, which is how a ledger that cannot be written is exercised. */
+  writeFault?: Error;
 }
 
 export interface RunHarness {

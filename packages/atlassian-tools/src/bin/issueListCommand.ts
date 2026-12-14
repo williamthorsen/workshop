@@ -12,7 +12,7 @@ import { createSubcommandRequest, CREDENTIAL_OPTIONS } from './createSubcommandR
 import { deriveRepoName } from './deriveRepoName.ts';
 import { type LoadedProjectSpec, loadProjectSpec } from './loadProjectSpec.ts';
 import { renderIssueList } from './renderIssueList.ts';
-import { EXIT_OK, reportFailures } from './reportFailures.ts';
+import { describeError, EXIT_OK, reportFailures } from './reportFailures.ts';
 import { type RepoSources, resolveWorkItemRepos } from './resolveWorkItemRepos.ts';
 import type { RunEffects } from './RunEffects.ts';
 import { readLedger, type WorkItemLedger, writeLedger } from './work-item-ledger.ts';
@@ -38,10 +38,10 @@ and an empty cell reads -. BLOCKERS lists the work items that block each one and
 category. REPOS lists each work item's repos, from the first of these sources that names any: the local ledger that
 \`thor-jira repo set\` writes; the custom field that the spec's \`repoFieldId\` names; the local worktrees of the
 repos that \`thor-repo list\` reports, whose checked-out branch encodes the work item's key. Repos found in the field
-or the worktrees are recorded in the ledger, and a note on stderr counts them. When \`thor-repo\` cannot list the
-registry, the worktrees are skipped, with a note on stderr. Each of PARENT, BLOCKERS, and REPOS is absent when none of
-the listed work items has a value for it. UPDATED reads as an approximate age, such as ~2d ago, in minutes, hours,
-days, 30-day months, or years.
+or the worktrees are recorded in the ledger, and a note on stderr counts them; when the ledger cannot be written, the
+note says so and why, and the listing still exits 0. When \`thor-repo\` cannot list the registry, the worktrees are
+skipped, with a note on stderr. Each of PARENT, BLOCKERS, and REPOS is absent when none of the listed work items has a
+value for it. UPDATED reads as an approximate age, such as ~2d ago, in minutes, hours, days, 30-day months, or years.
 
 \`open\` lists the work items outside the Done status category, \`closed\` those in it, and \`all\` both.
 
@@ -172,7 +172,8 @@ function parseRepo(value: string): string {
 
 /**
  * Resolves the repos of the listed work items, prints those whose repos include the repo when the listing is held
- * to one, and records in the ledger the repos that a fallback found.
+ * to one, and records in the ledger the repos that a fallback found. A ledger that cannot be written leaves the
+ * listing intact, with a note on stderr.
  */
 function reportListing(
   effects: RunEffects,
@@ -187,7 +188,15 @@ function reportListing(
 
   if (found.size === 0) return;
 
-  writeLedger(effects, new Map([...ledger, ...found]));
+  try {
+    writeLedger(effects, new Map([...ledger, ...found]));
+  } catch (error) {
+    const reason = describeError(error);
+    effects.writeError(
+      `Cannot record the repos of ${countWorkItems(found.size)} in the ledger (${reason}); the listing is complete.\n`,
+    );
+    return;
+  }
   effects.writeError(`Recorded the repos of ${countWorkItems(found.size)} in the ledger.\n`);
 }
 
