@@ -44,14 +44,18 @@ export function buildWorktreeIndex(
   return { index };
 }
 
-// region | Helpers
-
-/** Resolves a path written with a leading `~` against the home directory. */
-function expandHome(filePath: string, homeDir: string): string {
+/**
+ * Resolves a path written with a leading `~` against the home directory.
+ *
+ * @internal
+ */
+export function expandHome(filePath: string, homeDir: string): string {
   if (filePath === '~') return homeDir;
 
   return filePath.startsWith('~/') ? path.join(homeDir, filePath.slice(2)) : filePath;
 }
+
+// region | Helpers
 
 /** Reports whether a project key has the form that a branch can encode, which `findBranchTicketRef` requires. */
 function isBranchKey(projectKey: string): boolean {

@@ -24,11 +24,15 @@ export interface RepoPredicate {
   readonly keys: readonly string[];
 }
 
-/** Matches a repo in a custom field through the operator that the field supports. */
+/**
+ * Matches a repo in a custom field through the operator that the field supports: `in` against every value at once,
+ * and `=` or `~` against each value in turn.
+ */
 export interface RepoFieldMatch {
   readonly fieldId: string;
-  readonly operator: '=' | '~';
-  readonly repo: string;
+  readonly operator: '=' | '~' | 'in';
+  /** The values to match, at least one. */
+  readonly values: readonly string[];
 }
 
 /** Builds each predicate's clause, or `undefined` when the predicate does not restrict the listing. */
@@ -61,14 +65,25 @@ export function composeIssueListJql(query: IssueListQuery): string {
 
 // region | Helpers
 
+/** Composes the clause that matches the field's values, ORing one comparison per value unless the operator is `in`. */
+function composeFieldClause({ fieldId, operator, values }: RepoFieldMatch): string {
+  const field = `cf[${fieldId.slice('customfield_'.length)}]`;
+  if (operator === 'in') return `${field} in (${values.map((value) => quoteJqlValue(value)).join(', ')})`;
+
+  return joinAlternatives(values.map((value) => `${field} ${operator} ${quoteJqlValue(value)}`));
+}
+
 /** ORs the key clause and the field clause, parenthesizing them when there are both. */
 function composeRepoClause({ field, keys }: RepoPredicate): string {
   const clauses: string[] = [];
   if (keys.length > 0) clauses.push(`key in (${keys.map((key) => quoteJqlValue(key)).join(', ')})`);
-  if (field !== undefined) {
-    clauses.push(`cf[${field.fieldId.slice('customfield_'.length)}] ${field.operator} ${quoteJqlValue(field.repo)}`);
-  }
+  if (field !== undefined) clauses.push(composeFieldClause(field));
 
+  return joinAlternatives(clauses);
+}
+
+/** ORs clauses, parenthesizing them when there are several. */
+function joinAlternatives(clauses: readonly string[]): string {
   return clauses.length === 1 ? clauses.join('') : `(${clauses.join(' OR ')})`;
 }
 

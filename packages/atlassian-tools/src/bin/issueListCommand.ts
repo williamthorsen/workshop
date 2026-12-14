@@ -8,6 +8,7 @@ import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cl
 
 import { assertRepoName } from './assertRepoName.ts';
 import { composeIssueListJql, ISSUE_STATES, type RepoFieldMatch } from './composeIssueListJql.ts';
+import { composeRepoUrls } from './composeRepoUrls.ts';
 import { createSubcommandRequest, CREDENTIAL_OPTIONS } from './createSubcommandRequest.ts';
 import { deriveRepoName } from './deriveRepoName.ts';
 import { type LoadedProjectSpec, loadProjectSpec } from './loadProjectSpec.ts';
@@ -16,11 +17,17 @@ import { describeError, EXIT_OK, reportFailures } from './reportFailures.ts';
 import { type RepoSources, resolveWorkItemRepos } from './resolveWorkItemRepos.ts';
 import type { RunEffects } from './RunEffects.ts';
 import { readLedger, type WorkItemLedger, writeLedger } from './work-item-ledger.ts';
-import { buildWorktreeIndex, type WorktreeIndex } from './worktree-repos.ts';
+import { buildWorktreeIndex, expandHome, type WorktreeIndex } from './worktree-repos.ts';
 
 const ALL_REPOS = 'all';
 
 const DEFAULT_LIMIT = 20;
+
+/** A remote's URL with the repo name that it derives. */
+interface RemoteOrigin {
+  readonly name: string;
+  readonly url: string;
+}
 
 const { defineCommand } = createCli<RunEffects>();
 
@@ -46,15 +53,18 @@ value for it. UPDATED reads as an approximate age, such as ~2d ago, in minutes, 
 \`open\` lists the work items outside the Done status category, \`closed\` those in it, and \`all\` both.
 
 --repo lists only the work items whose repos include that repo, and \`--repo all\` lists every work item, so \`all\`
-cannot name a repo. The search selects the work items for which the ledger records the repo, those that the ledger
-lacks and the repo's worktrees encode, and those whose repo field matches the repo, through \`=\` when Jira reports
-that the field supports it and else through \`~\`; a field that supports neither, or that Jira does not list for the
-account, is not searched, with a note on stderr that names which. A work item that the search selects but whose
-repos do not include the repo is not listed, so a listing can hold fewer work items than --limit. Without the flag,
-inside a git repo with an \`origin\` remote, the repo is the last path segment of that remote's URL, without
-\`.git\`, and a note on stderr names it; outside a repo, or in one without \`origin\`, every work item is listed.
-Jira refuses the search when the ledger records the repo for a work item that no longer exists, or a worktree's
-branch encodes such a work item, and its message names the key.
+cannot name a repo. The repo field may hold repo names or repo URLs (https or SSH, with or without \`.git\`), and a
+URL reads as its last path segment, as for \`origin\`. The search selects the work items for which the ledger records
+the repo, those that the ledger lacks and the repo's worktrees encode, and those whose repo field matches the repo:
+through \`~\` on its name when Jira reports that the field supports \`~\`, and else, when the field supports \`=\`,
+through \`in\` or \`=\` on the https URLs of the repo's \`origin\`, read in the working directory when it is that
+repo and in each registered clone of that name. A field that supports neither, that Jira does not list for the
+account, or for whose repo no URL is known is not searched, with a note on stderr that names which. A work item that
+the search selects but whose repos do not include the repo is not listed, so a listing can hold fewer work items than
+--limit. Without the flag, inside a git repo with an \`origin\` remote, the repo is the last path segment of that
+remote's URL, without \`.git\`, and a note on stderr names it; outside a repo, or in one without \`origin\`, every
+work item is listed. Jira refuses the search when the ledger records the repo for a work item that no longer exists,
+or a worktree's branch encodes such a work item, and its message names the key.
 
 The spec is optional here. When the upward search finds no \`jira-project-spec.json\`, the project, site, and
 email come from the flags and the environment alone.
@@ -83,15 +93,17 @@ Resolution orders, each stopping at the first source that supplies a value:
     },
     state: { type: 'string', description: 'Which work items to list', choices: ISSUE_STATES, default: 'open' },
   },
-  run: ({ context: effects, flags, stderr }) =>
+  run: ({ context, flags, stderr }) =>
     reportFailures(stderr, async () => {
+      const effects = shareRegistryListing(context);
       const loaded = loadProjectSpec(effects, flags.spec);
       const projectKey = selectProjectKey(flags.project, loaded, effects.cwd());
       const ledger = readLedger(effects);
       const repoFieldId = loaded?.spec.repoFieldId;
       const readWorktreeIndex = createWorktreeIndexReader(effects, projectKey);
 
-      const flagRepo = flags.repo ?? inferRepo(effects);
+      const origin = readWorkingOrigin(effects);
+      const flagRepo = flags.repo ?? origin?.name;
       if (flags.repo === undefined && flagRepo !== undefined) {
         effects.writeError(`Listing the work items of ${flagRepo}; pass --repo all to list every one.\n`);
       }
@@ -103,7 +115,7 @@ Resolution orders, each stopping at the first source that supplies a value:
       const field =
         repo === undefined || repoFieldId === undefined
           ? undefined
-          : await selectFieldMatch(effects, request, repoFieldId, repo);
+          : await selectFieldMatch(effects, request, repoFieldId, repo, () => collectRepoUrls(effects, repo, origin));
       if (repo !== undefined && keys.length === 0 && field === undefined) return EXIT_OK;
 
       const jql = composeIssueListJql({
@@ -121,6 +133,25 @@ Resolution orders, each stopping at the first source that supplies a value:
 });
 
 // region | Helpers
+
+/**
+ * Collects the URLs that a URL field may hold for the repo, from the working directory's `origin` when it names the
+ * repo, then from the `origin` of each registered clone of that name.
+ */
+function collectRepoUrls(effects: RunEffects, repo: string, origin: RemoteOrigin | undefined): string[] {
+  const remotes = origin?.name === repo ? [origin.url] : [];
+  const listing = effects.listRegisteredRepos();
+  if ('repos' in listing) {
+    for (const registered of listing.repos) {
+      if (registered.name !== repo) continue;
+
+      const url = effects.readOriginUrl(expandHome(registered.path, effects.homeDir()));
+      if (url !== undefined) remotes.push(url);
+    }
+  }
+
+  return [...new Set(remotes.flatMap((url) => composeRepoUrls(url)))];
+}
 
 /** Names a count of work items, in the singular for one. */
 function countWorkItems(count: number): string {
@@ -149,13 +180,6 @@ function createWorktreeIndexReader(effects: RunEffects, projectKey: string): () 
   };
 }
 
-/** Names the repo of the working directory from its `origin` remote, or `undefined` when it has none. */
-function inferRepo(effects: RunEffects): string | undefined {
-  const url = effects.readOriginUrl(effects.cwd());
-
-  return url === undefined ? undefined : deriveRepoName(url);
-}
-
 /** Reads `--limit`, which is a positive integer written in decimal digits. */
 function parseLimit(value: string): number {
   if (!/^[1-9]\d*$/.test(value)) throw new Error('--limit takes a positive integer.');
@@ -168,6 +192,17 @@ function parseRepo(value: string): string {
   assertRepoName(value);
 
   return value;
+}
+
+/**
+ * Reads the working directory's `origin` remote with the repo name that it derives, or `undefined` when there is no
+ * `origin` or it does not derive a name.
+ */
+function readWorkingOrigin(effects: RunEffects): RemoteOrigin | undefined {
+  const url = effects.readOriginUrl(effects.cwd());
+  const name = url === undefined ? undefined : deriveRepoName(url);
+
+  return url === undefined || name === undefined ? undefined : { name, url };
 }
 
 /**
@@ -201,19 +236,30 @@ function reportListing(
 }
 
 /**
- * Chooses the operator through which the search matches the repo in the repo field: `=` when Jira reports that the
- * field supports it, else `~`. A field that supports neither, or that the site does not list, is left out of the
- * search, with a note on stderr.
+ * Chooses how the search matches the repo in the repo field: through `~` on its name when Jira reports that the
+ * field supports `~`, else through `in`, or else `=`, on the URLs that the repo's remotes compose, since a field
+ * without `~` matches only a whole value. A field that supports neither `~` nor `=`, that the site does not list, or
+ * for whose repo no URL is known is left out of the search, with a note on stderr.
  */
 async function selectFieldMatch(
   effects: RunEffects,
   request: JiraRequest,
   fieldId: string,
   repo: string,
+  readRepoUrls: () => readonly string[],
 ): Promise<RepoFieldMatch | undefined> {
   const operators = await findCustomFieldOperators(request, fieldId);
-  if (operators?.includes('=') === true) return { fieldId, operator: '=', repo };
-  if (operators?.includes('~') === true) return { fieldId, operator: '~', repo };
+  if (operators?.includes('~') === true) return { fieldId, operator: '~', values: [repo] };
+
+  if (operators?.includes('=') === true) {
+    const values = readRepoUrls();
+    if (values.length > 0) return { fieldId, operator: operators.includes('in') ? 'in' : '=', values };
+
+    effects.writeError(
+      `The repo field ${fieldId} supports = but not ~, and no origin URL is known for ${repo} in the working directory or the repo registry; --repo does not select through it.\n`,
+    );
+    return undefined;
+  }
 
   const fault =
     operators === undefined ? 'is not listed by the site, or not visible to this account' : 'supports neither = nor ~';
@@ -250,6 +296,23 @@ function selectRepoKeys(
   const encoded = [...readWorktreeIndex()].filter(([key, repos]) => !ledger.has(key) && repos.includes(repo));
 
   return [...recorded, ...encoded].map(([key]) => key);
+}
+
+/**
+ * Returns effects whose registry listing is read once and shared by the worktree index and the URL lookup, so a
+ * registry that cannot be listed is reported once.
+ */
+function shareRegistryListing(effects: RunEffects): RunEffects {
+  let listing: ReturnType<RunEffects['listRegisteredRepos']> | undefined;
+
+  return {
+    ...effects,
+    listRegisteredRepos: () => {
+      listing ??= effects.listRegisteredRepos();
+
+      return listing;
+    },
+  };
 }
 
 // endregion | Helpers

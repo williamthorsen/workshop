@@ -28,6 +28,17 @@ describe(readLedger, () => {
     );
   });
 
+  it('reads a recorded repo URL as its last path segment, and drops a key without any repo name', () => {
+    const text = JSON.stringify({
+      version: 1,
+      workItems: { 'PROJ-1': ['https://bitbucket.org/acme/workshop.git', 'workshop'], 'PROJ-2': ['/'] },
+    });
+
+    expect(readLedger(createRunHarness({ files: { [LEDGER_FILE]: text } }).effects)).toStrictEqual(
+      new Map([['PROJ-1', ['workshop']]]),
+    );
+  });
+
   it.each([
     ['is not JSON', '{', `${LEDGER_FILE} is not valid JSON`],
     ['is not an object', '[]', `${LEDGER_FILE} is not a JSON object.`],

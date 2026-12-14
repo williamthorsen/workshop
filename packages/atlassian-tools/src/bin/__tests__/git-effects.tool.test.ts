@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listWorktreeBranches, readOriginUrl } from '../git-effects.ts';
 
@@ -26,6 +26,12 @@ describe(listWorktreeBranches, () => {
 });
 
 describe(readOriginUrl, () => {
+  // Keep the developer's git config, such as a `url.<base>.insteadOf` rewrite, from changing the URL that git reports.
+  beforeEach(() => {
+    vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+  });
+
   it("returns the origin's URL from a subdirectory of the repo", () => {
     using tree = createTempTree({ 'repo/src/.keep': '' }, { prefix: 'atlassian-tools-' });
     git(tree.resolve('repo'), 'init', '--quiet');
