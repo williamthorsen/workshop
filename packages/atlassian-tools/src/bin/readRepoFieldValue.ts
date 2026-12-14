@@ -1,14 +1,18 @@
 import { isRepoName } from './assertRepoName.ts';
+import { deriveRepoName } from './deriveRepoName.ts';
 
 /**
  * Reads the repo names from a custom field's value: A string splits on whitespace and commas, a select option
- * yields its `value`, and an array yields what each of its elements yields. A name that is not a repo name, a
- * repeated name, and a value of any other shape yield nothing.
+ * yields its `value`, and an array yields what each of its elements yields. Each candidate reads as the name that
+ * `deriveRepoName` derives from it, so a repo URL yields its last path segment and a bare name yields itself. A
+ * candidate that does not derive a repo name, a repeated name, and a value of any other shape yield nothing.
  *
  * @internal
  */
 export function readRepoFieldValue(value: unknown): string[] {
-  return [...new Set(readNames(value).filter((name) => isRepoName(name)))];
+  const names = readNames(value).flatMap((candidate) => deriveRepoName(candidate) ?? []);
+
+  return [...new Set(names.filter((name) => isRepoName(name)))];
 }
 
 // region | Helpers

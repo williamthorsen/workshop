@@ -12,6 +12,21 @@ describe(readRepoFieldValue, () => {
     expect(readRepoFieldValue(value)).toStrictEqual(expected);
   });
 
+  it.each([
+    ['an https URL', 'https://bitbucket.org/acme/workshop'],
+    ['an https URL ending in .git', 'https://bitbucket.org/acme/workshop.git'],
+    ['an https URL with a trailing slash', 'https://bitbucket.org/acme/workshop/'],
+    ['an SSH URL', 'git@bitbucket.org:acme/workshop.git'],
+    ['an ssh:// URL', 'ssh://git@bitbucket.org/acme/workshop'],
+    ['a URL in a select option', { value: 'https://bitbucket.org/acme/workshop' }],
+  ])('reads %s as its last path segment', (_label, value) => {
+    expect(readRepoFieldValue(value)).toStrictEqual(['workshop']);
+  });
+
+  it('reads a URL and its bare name as one name', () => {
+    expect(readRepoFieldValue('https://bitbucket.org/acme/workshop workshop')).toStrictEqual(['workshop']);
+  });
+
   it('drops repeated names', () => {
     expect(readRepoFieldValue(['workshop', 'workshop, toolbelt'])).toStrictEqual(['workshop', 'toolbelt']);
   });
