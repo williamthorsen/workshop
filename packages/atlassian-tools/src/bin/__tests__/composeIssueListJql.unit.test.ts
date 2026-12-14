@@ -26,7 +26,7 @@ describe(composeIssueListJql, () => {
   });
 
   it("ORs the keys with a match on the repo field's number", () => {
-    const field = { fieldId: 'customfield_10042', operator: '=', repo: 'workshop' } as const;
+    const field = { fieldId: 'customfield_10042', operator: '=', values: ['workshop'] } as const;
 
     expect(composeIssueListJql({ projectKey: 'PROJ', repo: { field, keys: ['PROJ-1'] }, state: 'all' })).toBe(
       'project = "PROJ" AND (key in ("PROJ-1") OR cf[10042] = "workshop") ORDER BY created DESC',
@@ -34,10 +34,26 @@ describe(composeIssueListJql, () => {
   });
 
   it('holds the listing to the repo field alone when there are no keys', () => {
-    const field = { fieldId: 'customfield_7', operator: '~', repo: 'workshop' } as const;
+    const field = { fieldId: 'customfield_7', operator: '~', values: ['workshop'] } as const;
 
     expect(composeIssueListJql({ projectKey: 'PROJ', repo: { field, keys: [] }, state: 'all' })).toBe(
       'project = "PROJ" AND cf[7] ~ "workshop" ORDER BY created DESC',
+    );
+  });
+
+  it('matches every value at once through in', () => {
+    const field = { fieldId: 'customfield_7', operator: 'in', values: ['https://h/w/r', 'https://h/w/r.git'] } as const;
+
+    expect(composeIssueListJql({ projectKey: 'PROJ', repo: { field, keys: ['PROJ-1'] }, state: 'all' })).toBe(
+      'project = "PROJ" AND (key in ("PROJ-1") OR cf[7] in ("https://h/w/r", "https://h/w/r.git")) ORDER BY created DESC',
+    );
+  });
+
+  it('ORs one = comparison per value, parenthesized inside the key-or-field clause', () => {
+    const field = { fieldId: 'customfield_7', operator: '=', values: ['https://h/w/r', 'https://h/w/r.git'] } as const;
+
+    expect(composeIssueListJql({ projectKey: 'PROJ', repo: { field, keys: ['PROJ-1'] }, state: 'all' })).toBe(
+      'project = "PROJ" AND (key in ("PROJ-1") OR (cf[7] = "https://h/w/r" OR cf[7] = "https://h/w/r.git")) ORDER BY created DESC',
     );
   });
 

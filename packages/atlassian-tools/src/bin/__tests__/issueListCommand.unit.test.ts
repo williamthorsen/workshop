@@ -241,20 +241,72 @@ describe('thor-jira issue list', () => {
       expect(harness.readOutput()).toContain('PROJ-1  PROJ-1   To Do   workshop');
     });
 
-    it('ORs a = match on the field when the field supports =', async () => {
+    it("matches a field that supports = through in on the URLs of the working directory's origin", async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        origins: { '/repo': 'git@bitbucket.org:acme/workshop.git' },
+        routes: {
+          [operatorsRoute]: answerOperators(['=', '!=', 'in']),
+          [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-2': 'https://bitbucket.org/acme/workshop' }),
+        },
+      });
+
+      await expect(runSubcommand(harness, [])).resolves.toBe(0);
+      expect(readJql(harness)).toBe(
+        'project = "PROJ" AND statusCategory != Done AND cf[10042] in ("https://bitbucket.org/acme/workshop", "https://bitbucket.org/acme/workshop.git") ORDER BY created DESC',
+      );
+      expect(harness.readOutput()).toContain('PROJ-2  PROJ-2   To Do   workshop');
+      expect(JSON.parse(harness.readFile(LEDGER_FILE) ?? '')).toStrictEqual({
+        version: 1,
+        workItems: { 'PROJ-2': ['workshop'] },
+      });
+    });
+
+    it("ORs = matches on the URLs of a registered clone's origin, reading the registry once", async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        origins: { '/home/repos/workshop': 'https://bitbucket.org/acme/workshop.git' },
+        registry,
+        routes: {
+          [operatorsRoute]: answerOperators(['=', '!=']),
+          [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-2': 'https://bitbucket.org/acme/workshop.git' }),
+        },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(readJql(harness)).toBe(
+        'project = "PROJ" AND statusCategory != Done AND (cf[10042] = "https://bitbucket.org/acme/workshop" OR cf[10042] = "https://bitbucket.org/acme/workshop.git") ORDER BY created DESC',
+      );
+      expect(harness.readOutput()).toContain('PROJ-2  PROJ-2   To Do   workshop');
+      expect(harness.registryReads()).toBe(1);
+    });
+
+    it('leaves a field that supports = out of selection, with a note, when no URL is known for the repo', async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        routes: { [operatorsRoute]: answerOperators(['=', '!=', 'in']) },
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
+      expect(harness.readErrors()).toBe(
+        `The repo field ${fieldId} supports only =, and no origin URL is known for workshop in the working directory or the repo registry; --repo does not select through it.\n`,
+      );
+      expect(harness.calls.map(({ method, path }) => `${method} ${path}`)).toStrictEqual([operatorsRoute]);
+    });
+
+    it('matches through ~ on the name when the field supports both ~ and =', async () => {
       const harness = createHarness({
         files: { [SPEC_PATH]: specWithField },
         routes: {
-          [operatorsRoute]: answerOperators(['=', '!=', 'in']),
+          [operatorsRoute]: answerOperators(['=', '~']),
           [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-2': 'workshop' }),
         },
       });
 
       await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
       expect(readJql(harness)).toBe(
-        'project = "PROJ" AND statusCategory != Done AND cf[10042] = "workshop" ORDER BY created DESC',
+        'project = "PROJ" AND statusCategory != Done AND cf[10042] ~ "workshop" ORDER BY created DESC',
       );
-      expect(harness.readOutput()).toContain('PROJ-2  PROJ-2   To Do   workshop');
     });
 
     it('matches through ~ when the field lacks =, and drops a match that names another repo', async () => {
