@@ -180,17 +180,6 @@ function createWorktreeIndexReader(effects: RunEffects, projectKey: string): () 
   };
 }
 
-/**
- * Reads the working directory's `origin` remote with the repo name that it derives, or `undefined` when there is no
- * `origin` or it does not derive a name.
- */
-function readWorkingOrigin(effects: RunEffects): RemoteOrigin | undefined {
-  const url = effects.readOriginUrl(effects.cwd());
-  const name = url === undefined ? undefined : deriveRepoName(url);
-
-  return url === undefined || name === undefined ? undefined : { name, url };
-}
-
 /** Reads `--limit`, which is a positive integer written in decimal digits. */
 function parseLimit(value: string): number {
   if (!/^[1-9]\d*$/.test(value)) throw new Error('--limit takes a positive integer.');
@@ -203,6 +192,17 @@ function parseRepo(value: string): string {
   assertRepoName(value);
 
   return value;
+}
+
+/**
+ * Reads the working directory's `origin` remote with the repo name that it derives, or `undefined` when there is no
+ * `origin` or it does not derive a name.
+ */
+function readWorkingOrigin(effects: RunEffects): RemoteOrigin | undefined {
+  const url = effects.readOriginUrl(effects.cwd());
+  const name = url === undefined ? undefined : deriveRepoName(url);
+
+  return url === undefined || name === undefined ? undefined : { name, url };
 }
 
 /**
@@ -282,23 +282,6 @@ function selectProjectKey(flag: string | undefined, loaded: LoadedProjectSpec | 
 }
 
 /**
- * Returns effects whose registry listing is read once and shared by the worktree index and the URL lookup, so a
- * registry that cannot be listed is reported once.
- */
-function shareRegistryListing(effects: RunEffects): RunEffects {
-  let listing: ReturnType<RunEffects['listRegisteredRepos']> | undefined;
-
-  return {
-    ...effects,
-    listRegisteredRepos: () => {
-      listing ??= effects.listRegisteredRepos();
-
-      return listing;
-    },
-  };
-}
-
-/**
  * Selects the keys of the project's work items for which the ledger records the repo, and those that the ledger
  * lacks and the repo's worktrees encode.
  */
@@ -313,6 +296,23 @@ function selectRepoKeys(
   const encoded = [...readWorktreeIndex()].filter(([key, repos]) => !ledger.has(key) && repos.includes(repo));
 
   return [...recorded, ...encoded].map(([key]) => key);
+}
+
+/**
+ * Returns effects whose registry listing is read once and shared by the worktree index and the URL lookup, so a
+ * registry that cannot be listed is reported once.
+ */
+function shareRegistryListing(effects: RunEffects): RunEffects {
+  let listing: ReturnType<RunEffects['listRegisteredRepos']> | undefined;
+
+  return {
+    ...effects,
+    listRegisteredRepos: () => {
+      listing ??= effects.listRegisteredRepos();
+
+      return listing;
+    },
+  };
 }
 
 // endregion | Helpers

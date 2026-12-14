@@ -6,6 +6,7 @@ describe(composeRepoUrls, () => {
   it.each([
     ['an https URL', 'https://bitbucket.org/acme/workshop'],
     ['an https URL with userinfo and .git', 'https://user@bitbucket.org/acme/workshop.git'],
+    // eslint-disable-next-line unicorn/prefer-https -- an http remote is the case under test.
     ['an http URL', 'http://bitbucket.org/acme/workshop'],
     ['a URL with a trailing slash', 'https://bitbucket.org/acme/workshop/'],
     ['an uppercase host', 'https://BitBucket.org/acme/workshop'],

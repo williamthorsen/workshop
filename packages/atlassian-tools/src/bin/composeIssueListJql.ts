@@ -65,6 +65,14 @@ export function composeIssueListJql(query: IssueListQuery): string {
 
 // region | Helpers
 
+/** Composes the clause that matches the field's values, ORing one comparison per value unless the operator is `in`. */
+function composeFieldClause({ fieldId, operator, values }: RepoFieldMatch): string {
+  const field = `cf[${fieldId.slice('customfield_'.length)}]`;
+  if (operator === 'in') return `${field} in (${values.map((value) => quoteJqlValue(value)).join(', ')})`;
+
+  return joinAlternatives(values.map((value) => `${field} ${operator} ${quoteJqlValue(value)}`));
+}
+
 /** ORs the key clause and the field clause, parenthesizing them when there are both. */
 function composeRepoClause({ field, keys }: RepoPredicate): string {
   const clauses: string[] = [];
@@ -72,14 +80,6 @@ function composeRepoClause({ field, keys }: RepoPredicate): string {
   if (field !== undefined) clauses.push(composeFieldClause(field));
 
   return joinAlternatives(clauses);
-}
-
-/** Composes the clause that matches the field's values, ORing one comparison per value unless the operator is `in`. */
-function composeFieldClause({ fieldId, operator, values }: RepoFieldMatch): string {
-  const field = `cf[${fieldId.slice('customfield_'.length)}]`;
-  if (operator === 'in') return `${field} in (${values.map((value) => quoteJqlValue(value)).join(', ')})`;
-
-  return joinAlternatives(values.map((value) => `${field} ${operator} ${quoteJqlValue(value)}`));
 }
 
 /** ORs clauses, parenthesizing them when there are several. */
