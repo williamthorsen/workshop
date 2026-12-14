@@ -256,7 +256,7 @@ async function selectFieldMatch(
     if (values.length > 0) return { fieldId, operator: operators.includes('in') ? 'in' : '=', values };
 
     effects.writeError(
-      `The repo field ${fieldId} supports only =, and no origin URL is known for ${repo} in the working directory or the repo registry; --repo does not select through it.\n`,
+      `The repo field ${fieldId} supports = but not ~, and no origin URL is known for ${repo} in the working directory or the repo registry; --repo does not select through it.\n`,
     );
     return undefined;
   }

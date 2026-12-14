@@ -289,7 +289,7 @@ describe('thor-jira issue list', () => {
 
       await expect(runSubcommand(harness, ['--repo', 'workshop'])).resolves.toBe(0);
       expect(harness.readErrors()).toBe(
-        `The repo field ${fieldId} supports only =, and no origin URL is known for workshop in the working directory or the repo registry; --repo does not select through it.\n`,
+        `The repo field ${fieldId} supports = but not ~, and no origin URL is known for workshop in the working directory or the repo registry; --repo does not select through it.\n`,
       );
       expect(harness.calls.map(({ method, path }) => `${method} ${path}`)).toStrictEqual([operatorsRoute]);
     });
