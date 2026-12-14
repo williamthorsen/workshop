@@ -199,6 +199,20 @@ describe('thor-jira issue list', () => {
       expect(harness.readErrors()).toBe('');
     });
 
+    it('still lists and exits 0 when the ledger cannot be written, and says why on stderr', async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        routes: { [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-1': 'workshop', 'PROJ-2': undefined }) },
+        writeFault: new Error("EPERM: operation not permitted, mkdir '/home/.config/thor-jira'"),
+      });
+
+      await expect(runSubcommand(harness, ['--repo', 'all'])).resolves.toBe(0);
+      expect(harness.readOutput()).toContain('PROJ-1  PROJ-1   To Do   workshop  ~11d ago');
+      expect(harness.readErrors()).toBe(
+        "Cannot record the repos of 1 work item in the ledger (EPERM: operation not permitted, mkdir '/home/.config/thor-jira'); the listing is complete.\n",
+      );
+    });
+
     it('still lists when the registry cannot be listed, and says so once on stderr', async () => {
       const harness = createHarness({
         registry: { failure: 'thor-repo is not on PATH' },

@@ -68,6 +68,14 @@ describe('thor-jira repo', () => {
       expect(harness.readFile(LEDGER_FILE)).toBeUndefined();
     });
 
+    it('fails when the ledger cannot be written', async () => {
+      const fault = new Error("EPERM: operation not permitted, mkdir '/home/.config/thor-jira'");
+      const harness = createRunHarness({ writeFault: fault });
+
+      await expect(run(['repo', 'set', 'PROJ-1', 'workshop'], harness.effects)).rejects.toBe(fault);
+      expect(harness.readOutput()).toBe('');
+    });
+
     it('refuses to replace a malformed ledger', async () => {
       const harness = createRunHarness({ files: { [LEDGER_FILE]: '{' } });
 
