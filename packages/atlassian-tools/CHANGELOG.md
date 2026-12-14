@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.0 — 2026-12-14
+
+### 🎉 Features
+
+- Makes `thor-jira issue list` read a repo URL (https or SSH, with or without `.git`) in the repo field or in the ledger as its last path segment, and show that name in REPOS rather than the whole URL. (#1077)
+- Extends `thor-jira issue list --repo` to select the work items whose repo field holds the repo's URL, matching through `~` on the repo name when the field supports `~`, and otherwise through `in` or `=` on the https URLs of the `origin` remote of the working directory or of a registered clone. (#1077)
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `thor-jira issue list` exited 1 with a stack trace after printing its listing when it could not write the repos found through the `repoFieldId` field or local worktrees to the ledger, and makes it exit 0 with a note on stderr that states why the repos were not recorded. (#1076)
+
 ## 0.3.0 — 2026-12-13
 
 ### 🎉 Features

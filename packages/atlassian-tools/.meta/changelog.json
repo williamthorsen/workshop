@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-14",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Makes `thor-jira issue list` read a repo URL (https or SSH, with or without `.git`) in the repo field or in the ledger as its last path segment, and show that name in REPOS rather than the whole URL. (#1077)",
+            "hash": "4a485f5c907ae384b0058441ecd9c03f0aaeffdd",
+            "entry": 1
+          },
+          {
+            "description": "Extends `thor-jira issue list --repo` to select the work items whose repo field holds the repo's URL, matching through `~` on the repo name when the field supports `~`, and otherwise through `in` or `=` on the https URLs of the `origin` remote of the working directory or of a registered clone. (#1077)",
+            "hash": "4a485f5c907ae384b0058441ecd9c03f0aaeffdd",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `thor-jira issue list` exited 1 with a stack trace after printing its listing when it could not write the repos found through the `repoFieldId` field or local worktrees to the ledger, and makes it exit 0 with a note on stderr that states why the repos were not recorded. (#1076)",
+            "hash": "36675cddb42eedb5948649fbbd0f06396839a6f7",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-13",
     "sections": [
