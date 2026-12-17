@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 
+import { readActivitySignature } from './activity.ts';
 import { type Invocation, refuse, requireCommand, runTolerantly, USAGE_CODE } from './invocation.ts';
 import {
   composeQuitOutcome,
@@ -10,11 +11,13 @@ import {
 } from './quit.ts';
 import type { OutcomeObserver, ProfileOutcome, QuitIdleResult } from './results.ts';
 
-/** Where `quit --idle` records, across runs, since when each running browser has had no client connected. */
+/** Where `quit --idle` records, across runs, since when each running browser has shown no activity. */
 export const IDLE_RECORD_FILE = '.thor-chrome.idle';
 
-/** When a browser process was first found without a client. */
+/** Since when a browser process has shown no activity, and the activity signature that it showed then. */
 interface IdleEntry {
+  /** The digest from `readActivitySignature`, or `null` when it could not be read, which never matches. */
+  activity: string | null;
   /** Epoch seconds. */
   idleSince: number;
   pid: string;
@@ -26,11 +29,12 @@ type ClientState = 'connected' | 'idle' | 'unknown';
 const UNIT_SECONDS: Record<string, number> = { d: 86_400, h: 3600, m: 60, s: 1 };
 
 /**
- * Quits each running browser that no CDP client has been connected to for at least the duration, keeping its profile.
+ * Quits each running browser that has shown no activity for at least the duration, keeping its profile. Activity is a
+ * connected CDP client, or a change to the activity signature between runs.
  *
- * Idle time counts from the first run that found the browser process without a client, which the idle record keeps
- * between runs, so a run quits nothing that an earlier run did not already see idle. A browser whose client state
- * cannot be read counts as connected.
+ * Idle time counts from the last run that saw activity, which the idle record keeps between runs, so a run quits
+ * nothing that an earlier run did not already see idle. A browser whose client state or signature cannot be read
+ * counts as active.
  */
 export async function quitIdleProfiles(
   invocation: Invocation,
@@ -52,14 +56,16 @@ export async function quitIdleProfiles(
   for (const profile of listRunningProfiles(invocation)) {
     if (readClientState(invocation, profile) !== 'idle') continue;
 
+    const activity = readActivitySignature(invocation, profile) ?? null;
     const entry = previous.get(profile.name);
-    const idleSince = entry?.pid === profile.pid ? entry.idleSince : nowSeconds;
+    const isUnchanged = entry?.pid === profile.pid && activity !== null && entry.activity === activity;
+    const idleSince = isUnchanged ? entry.idleSince : nowSeconds;
     if (nowSeconds - idleSince < durationSeconds) {
-      next.set(profile.name, { idleSince, pid: profile.pid });
+      next.set(profile.name, { activity, idleSince, pid: profile.pid });
       continue;
     }
     const refusal = await terminateBrowser(invocation, profile.name, profile.pid, timeout, profile.proxyPid);
-    if (refusal !== undefined) next.set(profile.name, { idleSince, pid: profile.pid });
+    if (refusal !== undefined) next.set(profile.name, { activity, idleSince, pid: profile.pid });
     const outcome = refusal ?? composeQuitOutcome(invocation, profile.name, profile.pid, true);
     outcomes.push(outcome);
     onOutcome(outcome);
@@ -85,6 +91,8 @@ function isIdleEntry(value: unknown): value is IdleEntry {
   return (
     typeof value === 'object' &&
     value !== null &&
+    'activity' in value &&
+    (typeof value.activity === 'string' || value.activity === null) &&
     'idleSince' in value &&
     typeof value.idleSince === 'number' &&
     'pid' in value &&
