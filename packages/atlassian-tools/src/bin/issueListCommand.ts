@@ -9,6 +9,7 @@ import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cl
 import { assertRepoName } from './assertRepoName.ts';
 import { composeIssueListJql, ISSUE_STATES, type RepoFieldMatch } from './composeIssueListJql.ts';
 import { composeRepoUrls } from './composeRepoUrls.ts';
+import { countWorkItems } from './countWorkItems.ts';
 import { createSubcommandRequest, CREDENTIAL_OPTIONS } from './createSubcommandRequest.ts';
 import { type LoadedProjectSpec, loadProjectSpec } from './loadProjectSpec.ts';
 import { renderIssueList } from './renderIssueList.ts';
@@ -149,11 +150,6 @@ function collectRepoUrls(effects: RunEffects, repo: string, working: WorkingRepo
   }
 
   return [...new Set(remotes.flatMap((url) => composeRepoUrls(url)))];
-}
-
-/** Names a count of work items, in the singular for one. */
-function countWorkItems(count: number): string {
-  return count === 1 ? '1 work item' : `${count} work items`;
 }
 
 /** Returns a reader that resolves the working directory's repo once, on its first call. */

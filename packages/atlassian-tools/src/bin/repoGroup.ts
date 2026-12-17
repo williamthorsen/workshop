@@ -1,10 +1,11 @@
 import { createCli, type Group, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { assertRepoName } from './assertRepoName.ts';
+import { countWorkItems } from './countWorkItems.ts';
 import { EXIT_NO_RESULT, EXIT_OK, reportFailures } from './reportFailures.ts';
 import { resolveWorkingRepo } from './resolveWorkingRepo.ts';
 import type { RunEffects } from './RunEffects.ts';
-import { LEDGER_PATH, readLedger, writeLedger } from './work-item-ledger.ts';
+import { LEDGER_PATH, readLedger, type WorkItemLedger, writeLedger } from './work-item-ledger.ts';
 
 const WORK_ITEM_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-[1-9]\d*$/;
 
@@ -49,6 +50,36 @@ ${LEDGER_EPILOG}`,
     }),
 });
 
+/** The `repo rename` command, which replaces one repo name with another in every ledger record. */
+const repoRenameCommand = defineCommand({
+  summary: 'Replace a repo name in every record',
+  description: 'Replace a repo name with another in every work item record of the ledger.',
+  epilog: `A record that lists both names keeps one. This is how two names recorded for one repo, such as the last
+path segment of its \`origin\` and the name under which the repo registry lists it, become one. When no record lists
+<old>, the ledger is left unchanged.
+
+${LEDGER_EPILOG}`,
+  operands: [
+    { name: 'old', description: 'The repo name to replace' },
+    { name: 'new', description: 'The repo name that replaces it' },
+  ],
+  run: ({ context: effects, operands, stderr }) =>
+    reportFailures(stderr, () => {
+      assertRepoName(operands.old);
+      assertRepoName(operands.new);
+
+      const { changed, ledger } = renameRepo(readLedger(effects), operands.old, operands.new);
+      if (changed === 0) {
+        effects.write(`No work item records ${operands.old}; the ledger is unchanged.\n`);
+        return EXIT_OK;
+      }
+
+      writeLedger(effects, ledger);
+      effects.write(`Renamed ${operands.old} to ${operands.new} in ${countWorkItems(changed)}.\n`);
+      return EXIT_OK;
+    }),
+});
+
 /** The `repo show` command, which prints the repos recorded for a work item. */
 const repoShowCommand = defineCommand({
   summary: 'Print the repos recorded for a work item',
@@ -78,10 +109,11 @@ ${LEDGER_EPILOG}`,
  * @internal
  */
 export const repoGroup: Group<RunEffects> = defineGroup({
-  summary: 'Record and print the repos to which work items belong',
-  description: "Record and print, in a ledger on this machine, the repos in which each work item's work is done.",
+  summary: 'Record, print, and rename the repos to which work items belong',
+  description:
+    "Record, print, and rename, in a ledger on this machine, the repos in which each work item's work is done.",
   epilog: LEDGER_EPILOG,
-  commands: { set: repoSetCommand, show: repoShowCommand },
+  commands: { rename: repoRenameCommand, set: repoSetCommand, show: repoShowCommand },
 });
 
 // region | Helpers
@@ -96,6 +128,33 @@ function normalizeKey(raw: string): string {
   }
 
   return key;
+}
+
+/** Refuses a name that is empty or contains whitespace or a comma, and drops repeated names. */
+function parseRepos(raw: readonly string[]): string[] {
+  for (const repo of raw) assertRepoName(repo);
+
+  return [...new Set(raw)];
+}
+
+/**
+ * Replaces a repo name in each record that lists it, keeping the first of any duplicate that results, and counts
+ * the records that changed.
+ */
+function renameRepo(
+  ledger: WorkItemLedger,
+  from: string,
+  to: string,
+): { readonly changed: number; readonly ledger: WorkItemLedger } {
+  let changed = 0;
+  const renamed = new Map<string, readonly string[]>();
+  for (const [key, repos] of ledger) {
+    const next = [...new Set(repos.map((repo) => (repo === from ? to : repo)))];
+    if (next.length !== repos.length || next.some((repo, index) => repo !== repos[index])) changed += 1;
+    renamed.set(key, next);
+  }
+
+  return { changed, ledger: renamed };
 }
 
 /**
@@ -117,13 +176,6 @@ function resolveRecordedRepo(effects: RunEffects, key: string): string {
   }
 
   return repo.name;
-}
-
-/** Refuses a name that is empty or contains whitespace or a comma, and drops repeated names. */
-function parseRepos(raw: readonly string[]): string[] {
-  for (const repo of raw) assertRepoName(repo);
-
-  return [...new Set(raw)];
 }
 
 // endregion | Helpers

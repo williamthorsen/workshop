@@ -10,6 +10,7 @@ describe('thor-jira repo', () => {
     const harness = createRunHarness();
 
     await expect(run(['repo', '--help'], harness.effects)).resolves.toBe(0);
+    expect(harness.readOutput()).toContain('rename');
     expect(harness.readOutput()).toContain('set');
     expect(harness.readOutput()).toContain('show');
     expect(harness.readOutput()).toContain('~/.config/thor-jira/work-item-repos.json');
@@ -120,6 +121,50 @@ describe('thor-jira repo', () => {
       await expect(run(['repo', 'set', 'PROJ-1', 'workshop'], harness.effects)).resolves.toBe(2);
       expect(harness.readErrors()).toContain(`${LEDGER_FILE} is not valid JSON`);
       expect(harness.readFile(LEDGER_FILE)).toBe('{');
+    });
+  });
+
+  describe('rename', () => {
+    it('replaces the name in every record, merging a duplicate, and counts the records that changed', async () => {
+      const harness = createRunHarness({
+        files: {
+          [LEDGER_FILE]: JSON.stringify({
+            version: 1,
+            workItems: {
+              'PROJ-1': ['workshop-old', 'toolbelt'],
+              'PROJ-2': ['workshop', 'workshop-old'],
+              'PROJ-3': ['toolbelt'],
+            },
+          }),
+        },
+      });
+
+      await expect(run(['repo', 'rename', 'workshop-old', 'workshop'], harness.effects)).resolves.toBe(0);
+      expect(harness.readOutput()).toBe('Renamed workshop-old to workshop in 2 work items.\n');
+      expect(readWorkItems(harness)).toStrictEqual({
+        'PROJ-1': ['workshop', 'toolbelt'],
+        'PROJ-2': ['workshop'],
+        'PROJ-3': ['toolbelt'],
+      });
+    });
+
+    it('leaves the ledger unwritten when no record lists the old name', async () => {
+      const ledger = JSON.stringify({ version: 1, workItems: { 'PROJ-1': ['toolbelt'] } });
+      const harness = createRunHarness({ files: { [LEDGER_FILE]: ledger } });
+
+      await expect(run(['repo', 'rename', 'workshop-old', 'workshop'], harness.effects)).resolves.toBe(0);
+      expect(harness.readOutput()).toBe('No work item records workshop-old; the ledger is unchanged.\n');
+      expect(harness.readFile(LEDGER_FILE)).toBe(ledger);
+    });
+
+    it.each([
+      ['a b', 'workshop'],
+      ['workshop', 'a,b'],
+    ])('refuses %j renamed to %j as a usage error', async (from, to) => {
+      const harness = createRunHarness();
+
+      await expect(run(['repo', 'rename', from, to], harness.effects)).resolves.toBe(2);
+      expect(harness.readFile(LEDGER_FILE)).toBeUndefined();
     });
   });
 
