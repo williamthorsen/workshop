@@ -2,6 +2,7 @@ import { createCli, type Group, UsageError } from '@williamthorsen/toolbelt.cli/
 
 import { assertRepoName } from './assertRepoName.ts';
 import { EXIT_NO_RESULT, EXIT_OK, reportFailures } from './reportFailures.ts';
+import { resolveWorkingRepo } from './resolveWorkingRepo.ts';
 import type { RunEffects } from './RunEffects.ts';
 import { LEDGER_PATH, readLedger, writeLedger } from './work-item-ledger.ts';
 
@@ -19,15 +20,25 @@ const repoSetCommand = defineCommand({
   epilog: `A repo is any name without whitespace or commas; the name under which the repo registry
 (~/.config/repos.yaml) lists the repo keeps the names consistent. A repo named twice is recorded once.
 
+Without repos, the work item is recorded for the working directory's repo: the name of the entry of
+\`thor-repo list\` whose path is the main worktree of the working directory's clone, so a linked worktree resolves
+like its main clone; else the last path segment of the \`origin\` remote's URL, without \`.git\`. Outside a repo, or
+in an unregistered one without \`origin\`, the command refuses.
+
 ${LEDGER_EPILOG}`,
   operands: [
     { name: 'key', description: 'The work item key, such as PROJ-123' },
-    { name: 'repos', description: 'The repos in which its work is done', variadic: true },
+    {
+      name: 'repos',
+      description: "The repos in which its work is done; defaults to the working directory's repo",
+      optional: true,
+      variadic: true,
+    },
   ],
   run: ({ context: effects, operands, stderr }) =>
     reportFailures(stderr, () => {
       const key = normalizeKey(operands.key);
-      const repos = parseRepos(operands.repos);
+      const repos = operands.repos.length > 0 ? parseRepos(operands.repos) : [resolveRecordedRepo(effects, key)];
 
       const ledger = new Map(readLedger(effects));
       ledger.set(key, repos);
@@ -85,6 +96,27 @@ function normalizeKey(raw: string): string {
   }
 
   return key;
+}
+
+/**
+ * Resolves the working directory's repo for `repo set` without repos, refusing when it does not resolve, and notes on
+ * stderr a name taken from `origin` because the registry could not be listed.
+ */
+function resolveRecordedRepo(effects: RunEffects, key: string): string {
+  const { registryFailure, repo } = resolveWorkingRepo(effects);
+  if (repo === undefined) {
+    const failure = registryFailure === undefined ? '' : ` The repo registry could not be listed (${registryFailure}).`;
+    throw new UsageError(
+      `No repo to record for ${key}: pass one, or run repo set in a clone that the repo registry lists or that has an origin remote.${failure}`,
+    );
+  }
+  if (registryFailure !== undefined) {
+    effects.writeError(
+      `Cannot list the repo registry (${registryFailure}); recorded ${repo.name} from origin's URL.\n`,
+    );
+  }
+
+  return repo.name;
 }
 
 /** Refuses a name that is empty or contains whitespace or a comma, and drops repeated names. */
