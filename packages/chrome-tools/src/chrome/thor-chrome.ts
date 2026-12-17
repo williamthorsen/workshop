@@ -182,7 +182,7 @@ async function dispatchVerb(
         flags: {
           ...JSON_FLAG,
           all: { type: 'boolean', description: 'Quit every running profile' },
-          idle: { type: 'string', description: 'Quit every browser without a client for this long' },
+          idle: { type: 'string', description: 'Quit every browser without activity for this long' },
         },
         operands: PROFILES_OPERAND,
       });

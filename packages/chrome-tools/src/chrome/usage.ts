@@ -99,14 +99,18 @@ Options:
                   The repository name and branch to derive from, as for launch
   quit:
       --all       Quit every running profile
-      --idle      Quit every running browser to which no DevTools client has
-                  been connected for the duration: a whole number and s, m, h,
-                  or d, as in 2h. The idle time counts from the first run that
-                  found the browser without a client, which the run records in
-                  .thor-chrome.idle in the profiles directory, so a run quits
-                  only what an earlier run already found idle. A browser whose
-                  clients cannot be read, or that has no debugging port, is
-                  left running. Every profile is kept
+      --idle      Quit every running browser that has shown no activity for
+                  the duration: a whole number and s, m, h, or d, as in 2h.
+                  Activity is a DevTools client connected at a run, a tab
+                  opened or closed or a page's URL or title changed between
+                  runs, or a write to the profile's session or history files.
+                  Scrolling, reading, and typing that change none of these are
+                  not seen. The idle time counts from the last run that saw
+                  activity, which the run records in .thor-chrome.idle in the
+                  profiles directory, so a run quits only what an earlier run
+                  already found idle. A browser whose activity cannot be read,
+                  or that has no debugging port, is left running. Every
+                  profile is kept
   delete:
       --stale     Select every profile derived from a branch that no longer
                   exists. A named profile, and one with no record of where it
@@ -240,8 +244,9 @@ Environment:
   PLAYWRIGHT_BROWSERS_PATH    Where 'chrome-for-testing' is resolved from
 
 Dependencies:
-  curl            Probes the DevTools endpoint, and opens the instance page
-                  through it for show-instance-page
+  curl            Probes the DevTools endpoint, opens the instance page
+                  through it for show-instance-page, and lists a browser's
+                  pages for quit --idle
   pgrep, ps       Identify a profile's browser process and its port
   lsof            Names the process holding a busy port, and finds the
                   clients connected to a browser for quit --idle

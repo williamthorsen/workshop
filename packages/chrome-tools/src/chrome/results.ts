@@ -25,7 +25,7 @@ export interface DeletedOutcome {
 /** A profile that a quit left stopped: one that it ended, or one that was not running. */
 export interface QuitOutcome {
   entry: ProfileEntry;
-  /** Whether `quit --idle` ended the browser for having no client. */
+  /** Whether `quit --idle` ended the browser for having shown no activity. */
   isIdle: boolean;
   type: 'quit';
 }
