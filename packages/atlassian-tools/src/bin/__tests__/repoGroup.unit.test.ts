@@ -160,6 +160,7 @@ describe('thor-jira repo', () => {
     it.each([
       ['a b', 'workshop'],
       ['workshop', 'a,b'],
+      ['workshop', 'workshop'],
     ])('refuses %j renamed to %j as a usage error', async (from, to) => {
       const harness = createRunHarness();
 

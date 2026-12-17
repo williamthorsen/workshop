@@ -67,6 +67,9 @@ ${LEDGER_EPILOG}`,
     reportFailures(stderr, () => {
       assertRepoName(operands.old);
       assertRepoName(operands.new);
+      if (operands.old === operands.new) {
+        throw new UsageError(`Cannot rename ${operands.old} to itself: pass two different repo names.`);
+      }
 
       const { changed, ledger } = renameRepo(readLedger(effects), operands.old, operands.new);
       if (changed === 0) {
