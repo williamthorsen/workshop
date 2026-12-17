@@ -15,30 +15,30 @@ catalog:
   '@tandryukha/aidemo': 0.20.6
   '@types/ws': 8.18.2
   '@vitest/coverage-v8': 5.1.2
-  '@williamthorsen/nmr': 2.6.1
+  '@williamthorsen/nmr': 2.7.0
   '@williamthorsen/readout': 0.2.0
   '@williamthorsen/toolbelt.arrays': 7.0.0
-  '@williamthorsen/toolbelt.atlassian': 0.11.0
-  '@williamthorsen/toolbelt.cli': 0.14.0
-  '@williamthorsen/toolbelt.errors': 0.11.4
-  '@williamthorsen/toolbelt.filesystem': 0.12.0
+  '@williamthorsen/toolbelt.atlassian': 0.11.1
+  '@williamthorsen/toolbelt.cli': 0.14.1
+  '@williamthorsen/toolbelt.errors': 0.12.0
+  '@williamthorsen/toolbelt.filesystem': 0.12.1
   '@williamthorsen/toolbelt.git': 0.7.11
-  '@williamthorsen/toolbelt.nodejs': 4.2.5
+  '@williamthorsen/toolbelt.nodejs': 4.2.6
   '@williamthorsen/toolbelt.numbers': 9.0.0
   '@williamthorsen/toolbelt.objects': 5.0.0
-  '@williamthorsen/toolbelt.packaging': 0.10.0
-  '@williamthorsen/toolbelt.secrets': 0.8.0
+  '@williamthorsen/toolbelt.packaging': 0.10.1
+  '@williamthorsen/toolbelt.secrets': 0.8.1
   '@williamthorsen/toolbelt.strings': 11.0.0
   '@williamthorsen/toolbelt.terminal': 0.4.0
-  '@williamthorsen/toolbelt.testing': 0.9.0
+  '@williamthorsen/toolbelt.testing': 0.9.1
   '@williamthorsen/toolbelt.vitest': 0.14.0
   esbuild: 0.28.2
   kokoro-js: 1.2.1
   stemmer: 2.0.1
   typescript: 6.0.3
-  vite: 8.4.2
+  vite: 8.4.4
   vitest: 5.1.2
-  ws: 8.23.2
+  ws: 8.23.3
   yaml: 2.9.1
   zod: 4.6.7
 
