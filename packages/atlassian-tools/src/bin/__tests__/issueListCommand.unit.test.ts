@@ -111,6 +111,58 @@ describe('thor-jira issue list', () => {
       expect(harness.readErrors()).toBe('Listing the work items of workshop; pass --repo all to list every one.\n');
     });
 
+    it("defaults to the name of the registry entry for the clone, which differs from origin's segment", async () => {
+      const harness = createHarness({
+        files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY },
+        mainWorktreeRoots: { '/repo': '/home/repos/toolbelt' },
+        origins: origin,
+        registry: { repos: [{ name: 'toolbelt', path: '~/repos/toolbelt' }] },
+      });
+
+      await expect(runSubcommand(harness, [])).resolves.toBe(0);
+      expect(readJql(harness)).toContain('AND key in ("PROJ-1", "PROJ-2")');
+      expect(harness.readErrors()).toBe('Listing the work items of toolbelt; pass --repo all to list every one.\n');
+    });
+
+    it('resolves a linked worktree to the registry name of its main clone', async () => {
+      const harness = createHarness({
+        cwd: '/home/repos/toolbelt.worktrees/PROJ-9',
+        files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY },
+        mainWorktreeRoots: { '/home/repos/toolbelt.worktrees/PROJ-9': '/home/repos/toolbelt' },
+        registry: { repos: [{ name: 'toolbelt', path: '~/repos/toolbelt' }] },
+      });
+
+      await runSubcommand(harness, ['--spec', SPEC_PATH]);
+
+      expect(harness.readErrors()).toBe('Listing the work items of toolbelt; pass --repo all to list every one.\n');
+    });
+
+    it("falls back to origin's segment for a clone that the registry does not list", async () => {
+      const harness = createHarness({
+        files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY },
+        mainWorktreeRoots: { '/repo': '/repo' },
+        origins: origin,
+        registry: { repos: [{ name: 'toolbelt', path: '~/repos/toolbelt' }] },
+      });
+
+      await runSubcommand(harness, []);
+
+      expect(readJql(harness)).toContain('AND key in ("PROJ-1")');
+      expect(harness.readErrors()).toBe('Listing the work items of workshop; pass --repo all to list every one.\n');
+    });
+
+    it('lists every work item in an unregistered clone without origin', async () => {
+      const harness = createHarness({
+        files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY },
+        mainWorktreeRoots: { '/repo': '/repo' },
+      });
+
+      await runSubcommand(harness, []);
+
+      expect(readJql(harness)).toBe('project = "PROJ" AND statusCategory != Done ORDER BY created DESC');
+      expect(harness.readErrors()).toBe('');
+    });
+
     it('lists every work item for --repo all, even inside a repo', async () => {
       const harness = createHarness({ files: { ...ledger, [SPEC_PATH]: SPEC_WITH_KEY }, origins: origin });
 
@@ -260,6 +312,25 @@ describe('thor-jira issue list', () => {
         version: 1,
         workItems: { 'PROJ-2': ['workshop'] },
       });
+    });
+
+    it("searches the working directory's origin URLs when the registry name differs from origin's segment", async () => {
+      const harness = createHarness({
+        files: { [SPEC_PATH]: specWithField },
+        mainWorktreeRoots: { '/repo': '/home/repos/workshop' },
+        origins: { '/repo': 'git@bitbucket.org:acme/workshop-old.git' },
+        registry,
+        routes: {
+          [operatorsRoute]: answerOperators(['=', '!=', 'in']),
+          [SEARCH_ROUTE]: answerFieldSearch({ 'PROJ-2': 'https://bitbucket.org/acme/workshop-old' }),
+        },
+      });
+
+      await expect(runSubcommand(harness, [])).resolves.toBe(0);
+      expect(readJql(harness)).toContain(
+        'cf[10042] in ("https://bitbucket.org/acme/workshop-old", "https://bitbucket.org/acme/workshop-old.git")',
+      );
+      expect(harness.registryReads()).toBe(1);
     });
 
     it("ORs = matches on the URLs of a registered clone's origin, reading the registry once", async () => {

@@ -10,11 +10,11 @@ import { assertRepoName } from './assertRepoName.ts';
 import { composeIssueListJql, ISSUE_STATES, type RepoFieldMatch } from './composeIssueListJql.ts';
 import { composeRepoUrls } from './composeRepoUrls.ts';
 import { createSubcommandRequest, CREDENTIAL_OPTIONS } from './createSubcommandRequest.ts';
-import { deriveRepoName } from './deriveRepoName.ts';
 import { type LoadedProjectSpec, loadProjectSpec } from './loadProjectSpec.ts';
 import { renderIssueList } from './renderIssueList.ts';
 import { describeError, EXIT_OK, reportFailures } from './reportFailures.ts';
 import { type RepoSources, resolveWorkItemRepos } from './resolveWorkItemRepos.ts';
+import { resolveWorkingRepo, type WorkingRepoResolution } from './resolveWorkingRepo.ts';
 import type { RunEffects } from './RunEffects.ts';
 import { readLedger, type WorkItemLedger, writeLedger } from './work-item-ledger.ts';
 import { buildWorktreeIndex, expandHome, type WorktreeIndex } from './worktree-repos.ts';
@@ -22,12 +22,6 @@ import { buildWorktreeIndex, expandHome, type WorktreeIndex } from './worktree-r
 const ALL_REPOS = 'all';
 
 const DEFAULT_LIMIT = 20;
-
-/** A remote's URL with the repo name that it derives. */
-interface RemoteOrigin {
-  readonly name: string;
-  readonly url: string;
-}
 
 const { defineCommand } = createCli<RunEffects>();
 
@@ -57,14 +51,16 @@ cannot name a repo. The repo field may hold repo names or repo URLs (https or SS
 URL reads as its last path segment, as for \`origin\`. The search selects the work items for which the ledger records
 the repo, those that the ledger lacks and the repo's worktrees encode, and those whose repo field matches the repo:
 through \`~\` on its name when Jira reports that the field supports \`~\`, and else, when the field supports \`=\`,
-through \`in\` or \`=\` on the https URLs of the repo's \`origin\`, read in the working directory when it is that
-repo and in each registered clone of that name. A field that supports neither, that Jira does not list for the
+through \`in\` or \`=\` on the https URLs of the repo's \`origin\`, read in the working directory when its repo is
+that repo and in each registered clone of that name. A field that supports neither, that Jira does not list for the
 account, or for whose repo no URL is known is not searched, with a note on stderr that names which. A work item that
 the search selects but whose repos do not include the repo is not listed, so a listing can hold fewer work items than
---limit. Without the flag, inside a git repo with an \`origin\` remote, the repo is the last path segment of that
-remote's URL, without \`.git\`, and a note on stderr names it; outside a repo, or in one without \`origin\`, every
-work item is listed. Jira refuses the search when the ledger records the repo for a work item that no longer exists,
-or a worktree's branch encodes such a work item, and its message names the key.
+--limit. Without the flag, the repo is the working directory's repo, and a note on stderr names it: the name of the
+entry of \`thor-repo list\` whose path is the main worktree of the working directory's clone, so a linked worktree
+resolves like its main clone; else the last path segment of the \`origin\` remote's URL, without \`.git\`. Outside a
+repo, or in an unregistered one without \`origin\`, every work item is listed. Jira refuses the search when the ledger
+records the repo for a work item that no longer exists, or a worktree's branch encodes such a work item, and its
+message names the key.
 
 The spec is optional here. When the upward search finds no \`jira-project-spec.json\`, the project, site, and
 email come from the flags and the environment alone.
@@ -102,8 +98,8 @@ Resolution orders, each stopping at the first source that supplies a value:
       const repoFieldId = loaded?.spec.repoFieldId;
       const readWorktreeIndex = createWorktreeIndexReader(effects, projectKey);
 
-      const origin = readWorkingOrigin(effects);
-      const flagRepo = flags.repo ?? origin?.name;
+      const readWorkingRepo = createWorkingRepoReader(effects);
+      const flagRepo = flags.repo ?? readWorkingRepo().repo?.name;
       if (flags.repo === undefined && flagRepo !== undefined) {
         effects.writeError(`Listing the work items of ${flagRepo}; pass --repo all to list every one.\n`);
       }
@@ -115,7 +111,9 @@ Resolution orders, each stopping at the first source that supplies a value:
       const field =
         repo === undefined || repoFieldId === undefined
           ? undefined
-          : await selectFieldMatch(effects, request, repoFieldId, repo, () => collectRepoUrls(effects, repo, origin));
+          : await selectFieldMatch(effects, request, repoFieldId, repo, () =>
+              collectRepoUrls(effects, repo, readWorkingRepo()),
+            );
       if (repo !== undefined && keys.length === 0 && field === undefined) return EXIT_OK;
 
       const jql = composeIssueListJql({
@@ -135,11 +133,11 @@ Resolution orders, each stopping at the first source that supplies a value:
 // region | Helpers
 
 /**
- * Collects the URLs that a URL field may hold for the repo, from the working directory's `origin` when it names the
- * repo, then from the `origin` of each registered clone of that name.
+ * Collects the URLs that a URL field may hold for the repo, from the working directory's `origin` when the working
+ * directory's repo is that repo, then from the `origin` of each registered clone of that name.
  */
-function collectRepoUrls(effects: RunEffects, repo: string, origin: RemoteOrigin | undefined): string[] {
-  const remotes = origin?.name === repo ? [origin.url] : [];
+function collectRepoUrls(effects: RunEffects, repo: string, working: WorkingRepoResolution): string[] {
+  const remotes = working.repo?.name === repo && working.originUrl !== undefined ? [working.originUrl] : [];
   const listing = effects.listRegisteredRepos();
   if ('repos' in listing) {
     for (const registered of listing.repos) {
@@ -156,6 +154,17 @@ function collectRepoUrls(effects: RunEffects, repo: string, origin: RemoteOrigin
 /** Names a count of work items, in the singular for one. */
 function countWorkItems(count: number): string {
   return count === 1 ? '1 work item' : `${count} work items`;
+}
+
+/** Returns a reader that resolves the working directory's repo once, on its first call. */
+function createWorkingRepoReader(effects: RunEffects): () => WorkingRepoResolution {
+  let resolution: WorkingRepoResolution | undefined;
+
+  return () => {
+    resolution ??= resolveWorkingRepo(effects);
+
+    return resolution;
+  };
 }
 
 /**
@@ -192,17 +201,6 @@ function parseRepo(value: string): string {
   assertRepoName(value);
 
   return value;
-}
-
-/**
- * Reads the working directory's `origin` remote with the repo name that it derives, or `undefined` when there is no
- * `origin` or it does not derive a name.
- */
-function readWorkingOrigin(effects: RunEffects): RemoteOrigin | undefined {
-  const url = effects.readOriginUrl(effects.cwd());
-  const name = url === undefined ? undefined : deriveRepoName(url);
-
-  return url === undefined || name === undefined ? undefined : { name, url };
 }
 
 /**
