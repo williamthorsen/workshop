@@ -288,10 +288,8 @@ export function makeRunningFakeThorChrome(
         const answer = lsof.get(Number(args[3] ?? '')) ?? {};
         return { status: 1, stderr: '', stdout: '', ...answer };
       }
-      const pageListPort = /^http:\/\/127\.0\.0\.1:(\d+)\/json\/list$/.exec(args.at(-1) ?? '')?.[1];
-      if (program === 'curl' && pageListPort !== undefined) {
-        return { status: 0, stderr: '', stdout: '[]', ...pageLists.get(pageListPort) };
-      }
+      const pageList = program === 'curl' ? answerPageList(args, pageLists) : undefined;
+      if (pageList !== undefined) return pageList;
       if (program === 'git' && args[0] === 'branch') return { status: 0, stderr: '', stdout: '321\n' };
       if (program === 'git' && args[0] === 'rev-parse') {
         return { status: 0, stderr: '', stdout: `${fake.workRepoDir}/.git\n` };
@@ -359,6 +357,16 @@ function answerLaunchedBrowser(
     return { status: 0, stderr: '', stdout: `chrome --remote-debugging-port=0 --user-data-dir=${dir}\n` };
   }
   return undefined;
+}
+
+/** Answers a `curl` of `/json/list` from the answers keyed by port, or returns `undefined` for another URL. */
+function answerPageList(
+  args: readonly string[],
+  pageLists: Map<string, Partial<CommandResult>>,
+): CommandResult | undefined {
+  const port = /^http:\/\/127\.0\.0\.1:(\d+)\/json\/list$/.exec(args.at(-1) ?? '')?.[1];
+  if (port === undefined) return undefined;
+  return { status: 0, stderr: '', stdout: '[]', ...pageLists.get(port) };
 }
 
 /** Returns the command line of a browser or a proxy that `makeRunningFakeThorChrome` started. */
