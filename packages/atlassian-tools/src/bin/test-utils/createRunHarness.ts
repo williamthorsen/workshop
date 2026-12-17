@@ -202,7 +202,7 @@ export interface RunHarness {
   /** Returns a file's text as the run left it, including one that the run wrote. */
   readFile: (filePath: string) => string | undefined;
   readOutput: () => string;
-  /** How many times the registry was listed, which happens only when a listing needs the worktrees. */
+  /** How many times the registry was listed. */
   registryReads: () => number;
   /** How many times the token itself was retrieved, which reporting a source must never do. */
   secretReads: () => number;
