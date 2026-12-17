@@ -14,8 +14,8 @@ import { createSubcommandRequest, CREDENTIAL_OPTIONS } from './createSubcommandR
 import { type LoadedProjectSpec, loadProjectSpec } from './loadProjectSpec.ts';
 import { renderIssueList } from './renderIssueList.ts';
 import { describeError, EXIT_OK, reportFailures } from './reportFailures.ts';
-import { type RepoSources, resolveWorkItemRepos } from './resolveWorkItemRepos.ts';
 import { resolveWorkingRepo, type WorkingRepoResolution } from './resolveWorkingRepo.ts';
+import { type RepoSources, resolveWorkItemRepos } from './resolveWorkItemRepos.ts';
 import type { RunEffects } from './RunEffects.ts';
 import { readLedger, type WorkItemLedger, writeLedger } from './work-item-ledger.ts';
 import { buildWorktreeIndex, expandHome, type WorktreeIndex } from './worktree-repos.ts';
