@@ -11,7 +11,7 @@ import { createKeychainStore, promptSecret } from '@williamthorsen/toolbelt.secr
 
 import { readTextFileIfExists, writeTextFile } from './file-effects.ts';
 import { findSpecPath } from './findSpecPath.ts';
-import { listWorktreeBranches, readOriginUrl } from './git-effects.ts';
+import { listWorktreeBranches, readMainWorktreeRoot, readOriginUrl } from './git-effects.ts';
 import { listRegisteredRepos } from './registry-effects.ts';
 import { PROGRAM_NAME } from './reportFailures.ts';
 import { run } from './run.ts';
@@ -33,6 +33,7 @@ process.exitCode = await run(process.argv.slice(2), {
   listWorktreeBranches: (dir) => listWorktreeBranches(dir),
   now: () => Date.now(),
   promptSecret: () => promptSecret(process.stdin, process.stderr),
+  readMainWorktreeRoot: (dir) => readMainWorktreeRoot(dir),
   readOriginUrl: (dir) => readOriginUrl(dir),
   readStdin: () => readStreamText(process.stdin),
   readTextFile: (filePath) => fs.readFileSync(filePath, 'utf8'),

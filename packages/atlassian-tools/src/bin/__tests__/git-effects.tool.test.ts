@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { listWorktreeBranches, readOriginUrl } from '../git-effects.ts';
+import { listWorktreeBranches, readMainWorktreeRoot, readOriginUrl } from '../git-effects.ts';
 
 describe(listWorktreeBranches, () => {
   it('lists the branch of the main worktree and of each linked one, skipping a detached worktree', () => {
@@ -22,6 +23,29 @@ describe(listWorktreeBranches, () => {
     using tree = createTempTree({ 'plain/.keep': '' }, { prefix: 'atlassian-tools-' });
 
     expect(listWorktreeBranches(tree.resolve('plain'))).toStrictEqual([]);
+  });
+});
+
+describe(readMainWorktreeRoot, () => {
+  it('returns the main clone from the clone, a subdirectory, and a linked worktree', () => {
+    using tree = createTempTree({ 'repo/src/file.txt': 'x' }, { prefix: 'atlassian-tools-' });
+    const repo = tree.resolve('repo');
+    git(repo, 'init', '--quiet', '--initial-branch=main');
+    git(repo, 'add', '.');
+    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '--message=init');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'PROJ-12_fix', tree.resolve('linked'));
+    const root = readMainWorktreeRoot(repo);
+
+    // git reports the resolved path, which differs from the tmpdir's own when it sits behind a symlink.
+    expect(root).toBe(fs.realpathSync(repo));
+    expect(readMainWorktreeRoot(tree.resolve('repo/src'))).toBe(root);
+    expect(readMainWorktreeRoot(tree.resolve('linked'))).toBe(root);
+  });
+
+  it('returns undefined for a directory outside any repo', () => {
+    using tree = createTempTree({ 'plain/.keep': '' }, { prefix: 'atlassian-tools-' });
+
+    expect(readMainWorktreeRoot(tree.resolve('plain'))).toBeUndefined();
   });
 });
 

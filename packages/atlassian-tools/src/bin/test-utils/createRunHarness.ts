@@ -41,6 +41,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
     home = '/home',
     isTty = false,
     keystoreFault,
+    mainWorktreeRoots = {},
     now = HARNESS_NOW,
     origins = {},
     prompted = '',
@@ -125,6 +126,7 @@ export function createRunHarness(options: HarnessOptions = {}): RunHarness {
       listWorktreeBranches: (dir) => worktrees[dir] ?? [],
       now: () => now,
       promptSecret: () => Promise.resolve(prompted),
+      readMainWorktreeRoot: (dir) => mainWorktreeRoots[dir],
       readOriginUrl: (dir) => origins[dir],
       readStdin: () => Promise.resolve(stdin),
       readTextFile: (filePath) => {
@@ -165,6 +167,11 @@ export interface HarnessOptions {
   isTty?: boolean;
   /** Makes every keychain call throw, which is how an unreachable keychain is exercised. */
   keystoreFault?: string;
+  /**
+   * The main worktree's root of the repo containing each directory, looked up exactly; a directory absent here is
+   * outside any repo as far as the registry lookup goes.
+   */
+  mainWorktreeRoots?: Record<string, string>;
   /** The instant, in milliseconds since the epoch, at which the clock stands. */
   now?: number;
   /** The `origin` URL of the repo containing each directory; a directory absent here is outside any repo. */
