@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.7.2 — 2026-12-17
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `thor-chrome quit --idle` quit a browser that a person was using, because only a DevTools client connected at the moment of a run counted as activity. (#1080)
+
 ## 0.7.1 — 2026-12-08
 
 ### ♻️ Refactoring

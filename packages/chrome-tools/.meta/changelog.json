@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.7.2",
+    "date": "2026-12-17",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `thor-chrome quit --idle` quit a browser that a person was using, because only a DevTools client connected at the moment of a run counted as activity. (#1080)",
+            "hash": "b3b40b8d8a6521c0d6b201f0e45c93a344dc8656",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.7.1",
     "date": "2026-12-08",
     "sections": [

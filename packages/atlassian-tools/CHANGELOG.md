@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2026-12-17
+
+### 🎉 Features
+
+- Lets `thor-jira repo set <key>` without repos record the working directory's repo under the name that `issue list` resolves for it, and makes the command fail with a usage error in a directory that does not resolve to a repo name. (#1081)
+- Adds `thor-jira repo rename <old> <new>`, which replaces a repo name in every work item record of the ledger and keeps a single name in a record that lists both. (#1081)
+
+### 🐛 Bug fixes
+
+- Makes `thor-jira issue list` without `--repo` default to the name under which `thor-repo list` registers the working directory's clone, which a linked worktree shares with its main clone, rather than to the last path segment of `origin`, which it now uses only for an unregistered clone. (#1081)
+
 ## 0.4.0 — 2026-12-14
 
 ### 🎉 Features
