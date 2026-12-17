@@ -44,7 +44,7 @@ Share one browser among several worktrees by naming its profile. A named profile
 thor-chrome --profile shared --create --port 9333
 ```
 
-Quit the browsers to which no DevTools client has connected for two hours, then delete the profiles whose branch no longer exists:
+Quit the browsers that have shown no activity for two hours, then delete the profiles whose branch no longer exists:
 
 ```bash
 thor-chrome quit --idle 2h

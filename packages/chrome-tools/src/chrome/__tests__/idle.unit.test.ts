@@ -14,6 +14,7 @@ import {
 import { runThorChrome } from '../thor-chrome.ts';
 
 const HOUR_MILLISECONDS = 3_600_000;
+const TAB = { id: 'A', title: 'Inbox', type: 'page', url: 'http://localhost:4798/' };
 const CONNECTED = { status: 0, stdout: 'chrome 4242 u 30u IPv4 TCP 127.0.0.1:9000->127.0.0.1:50000 (ESTABLISHED)\n' };
 
 describe('quit --idle', () => {
@@ -79,6 +80,55 @@ describe('quit --idle', () => {
     expect(fake.killed).toStrictEqual([]);
   });
 
+  it('restarts the idle clock when the tabs change, though no client connects at any run', async () => {
+    const fake = makeRunningFakeThorChrome(['thrive'], { hasPorts: true });
+    await run(fake, ['quit', '--idle', '2h']);
+    fake.advance(HOUR_MILLISECONDS);
+    fake.pageLists.set('9000', { stdout: JSON.stringify([TAB]) });
+    await run(fake, ['quit', '--idle', '2h']);
+    fake.advance(HOUR_MILLISECONDS);
+    await run(fake, ['quit', '--idle', '2h']);
+    expect(fake.killed).toStrictEqual([]);
+
+    fake.advance(HOUR_MILLISECONDS);
+    await run(fake, ['quit', '--idle', '2h']);
+    expect(fake.killed).toStrictEqual([4242]);
+  });
+
+  it('restarts the idle clock when the browser writes its session files between runs', async () => {
+    const fake = makeRunningFakeThorChrome(['thrive'], { hasPorts: true });
+    const sessionsDir = `${fake.profilesDir}/thrive/Default/Sessions`;
+    fs.mkdirSync(sessionsDir, { recursive: true });
+    fs.writeFileSync(`${sessionsDir}/Session_1`, '');
+    fs.utimesSync(`${sessionsDir}/Session_1`, 1000, 1000);
+    fs.utimesSync(sessionsDir, 1000, 1000);
+    await run(fake, ['quit', '--idle', '2h']);
+    fake.advance(HOUR_MILLISECONDS);
+    fs.utimesSync(`${sessionsDir}/Session_1`, 2000, 2000);
+    await run(fake, ['quit', '--idle', '2h']);
+    fake.advance(HOUR_MILLISECONDS);
+    await run(fake, ['quit', '--idle', '2h']);
+    expect(fake.killed).toStrictEqual([]);
+  });
+
+  it('leaves running a browser whose tabs cannot be listed', async () => {
+    const fake = makeRunningFakeThorChrome(['thrive'], { hasPorts: true });
+    fake.pageLists.set('9000', { status: 7 });
+    await run(fake, ['quit', '--idle', '1s']);
+    fake.advance(HOUR_MILLISECONDS);
+    await run(fake, ['quit', '--idle', '1s']);
+    expect(fake.killed).toStrictEqual([]);
+    expect(readRecord(fake)).toStrictEqual({ thrive: { activity: null, idleSince: expect.any(Number), pid: '4242' } });
+  });
+
+  it('restarts the idle clock of an entry recorded without an activity signature', async () => {
+    const fake = makeRunningFakeThorChrome(['thrive'], { hasPorts: true });
+    const idleSince = Math.floor(fake.deps.now() / 1000) - 86_400;
+    fs.writeFileSync(`${fake.profilesDir}/${IDLE_RECORD_FILE}`, JSON.stringify({ thrive: { idleSince, pid: '4242' } }));
+    await run(fake, ['quit', '--idle', '1h']);
+    expect(fake.killed).toStrictEqual([]);
+  });
+
   it.each([
     ['an lsof that reports an error', { status: 1, stderr: 'lsof: WARNING: can not stat\n' }],
     ['an lsof that fails otherwise', { status: 2 }],
@@ -107,7 +157,9 @@ describe('quit --idle', () => {
     fake.advance(HOUR_MILLISECONDS);
     const pid = fake.relaunch('thrive');
     await run(fake, ['quit', '--idle', '2h']);
-    expect(readRecord(fake)).toStrictEqual({ thrive: { idleSince: expect.any(Number), pid: String(pid) } });
+    expect(readRecord(fake)).toStrictEqual({
+      thrive: { activity: expect.any(String), idleSince: expect.any(Number), pid: String(pid) },
+    });
 
     fake.advance(HOUR_MILLISECONDS);
     await run(fake, ['quit', '--idle', '2h']);
@@ -119,7 +171,9 @@ describe('quit --idle', () => {
     fs.writeFileSync(`${fake.profilesDir}/${IDLE_RECORD_FILE}`, '{not json');
     await run(fake, ['quit', '--idle', '1s']);
     expect(fake.killed).toStrictEqual([]);
-    expect(readRecord(fake)).toStrictEqual({ thrive: { idleSince: expect.any(Number), pid: '4242' } });
+    expect(readRecord(fake)).toStrictEqual({
+      thrive: { activity: expect.any(String), idleSince: expect.any(Number), pid: '4242' },
+    });
   });
 
   it('drops the entry of a browser that stopped between runs', async () => {

@@ -240,10 +240,12 @@ export function makeFakeThorChrome(options: FakeThorChromeOptions = {}): FakeTho
   };
 }
 
-/** A fake whose browsers can be relaunched and whose client connections a test sets per PID. */
+/** A fake whose browsers can be relaunched and whose client connections and tabs a test sets per browser. */
 export interface RunningFakeThorChrome extends FakeThorChrome {
   /** `lsof` answers keyed by browser PID; a PID without one answers as having no client connected. */
   lsof: Map<number, Partial<CommandResult>>;
+  /** `curl` answers for `/json/list` keyed by port; a port without one answers with an empty page list. */
+  pageLists: Map<string, Partial<CommandResult>>;
   /** Ends a profile's browser and starts another under the next PID. */
   relaunch: (profile: string) => number;
 }
@@ -264,7 +266,7 @@ export const PROXY_PID_OFFSET = 1000;
 /**
  * Builds a fake in which each named profile exists and has a running browser, PID 4242 and up, which exits once it is
  * signalled. A browser has no debugging port unless `hasPorts` is set. Git reports the working repository on branch
- * `321`, and every other call succeeds with empty output.
+ * `321`, a browser's `/json/list` lists no pages, and every other call succeeds with empty output.
  */
 export function makeRunningFakeThorChrome(
   profiles: readonly string[],
@@ -272,6 +274,7 @@ export function makeRunningFakeThorChrome(
 ): RunningFakeThorChrome {
   const ended = new Set<number>();
   const lsof = new Map<number, Partial<CommandResult>>();
+  const pageLists = new Map<string, Partial<CommandResult>>();
   let nextPid = FIRST_RUNNING_PID + profiles.length;
   let patterns = new Map<string, number>();
   let proxyPatterns = new Map<string, number>();
@@ -285,6 +288,8 @@ export function makeRunningFakeThorChrome(
         const answer = lsof.get(Number(args[3] ?? '')) ?? {};
         return { status: 1, stderr: '', stdout: '', ...answer };
       }
+      const pageList = program === 'curl' ? answerPageList(args, pageLists) : undefined;
+      if (pageList !== undefined) return pageList;
       if (program === 'git' && args[0] === 'branch') return { status: 0, stderr: '', stdout: '321\n' };
       if (program === 'git' && args[0] === 'rev-parse') {
         return { status: 0, stderr: '', stdout: `${fake.workRepoDir}/.git\n` };
@@ -321,6 +326,7 @@ export function makeRunningFakeThorChrome(
   return {
     ...fake,
     lsof,
+    pageLists,
     relaunch: (profile) => {
       const pattern = `user-data-dir=${fake.profilesDir}/${profile}`.replaceAll('.', String.raw`\.`) + '( |$)';
       const previous = patterns.get(pattern);
@@ -351,6 +357,16 @@ function answerLaunchedBrowser(
     return { status: 0, stderr: '', stdout: `chrome --remote-debugging-port=0 --user-data-dir=${dir}\n` };
   }
   return undefined;
+}
+
+/** Answers a `curl` of `/json/list` from the answers keyed by port, or returns `undefined` for another URL. */
+function answerPageList(
+  args: readonly string[],
+  pageLists: Map<string, Partial<CommandResult>>,
+): CommandResult | undefined {
+  const port = /^http:\/\/127\.0\.0\.1:(\d+)\/json\/list$/.exec(args.at(-1) ?? '')?.[1];
+  if (port === undefined) return undefined;
+  return { status: 0, stderr: '', stdout: '[]', ...pageLists.get(port) };
 }
 
 /** Returns the command line of a browser or a proxy that `makeRunningFakeThorChrome` started. */
