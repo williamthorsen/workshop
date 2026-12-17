@@ -1,6 +1,22 @@
 import { spawnSync } from 'node:child_process';
 
 /**
+ * Returns the root of the main worktree of the repo containing a directory, the same from the main clone, a linked
+ * worktree, or a subdirectory of either; a bare repo returns its own directory. Returns `undefined` outside any repo.
+ *
+ * @internal
+ */
+export function readMainWorktreeRoot(dir: string): string | undefined {
+  const result = spawnSync('git', ['-C', dir, 'worktree', 'list', '--porcelain'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  if (result.status !== 0) return undefined;
+
+  return /^worktree (.+)$/m.exec(result.stdout)?.[1];
+}
+
+/**
  * Returns the URL of the `origin` remote of the repo containing a directory, or `undefined` when the directory is
  * outside any repo or the repo has no `origin`.
  *

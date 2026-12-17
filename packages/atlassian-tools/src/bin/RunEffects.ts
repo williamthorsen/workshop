@@ -23,6 +23,8 @@ export interface RunEffects {
   readonly now: () => number;
   /** Reads a token from the terminal, echoing nothing and asking twice. */
   readonly promptSecret: () => Promise<string>;
+  /** Reads the root of the main worktree of the repo containing a directory, `undefined` outside one. */
+  readonly readMainWorktreeRoot: (dir: string) => string | undefined;
   /** Reads the URL of the `origin` remote of the repo containing a directory, `undefined` outside one or without it. */
   readonly readOriginUrl: (dir: string) => string | undefined;
   readonly readStdin: () => Promise<string>;
