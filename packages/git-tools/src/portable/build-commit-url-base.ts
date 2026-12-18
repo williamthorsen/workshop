@@ -1,7 +1,7 @@
-const COMMIT_PATH_SEGMENTS: Readonly<Record<string, string>> = {
-  'bitbucket.org': 'commits',
-  'github.com': 'commit',
-};
+const COMMIT_PATH_SEGMENTS: ReadonlyMap<string, string> = new Map([
+  ['bitbucket.org', 'commits'],
+  ['github.com', 'commit'],
+]);
 
 /**
  * Builds the base to which a commit's full SHA is appended to form the URL of the commit's page, from the browsable
@@ -11,7 +11,7 @@ const COMMIT_PATH_SEGMENTS: Readonly<Record<string, string>> = {
  */
 export function buildCommitUrlBase(repositoryUrl: string): CommitUrlBaseResult {
   const host = new URL(repositoryUrl).hostname.toLowerCase();
-  const segment = COMMIT_PATH_SEGMENTS[host];
+  const segment = COMMIT_PATH_SEGMENTS.get(host);
   if (segment === undefined) return { ok: false, host };
 
   return { ok: true, base: `${repositoryUrl}/${segment}/` };

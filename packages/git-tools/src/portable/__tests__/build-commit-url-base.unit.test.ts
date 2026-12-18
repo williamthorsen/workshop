@@ -18,6 +18,7 @@ describe(buildCommitUrlBase, () => {
     ['https://github.example.com/owner/repo', 'github.example.com'],
     ['https://www.github.com/owner/repo', 'www.github.com'],
     ['https://Git.Example.com:8443/owner/repo', 'git.example.com'],
+    ['https://constructor/owner/repo', 'constructor'],
   ])('reports the host of an unsupported repository URL: %s', (repositoryUrl, host) => {
     expect(buildCommitUrlBase(repositoryUrl)).toStrictEqual({ ok: false, host });
   });
