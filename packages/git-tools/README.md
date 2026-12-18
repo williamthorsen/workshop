@@ -2,7 +2,7 @@
 
 # @williamthorsen/git-tools
 
-A CLI that derives values from git branch names: a stable number per branch, and the ID of the ticket that a branch encodes.
+Two git CLIs: `thor-git`, which derives values from git branch names, such as a stable number per branch and the ID of the ticket that a branch encodes, and `git-repo-url`, which prints the browsable URL of a remote.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -30,3 +30,13 @@ thor-git ticket-ref MAC-42/feat/foo --json
 ```
 
 Each subcommand reads the checked-out branch when no branch is given. `thor-git --help` lists the flags and exit codes.
+
+Print the browsable URL of `origin`, or of another remote. Git runs `git-repo-url` as `git repo-url`, and the command converts SSH and scp-like URLs to `https` after applying `insteadOf` rewrites:
+
+```bash
+git repo-url
+# https://github.com/williamthorsen/workshop
+git repo-url --remote upstream
+```
+
+A remote whose URL is a local path exits 1. `git-repo-url --help` lists the exit codes.
