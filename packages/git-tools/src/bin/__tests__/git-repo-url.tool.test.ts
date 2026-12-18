@@ -26,6 +26,39 @@ describe('git-repo-url', () => {
     expect(status).toBe(0);
   });
 
+  it('prints the URL of the commit that --commit names', () => {
+    using tree = createTempTree({ gitconfig: '', 'repo/': '' }, { prefix: 'git-repo-url-' });
+    const env = buildGitEnv(tree);
+    const repo = tree.resolve('repo');
+    runGit(['init', '--quiet'], repo, env);
+    runGit(['remote', 'add', 'origin', 'git@github.com:owner/repo.git'], repo, env);
+    runGit(
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        'commit',
+        '--quiet',
+        '--allow-empty',
+        '--message=one',
+      ],
+      repo,
+      env,
+    );
+    const sha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8', env }).stdout.trim();
+
+    const { status, stderr, stdout } = spawnSync(process.execPath, [ENTRY_POINT, '--commit', 'HEAD'], {
+      cwd: repo,
+      encoding: 'utf8',
+      env,
+    });
+
+    expect(stderr).toBe('');
+    expect(stdout).toBe(`https://github.com/owner/repo/commit/${sha}\n`);
+    expect(status).toBe(0);
+  });
+
   it('exits 1 outside a git work tree', () => {
     using tree = createTempTree({ gitconfig: '', 'plain/': '' }, { prefix: 'git-repo-url-' });
 

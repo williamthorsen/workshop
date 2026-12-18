@@ -2,7 +2,7 @@
 
 # @williamthorsen/git-tools
 
-Two git CLIs: `thor-git`, which derives values from git branch names, such as a stable number per branch and the ID of the ticket that a branch encodes, and `git-repo-url`, which prints the browsable URL of a remote.
+Two git CLIs: `thor-git`, which derives values from git branch names, such as a stable number per branch and the ID of the ticket that a branch encodes, and `git-repo-url`, which prints the browsable URL of a remote or of one of its commits.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -39,4 +39,11 @@ git repo-url
 git repo-url --remote upstream
 ```
 
-A remote whose URL is a local path exits 1. `git-repo-url --help` lists the exit codes.
+`--commit` prints the URL of a commit instead, from any reference that git resolves to one, such as a branch, a tag, a SHA, or `HEAD~2`. It supports remotes on `github.com` and `bitbucket.org`, and combines with `--remote`:
+
+```bash
+git repo-url --commit HEAD~2
+# https://github.com/williamthorsen/workshop/commit/<full sha>
+```
+
+A remote whose URL is a local path exits 1, and so do, with `--commit`, a reference that does not resolve to a commit and a remote on another host. `git-repo-url --help` lists the exit codes.

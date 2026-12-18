@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
 
+const PEEL_TO_COMMIT = '^{commit}';
+
 /**
  * Reports whether `cwd`, defaulting to the current directory, is inside a git work tree. A bare repository and a
  * directory outside any repository both report `outside`.
@@ -29,6 +31,30 @@ export function readRemoteUrl(remote: string, cwd?: string): RemoteUrlResult {
 
   return { ok: true, url: stdout.trim() };
 }
+
+/**
+ * Resolves a reference, such as a branch, a tag, an abbreviated SHA, or `HEAD~2`, to the full SHA of the commit that
+ * it names. Peels an annotated tag to its commit, and reports a reference that names a tree, a blob, or nothing as
+ * `unresolved`.
+ */
+export function resolveCommit(ref: string, cwd?: string): CommitResult {
+  const { error, status, stdout } = spawnSync(
+    'git',
+    ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}${PEEL_TO_COMMIT}`],
+    { cwd, encoding: 'utf8' },
+  );
+
+  if (isMissingCommand(error)) return { ok: false, reason: 'git-missing', message: error.message };
+  if (error !== undefined || status !== 0) return { ok: false, reason: 'unresolved' };
+
+  return { ok: true, sha: stdout.trim() };
+}
+
+/** The outcome of resolving a reference to a commit. */
+export type CommitResult =
+  | { readonly ok: true; readonly sha: string }
+  | { readonly ok: false; readonly reason: 'unresolved' }
+  | { readonly ok: false; readonly reason: 'git-missing'; readonly message: string };
 
 /** The outcome of reading a remote's URL. */
 export type RemoteUrlResult =
