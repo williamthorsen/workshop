@@ -1,6 +1,6 @@
 import { createCli, createTextBuffer, runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { buildCommitUrlBase } from '../portable/build-commit-url-base.ts';
+import { buildPageUrlBase } from '../portable/build-page-url-base.ts';
 import { normalizeRemoteUrl } from '../portable/normalize-remote-url.ts';
 import type { CommitResult, RemoteUrlResult, WorkTreeState } from './read-remote-url.ts';
 
@@ -139,7 +139,7 @@ function writeCommitUrl({
   stderr: Writer;
   stdout: Writer;
 }): number | undefined {
-  const commitUrlBase = buildCommitUrlBase(browsableUrl);
+  const commitUrlBase = buildPageUrlBase(browsableUrl, 'commit');
   if (!commitUrlBase.ok) {
     stderr.write(
       `git-repo-url: --commit supports GitHub and Bitbucket remotes; the host of remote \`${remote}\` is ${commitUrlBase.host}.\n`,
