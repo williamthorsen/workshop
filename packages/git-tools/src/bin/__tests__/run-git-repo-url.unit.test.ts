@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RemoteUrlResult, WorkTreeState } from '../read-remote-url.ts';
+import type { CommitResult, RemoteUrlResult, WorkTreeState } from '../read-remote-url.ts';
 import { type GitRepoUrlEffects, runGitRepoUrl } from '../run-git-repo-url.ts';
 
 const VERSION = '9.9.9';
 
+const COMMITS: Readonly<Record<string, string>> = {
+  'HEAD~1': '1111111111111111111111111111111111111111',
+  main: '2222222222222222222222222222222222222222',
+};
+
 const REMOTES: Readonly<Record<string, string>> = {
+  bitbucket: 'git@bitbucket.org:workspace/repo.git',
+  gitlab: 'git@gitlab.com:owner/repo.git',
   local: '/srv/git/repo.git',
   origin: 'git@github.com:owner/repo.git',
   upstream: 'https://github.com/upstream/repo.git',
@@ -31,6 +38,7 @@ describe(runGitRepoUrl, () => {
     const { exitCode, stdout } = await runGitRepoUrl(['--help'], buildEffects());
 
     expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/--commit <ref>/);
     expect(stdout).toMatch(/--remote <name>/);
     expect(stdout).toMatch(/git repo-url/);
     expect(stdout).toMatch(/127 {2}git is not on PATH/);
@@ -94,6 +102,64 @@ describe(runGitRepoUrl, () => {
 
     await expect(runGitRepoUrl([], effects)).resolves.toMatchObject({ exitCode: 127 });
   });
+
+  describe('--commit', () => {
+    it('prints the commit URL for a GitHub remote', async () => {
+      await expect(runGitRepoUrl(['--commit', 'main'], buildEffects())).resolves.toStrictEqual({
+        exitCode: 0,
+        stderr: '',
+        stdout: `https://github.com/owner/repo/commit/${COMMITS['main']}\n`,
+      });
+    });
+
+    it('prints the commit URL for a Bitbucket remote that --remote names', async () => {
+      const { exitCode, stdout } = await runGitRepoUrl(['--remote', 'bitbucket', '--commit', 'HEAD~1'], buildEffects());
+
+      expect(exitCode).toBe(0);
+      expect(stdout).toBe(`https://bitbucket.org/workspace/repo/commits/${COMMITS['HEAD~1']}\n`);
+    });
+
+    it('exits 1, naming the reference, when it does not resolve to a commit', async () => {
+      await expect(runGitRepoUrl(['--commit', 'absent'], buildEffects())).resolves.toStrictEqual({
+        exitCode: 1,
+        stderr: 'git-repo-url: `absent` does not resolve to a commit.\n',
+        stdout: '',
+      });
+    });
+
+    it('exits 1, naming the host, for a remote that is neither on GitHub nor on Bitbucket', async () => {
+      const effects: GitRepoUrlEffects = {
+        ...buildEffects(),
+        resolveCommit: () => {
+          throw new Error('The reference was resolved for an unsupported host.');
+        },
+      };
+
+      await expect(runGitRepoUrl(['--remote', 'gitlab', '--commit', 'main'], effects)).resolves.toStrictEqual({
+        exitCode: 1,
+        stderr:
+          'git-repo-url: --commit supports GitHub and Bitbucket remotes; the host of remote `gitlab` is gitlab.com.\n',
+        stdout: '',
+      });
+    });
+
+    it('rejects a blank reference as a usage error', async () => {
+      const { exitCode, stderr, stdout } = await runGitRepoUrl(['--commit', ' '], buildEffects());
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toMatch(/blank/);
+      expect(stdout).toBe('');
+    });
+
+    it('exits 127 when git is not on PATH at the reference resolution', async () => {
+      const effects: GitRepoUrlEffects = {
+        ...buildEffects(),
+        resolveCommit: () => ({ ok: false, reason: 'git-missing', message: 'spawnSync git ENOENT' }),
+      };
+
+      await expect(runGitRepoUrl(['--commit', 'main'], effects)).resolves.toMatchObject({ exitCode: 127 });
+    });
+  });
 });
 
 // region | Helpers
@@ -107,8 +173,17 @@ function buildEffects({ workTree = 'inside' }: { workTree?: WorkTreeState } = {}
 
       return lookUpRemote(remote);
     },
+    resolveCommit: lookUpCommit,
     resolveVersion: () => VERSION,
   };
+}
+
+/** Returns the fixed SHA of a reference, or `unresolved` for one that does not name a commit. */
+function lookUpCommit(ref: string): CommitResult {
+  const sha = COMMITS[ref];
+  if (sha === undefined) return { ok: false, reason: 'unresolved' };
+
+  return { ok: true, sha };
 }
 
 /** Returns the fixed URL of a remote, or git's message for one that does not exist. */
