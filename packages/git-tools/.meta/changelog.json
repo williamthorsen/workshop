@@ -1,5 +1,32 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-18",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `git-repo-url` command, which git runs as `git repo-url` and which prints the browsable `https` URL of `origin` or of the remote named by `--remote`, converting SSH and scp-like remote URLs after git applies any `insteadOf` rewrites. (#1085)",
+            "hash": "92dd2a287a6d3897163822ad4f62a3eb351a0042",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `--commit <ref>` option to `git-repo-url`, which prints the URL of the commit that a branch, a tag, a SHA, or a reference such as `HEAD~2` names, for a remote on `github.com` or `bitbucket.org`, and exits 1 for a remote on any other host, GitHub Enterprise included. (#1086)",
+            "hash": "b95cac988155aa5012e7e7354e27f10458dc0b92",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `--branch <name>` option to `git-repo-url`, which prints the URL of a branch on a GitHub or Bitbucket remote, percent-encodes the name while keeping each `/`, and exits 2 when combined with `--commit`. (#1087)",
+            "hash": "a56bd536853ef3825b3ecff617b7b056baeaa9a9",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.2.5",
     "date": "2026-11-22",
     "sections": [

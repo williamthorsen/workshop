@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 — 2026-12-18
+
+### 🎉 Features
+
+- Adds the `git-repo-url` command, which git runs as `git repo-url` and which prints the browsable `https` URL of `origin` or of the remote named by `--remote`, converting SSH and scp-like remote URLs after git applies any `insteadOf` rewrites. (#1085)
+- Adds the `--commit <ref>` option to `git-repo-url`, which prints the URL of the commit that a branch, a tag, a SHA, or a reference such as `HEAD~2` names, for a remote on `github.com` or `bitbucket.org`, and exits 1 for a remote on any other host, GitHub Enterprise included. (#1086)
+- Adds the `--branch <name>` option to `git-repo-url`, which prints the URL of a branch on a GitHub or Bitbucket remote, percent-encodes the name while keeping each `/`, and exits 2 when combined with `--commit`. (#1087)
+
 ## 0.2.5 — 2026-11-22
 
 ### 📦 Dependencies
