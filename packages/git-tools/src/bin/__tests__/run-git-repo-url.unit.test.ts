@@ -38,6 +38,7 @@ describe(runGitRepoUrl, () => {
     const { exitCode, stdout } = await runGitRepoUrl(['--help'], buildEffects());
 
     expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/--branch <name>/);
     expect(stdout).toMatch(/--commit <ref>/);
     expect(stdout).toMatch(/--remote <name>/);
     expect(stdout).toMatch(/git repo-url/);
@@ -101,6 +102,64 @@ describe(runGitRepoUrl, () => {
     };
 
     await expect(runGitRepoUrl([], effects)).resolves.toMatchObject({ exitCode: 127 });
+  });
+
+  describe('--branch', () => {
+    it('prints the branch URL for a GitHub remote, keeping each slash of the name', async () => {
+      await expect(runGitRepoUrl(['--branch', 'feature/foo'], buildEffects())).resolves.toStrictEqual({
+        exitCode: 0,
+        stderr: '',
+        stdout: 'https://github.com/owner/repo/tree/feature/foo\n',
+      });
+    });
+
+    it('prints the branch URL for a Bitbucket remote that --remote names', async () => {
+      const { exitCode, stdout } = await runGitRepoUrl(
+        ['--remote', 'bitbucket', '--branch', 'fix/a/b'],
+        buildEffects(),
+      );
+
+      expect(exitCode).toBe(0);
+      expect(stdout).toBe('https://bitbucket.org/workspace/repo/branch/fix/a/b\n');
+    });
+
+    it('encodes a character that a URL path cannot hold as written', async () => {
+      const { stdout } = await runGitRepoUrl(['--branch', 'fix/#12'], buildEffects());
+
+      expect(stdout).toBe('https://github.com/owner/repo/tree/fix/%2312\n');
+    });
+
+    it('exits 1, naming the host, for a remote that is neither on GitHub nor on Bitbucket', async () => {
+      await expect(runGitRepoUrl(['--remote', 'gitlab', '--branch', 'main'], buildEffects())).resolves.toStrictEqual({
+        exitCode: 1,
+        stderr:
+          'git-repo-url: --branch supports GitHub and Bitbucket remotes; the host of remote `gitlab` is gitlab.com.\n',
+        stdout: '',
+      });
+    });
+
+    it('rejects --branch with --commit as a usage error, without reading the remote', async () => {
+      const effects: GitRepoUrlEffects = {
+        ...buildEffects(),
+        checkWorkTree: () => {
+          throw new Error('The work tree was checked for conflicting flags.');
+        },
+      };
+
+      const { exitCode, stderr, stdout } = await runGitRepoUrl(['--branch', 'main', '--commit', 'main'], effects);
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toMatch(/--branch and --commit/);
+      expect(stdout).toBe('');
+    });
+
+    it('rejects a blank name as a usage error', async () => {
+      const { exitCode, stderr, stdout } = await runGitRepoUrl(['--branch', ' '], buildEffects());
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toMatch(/blank/);
+      expect(stdout).toBe('');
+    });
   });
 
   describe('--commit', () => {
