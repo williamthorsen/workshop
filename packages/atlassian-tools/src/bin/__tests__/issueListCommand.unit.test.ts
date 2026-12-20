@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { run } from '../run.ts';
-import type { FakeResponse, FakeRoutes } from '../test-utils/createFakeRequest.ts';
-import { createRunHarness, type HarnessOptions } from '../test-utils/createRunHarness.ts';
+import type { FakeResponse } from '../test-utils/createFakeRequest.ts';
+import {
+  createHarness,
+  readBodyJql,
+  readJql,
+  runSubcommand,
+  SEARCH_ROUTE,
+  SPEC_PATH,
+  SPEC_WITH_KEY,
+  STATUSES,
+  UPDATED,
+} from '../test-utils/issueListHarness.ts';
 
 const LEDGER_FILE = '/home/.config/thor-jira/work-item-repos.json';
-const SEARCH_ROUTE = 'POST /rest/api/3/search/jql';
-const SPEC_PATH = '/repo/jira-project-spec.json';
-const STATUSES = [{ category: 'TODO', name: 'To Do' }];
-const UPDATED = '2026-12-01T10:00:00.000+0000';
 
-const SPEC_WITH_KEY = JSON.stringify({ projectKey: 'PROJ', site: 'spec.atlassian.net', statuses: STATUSES });
 const SPEC_WITHOUT_KEY = JSON.stringify({ site: 'spec.atlassian.net', statuses: STATUSES });
 
 describe('thor-jira issue list', () => {
@@ -674,52 +679,5 @@ function answerRelatedSearch(body: unknown): FakeResponse {
 /** Builds an inward link of Jira Cloud's built-in "Blocks" type from a blocker in a status category. */
 function buildBlockerLink(key: string, category: string): unknown {
   return { inwardIssue: { fields: { status: { statusCategory: { key: category } } }, key }, type: { id: '10000' } };
-}
-
-/**
- * Builds the search route, which returns two work items in the order in which the search lists them, and answers
- * the children search with no children.
- */
-function buildRoutes(): FakeRoutes {
-  return {
-    [SEARCH_ROUTE]: (body) =>
-      readBodyJql(body)?.startsWith('parent in') === true
-        ? { json: { issues: [] } }
-        : {
-            json: {
-              issues: [
-                { fields: { status: { name: 'In Progress' }, summary: 'Second', updated: UPDATED }, key: 'PROJ-2' },
-                { fields: { status: { name: 'To Do' }, summary: 'First', updated: UPDATED }, key: 'PROJ-1' },
-              ],
-            },
-          },
-  };
-}
-
-/** Builds a harness with a credential in the environment, a spec naming a project, and a search route. */
-function createHarness(options: HarnessOptions = {}): ReturnType<typeof createRunHarness> {
-  return createRunHarness({
-    env: { JIRA_API_TOKEN: 'a-token', JIRA_EMAIL: 'someone@example.com' },
-    files: { [SPEC_PATH]: SPEC_WITH_KEY },
-    ...options,
-    routes: { ...buildRoutes(), ...options.routes },
-  });
-}
-
-/** Reads the JQL of a search request body. */
-function readBodyJql(body: unknown): string | undefined {
-  return typeof body === 'object' && body !== null && 'jql' in body && typeof body.jql === 'string'
-    ? body.jql
-    : undefined;
-}
-
-/** Reads the JQL of the first search that the run issued. */
-function readJql(harness: ReturnType<typeof createRunHarness>): string | undefined {
-  return readBodyJql(harness.calls.find(({ path }) => path.startsWith('/rest/api/3/search/jql'))?.body);
-}
-
-/** Runs `issue list` through the whole command line, so that dispatch is exercised alongside it. */
-async function runSubcommand(harness: ReturnType<typeof createRunHarness>, args: string[]): Promise<number> {
-  return await run(['issue', 'list', ...args], harness.effects);
 }
 // endregion | Helpers
