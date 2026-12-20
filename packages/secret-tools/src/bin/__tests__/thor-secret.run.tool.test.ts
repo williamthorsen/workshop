@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -47,6 +48,34 @@ describe('thor-secret run', () => {
     const result = runCli(['--env-from', 'A=printf x', '--', 'sh', '-c', 'kill -TERM $$'], { input: '' });
 
     expect(result.status).toBe(143);
+  });
+
+  it('forwards SIGTERM to the command and exits with the status that the command chooses', async () => {
+    const cli = spawn(
+      process.execPath,
+      [
+        ENTRY_POINT,
+        'run',
+        '--env-from',
+        'A=printf x',
+        '--',
+        'sh',
+        '-c',
+        'trap "exit 9" TERM; echo ready; while :; do sleep 0.1; done',
+      ],
+      { stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    const exited = once(cli, 'exit');
+
+    // Wait until the command has installed its trap before signalling thor-secret.
+    await new Promise<void>((resolve) => {
+      cli.stdout.on('data', (chunk: Buffer) => {
+        if (chunk.toString('utf8').includes('ready')) resolve();
+      });
+    });
+    cli.kill('SIGTERM');
+
+    expect(await exited).toStrictEqual([9, null]);
   });
 
   it.skipIf(!canCreateKeychain)('passes a keychain secret to the command', () => {
