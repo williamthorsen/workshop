@@ -17,6 +17,7 @@ import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath } from './launch-log
 import { openPages } from './open-pages.ts';
 import { assertPortAvailable, assertPortFree } from './port-availability.ts';
 import { assertValidPort, resolvePort } from './ports.ts';
+import { disableBrowserSignin } from './profile-preferences.ts';
 import {
   assertProfileNotUnderived,
   composeProfileEntry,
@@ -88,6 +89,9 @@ const LAUNCH_POLL_INTERVAL_MILLISECONDS = 200;
  * A launch against a running profile starts nothing and opens its URLs in that instance the same way, starting the
  * proxy first when the browser has lost it.
  *
+ * A launch that starts the browser first turns off browser sign-in in the profile, so that a Google account signing in
+ * on a web page does not make the browser offer to create a browser profile for it.
+ *
  * A headless launch always starts the browser directly, since a browser without a window needs neither the Dock icon
  * nor the keyboard input that the GUI login session provides.
  *
@@ -148,6 +152,7 @@ export async function launchProfile(
     if (pageFile !== undefined) {
       writeInstancePage(invocation, { browser, browserApp, label, launchCommand, logFile, pageFile, port, profile });
     }
+    disableBrowserSignin(profileDir);
     const openSession = isOpenLaunch ? session : undefined;
     pid = await startAndAwaitBrowser(
       invocation,
