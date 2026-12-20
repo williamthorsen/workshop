@@ -2,35 +2,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { disableBrowserSignin } from '../profile-preferences.ts';
 
-let profileDir: string;
-
-beforeEach(() => {
-  profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thor-chrome-preferences-'));
-});
-
-afterEach(() => {
-  fs.rmSync(profileDir, { force: true, recursive: true });
-});
-
-describe('disableBrowserSignin', () => {
+describe(disableBrowserSignin, () => {
   it('creates the preferences of a new profile with browser sign-in turned off', () => {
+    const profileDir = makeProfileDir();
     disableBrowserSignin(profileDir);
-    expect(readPreferences()).toBe('{"signin":{"allowed":false}}');
+    expect(readPreferences(profileDir)).toBe('{"signin":{"allowed":false}}');
   });
 
   it('turns off browser sign-in in existing preferences and keeps every other preference', () => {
-    writePreferences(
+    const profileDir = makeProfileDir(
       JSON.stringify({
         browser: { has_seen_welcome_page: true },
         signin: { ProfileCreationInterceptionDeclinedPref: true, allowed: true },
       }),
     );
     disableBrowserSignin(profileDir);
-    expect(JSON.parse(readPreferences())).toStrictEqual({
+    expect(JSON.parse(readPreferences(profileDir))).toStrictEqual({
       browser: { has_seen_welcome_page: true },
       signin: { ProfileCreationInterceptionDeclinedPref: true, allowed: false },
     });
@@ -38,9 +29,9 @@ describe('disableBrowserSignin', () => {
 
   it('does not rewrite preferences in which browser sign-in is already off', () => {
     const content = '{ "signin": { "allowed": false } }';
-    writePreferences(content);
+    const profileDir = makeProfileDir(content);
     disableBrowserSignin(profileDir);
-    expect(readPreferences()).toBe(content);
+    expect(readPreferences(profileDir)).toBe(content);
   });
 
   it.each([
@@ -48,23 +39,28 @@ describe('disableBrowserSignin', () => {
     ['is not an object', '[]'],
     ['has a signin that is not an object', '{"signin":true}'],
   ])('leaves preferences that %s unchanged', (_case, content) => {
-    writePreferences(content);
+    const profileDir = makeProfileDir(content);
     disableBrowserSignin(profileDir);
-    expect(readPreferences()).toBe(content);
+    expect(readPreferences(profileDir)).toBe(content);
   });
 });
 
 // region | Helpers
 
-/** Returns the content of the profile's preferences file. */
-function readPreferences(): string {
-  return fs.readFileSync(`${profileDir}/Default/Preferences`, 'utf8');
+/** Creates a scratch profile directory, removed when the test finishes, with the given preferences when given any. */
+function makeProfileDir(preferences?: string): string {
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thor-chrome-preferences-'));
+  onTestFinished(() => fs.rmSync(profileDir, { force: true, recursive: true }));
+  if (preferences !== undefined) {
+    fs.mkdirSync(`${profileDir}/Default`);
+    fs.writeFileSync(`${profileDir}/Default/Preferences`, preferences);
+  }
+  return profileDir;
 }
 
-/** Writes the profile's preferences file. */
-function writePreferences(content: string): void {
-  fs.mkdirSync(`${profileDir}/Default`, { recursive: true });
-  fs.writeFileSync(`${profileDir}/Default/Preferences`, content);
+/** Returns the content of a profile's preferences file. */
+function readPreferences(profileDir: string): string {
+  return fs.readFileSync(`${profileDir}/Default/Preferences`, 'utf8');
 }
 
 // endregion | Helpers
