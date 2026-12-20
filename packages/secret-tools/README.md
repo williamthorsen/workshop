@@ -2,7 +2,7 @@
 
 # @williamthorsen/secret-tools
 
-A CLI that stores and reads secrets in the macOS keychain. A secret is named by a service and an optional account, so one service can hold a secret per account.
+A CLI that stores and reads secrets in the macOS keychain, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -37,4 +37,13 @@ elif [ $? -eq 1 ]; then
 fi
 ```
 
-`thor-secret --help` and each subcommand's `--help` list the flags and exit codes.
+`run` sets secrets in a command's environment and runs it, so the values never reach a terminal, a log, or an agent's transcript. `--env` reads a secret from the keychain, and `--env-from` takes the stdout of a command that makes a credential on the spot. When a secret cannot be resolved, `run` names the variable, never the value, and exits 125 without starting the command; otherwise it exits with the command's status:
+
+```bash
+thor-secret run \
+  --env ATLASSIAN_API_TOKEN=atlassian-api-token:me@example.com \
+  --env-from DATABASE_URL='./scripts/make-preview-db-url.sh' \
+  -- pnpm test
+```
+
+`thor-secret --help` and each subcommand's `--help` list the flags and exit codes, and `thor-secret run --help` states the forms that `--env` and `--env-from` take.
