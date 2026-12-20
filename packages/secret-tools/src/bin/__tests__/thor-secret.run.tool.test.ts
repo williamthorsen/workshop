@@ -63,19 +63,25 @@ describe('thor-secret run', () => {
         '-c',
         'trap "exit 9" TERM; echo ready; while :; do sleep 0.1; done',
       ],
-      { stdio: ['ignore', 'pipe', 'ignore'] },
+      // Put thor-secret and its command in a group of their own, so that cleanup can end both.
+      { detached: true, stdio: ['ignore', 'pipe', 'ignore'] },
     );
     const exited = once(cli, 'exit');
 
-    // Wait until the command has installed its trap before signalling thor-secret.
-    await new Promise<void>((resolve) => {
-      cli.stdout.on('data', (chunk: Buffer) => {
-        if (chunk.toString('utf8').includes('ready')) resolve();
+    try {
+      // Wait until the command has installed its trap before signalling thor-secret.
+      await new Promise<void>((resolve) => {
+        cli.stdout.on('data', (chunk: Buffer) => {
+          if (chunk.toString('utf8').includes('ready')) resolve();
+        });
       });
-    });
-    cli.kill('SIGTERM');
+      cli.kill('SIGTERM');
 
-    expect(await exited).toStrictEqual([9, null]);
+      expect(await exited).toStrictEqual([9, null]);
+    } finally {
+      // End a command that outlived thor-secret because the signal was not forwarded.
+      killProcessGroup(cli.pid);
+    }
   });
 
   it.skipIf(!canCreateKeychain)('passes a keychain secret to the command', () => {
@@ -96,6 +102,16 @@ describe('thor-secret run', () => {
 });
 
 // region | Helpers
+
+/** Kills every process in the group that a detached child leads, ignoring a group that has already ended. */
+function killProcessGroup(leaderPid: number | undefined): void {
+  if (leaderPid === undefined) return;
+  try {
+    process.kill(-leaderPid, 'SIGKILL');
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error;
+  }
+}
 
 /** Runs `thor-secret run` from its TypeScript entry point, whose types node strips. */
 function runCli(
