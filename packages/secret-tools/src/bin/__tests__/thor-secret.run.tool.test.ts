@@ -77,7 +77,7 @@ describe('thor-secret run', () => {
       });
       cli.kill('SIGTERM');
 
-      expect(await exited).toStrictEqual([9, null]);
+      await expect(exited).resolves.toStrictEqual([9, null]);
     } finally {
       // End a command that outlived thor-secret because the signal was not forwarded.
       killProcessGroup(cli.pid);
