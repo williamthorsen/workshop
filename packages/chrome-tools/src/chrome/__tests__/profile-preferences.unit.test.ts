@@ -43,6 +43,16 @@ describe(disableBrowserSignin, () => {
     disableBrowserSignin(profileDir);
     expect(readPreferences(profileDir)).toBe(content);
   });
+
+  it('leaves preferences that cannot be read unchanged', () => {
+    const content = '{"browser":{"has_seen_welcome_page":true}}';
+    const profileDir = makeProfileDir(content);
+    const file = `${profileDir}/Default/Preferences`;
+    fs.chmodSync(file, 0o000);
+    disableBrowserSignin(profileDir);
+    fs.chmodSync(file, 0o600);
+    expect(readPreferences(profileDir)).toBe(content);
+  });
 });
 
 // region | Helpers

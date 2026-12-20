@@ -33,13 +33,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Returns the preferences in a file, an empty set when the file is absent, or `undefined` when it is not an object. */
+/**
+ * Returns the preferences in a file, an empty set when the file is absent, or `undefined` when it cannot be read or is
+ * not an object.
+ */
 function readPreferences(file: string): Record<string, unknown> | undefined {
   let content: string;
   try {
     content = fs.readFileSync(file, 'utf8');
-  } catch {
-    return {};
+  } catch (error: unknown) {
+    return isRecord(error) && error['code'] === 'ENOENT' ? {} : undefined;
   }
   try {
     const parsed: unknown = JSON.parse(content);
