@@ -244,6 +244,25 @@ describe('launch', () => {
       expect(fs.readFileSync(`${profileDir}/thor-chrome.html`, 'utf8')).toContain('<title>widget-321 · :20321</title>');
     });
 
+    it('turns off browser sign-in in the preferences of a new profile', async () => {
+      const fake = makeLaunchFake();
+      await expect(run(fake, ['--create', '--profile', 'thrive'])).resolves.toBe(0);
+      const preferences = fs.readFileSync(`${fake.profilesDir}/thrive/Default/Preferences`, 'utf8');
+      expect(JSON.parse(preferences)).toStrictEqual({ signin: { allowed: false, allowed_on_next_startup: false } });
+    });
+
+    it("turns off browser sign-in in an existing profile's preferences, keeping the others", async () => {
+      const fake = makeLaunchFake();
+      const preferencesFile = `${fake.profilesDir}/thrive/Default/Preferences`;
+      fs.mkdirSync(`${fake.profilesDir}/thrive/Default`, { recursive: true });
+      fs.writeFileSync(preferencesFile, JSON.stringify({ browser: { has_seen_welcome_page: true }, signin: {} }));
+      await expect(run(fake, ['--profile', 'thrive'])).resolves.toBe(0);
+      expect(JSON.parse(fs.readFileSync(preferencesFile, 'utf8'))).toStrictEqual({
+        browser: { has_seen_welcome_page: true },
+        signin: { allowed: false, allowed_on_next_startup: false },
+      });
+    });
+
     it('opens a blank tab ahead of the instance page when no URL is given', async () => {
       const fake = makeLaunchFake();
       await expect(run(fake, [])).resolves.toBe(0);
@@ -338,6 +357,7 @@ describe('launch', () => {
       expect(fake.spawned).toHaveLength(0);
       expect(fake.opened).toStrictEqual([{ port: '20321', url: 'http://x' }]);
       expect(fs.existsSync(`${fake.profilesDir}/thrive/thor-chrome.html`)).toBe(false);
+      expect(fs.existsSync(`${fake.profilesDir}/thrive/Default/Preferences`)).toBe(false);
     });
 
     it('names a headless launch in prose and under --json', async () => {
