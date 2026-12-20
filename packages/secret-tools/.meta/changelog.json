@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-20",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds `thor-secret run`, which sets each secret as an environment variable of the command after `--`, reading it from the keychain for `--env NAME=<service>[:<account>]` or from a shell command's stdout for `--env-from NAME=<command>`, so that the value never reaches stdout, stderr, or an argument vector. (#1091)",
+            "hash": "ca519856fe5f933184c0dd20b34aedf39e21a3ac",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.2.5",
     "date": "2026-11-22",
     "sections": [

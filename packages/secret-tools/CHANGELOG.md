@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 — 2026-12-20
+
+### 🎉 Features
+
+- Adds `thor-secret run`, which sets each secret as an environment variable of the command after `--`, reading it from the keychain for `--env NAME=<service>[:<account>]` or from a shell command's stdout for `--env-from NAME=<command>`, so that the value never reaches stdout, stderr, or an argument vector. (#1091)
+
 ## 0.2.5 — 2026-11-22
 
 ### 📦 Dependencies

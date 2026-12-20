@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.8.0 — 2026-12-20
+
+### 🎉 Features
+
+- Sets `signin.allowed` and `signin.allowed_on_next_startup` to `false` in a profile's preferences before `thor-chrome` starts the browser, which stops Chromium from offering to create a browser profile when a Google account signs in on a web page. (#1090)
+
 ## 0.7.2 — 2026-12-17
 
 ### 🐛 Bug fixes
