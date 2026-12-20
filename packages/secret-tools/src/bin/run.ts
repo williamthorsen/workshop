@@ -8,6 +8,9 @@ import {
   type WritableSecretStore,
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import { runWithSecrets } from './runWithSecrets.ts';
+import { stripOneTrailingNewline } from './stripOneTrailingNewline.ts';
+
 /** The invocation name, which prefixes every message that the CLI writes to stderr. */
 export const PROGRAM_NAME = 'thor-secret';
 
@@ -60,7 +63,8 @@ Exit codes:
     }),
     get: defineCommand({
       summary: 'Print a secret',
-      description: 'Print a secret, exiting 1 when none is stored.',
+      description: `Print a secret, exiting 1 when none is stored. To pass a secret to a command without printing it, use
+\`thor-secret run\`.`,
       flags: SECRET_FLAGS,
       operands: [SERVICE_OPERAND],
       run: ({ context, flags, operands, stderr, stdout }) =>
@@ -86,6 +90,69 @@ read, so this raises no keychain access prompt.`,
 
           return stored ? EXIT_OK : EXIT_NO_RESULT;
         }),
+    }),
+    run: defineCommand({
+      summary: 'Run a command with secrets in its environment',
+      description: `Run a command with each secret set as an environment variable, then exit with the command's status. A
+secret never reaches stdout, stderr, or an argument vector, so a transcript of the session does not record it.`,
+      epilog: `Each --env takes NAME=<service>[:<account>] and reads the secret from the keychain, as \`get\` does; a service
+name that contains a colon cannot be named this way. Each --env-from takes NAME=<command>, runs the command
+through the shell, and uses its stdout, without one trailing newline. The producer's stdin is closed, so the
+command's stdin stays the command's, and its stderr is discarded, since it may echo the credential; run a failing
+producer alone to see its diagnostics.
+
+Every --env is read, in order, before any --env-from runs. A missing secret, a producer that fails or prints
+nothing, or a value that contains a NUL byte stops \`run\` before the command starts, with a message that names the
+variable and never the value. Pass the command after --, so that its own options are not read as options of
+\`run\`.
+
+The command's environment is readable by other processes of the same user, whereas an argument vector is
+readable by every local user.
+
+Exit codes:
+  The command's own status, once it has run
+  2      Usage or validation error
+  125    A secret could not be resolved, so the command did not start
+  126    The command was found but could not be executed
+  127    The command was not found
+  128+n  The command was killed by signal n`,
+      examples: [
+        {
+          command: '{invocation} --env JIRA_TOKEN=atlassian-api-token:me@example.com -- ./sync-issues.sh',
+          description: 'Pass a keychain secret to a script',
+        },
+        {
+          command: "{invocation} --env-from DATABASE_URL='neonctl connection-string preview' -- pnpm test",
+          description: 'Pass a credential that a command creates on the spot',
+        },
+        {
+          command: '{invocation} --env TOKEN=api-token --env-from DB=./make-db-url.sh -- node migrate.js --dry-run',
+          description: 'Combine both',
+        },
+      ],
+      flags: {
+        env: {
+          type: 'string',
+          description: 'Set NAME to the keychain secret of the service and account (repeatable)',
+          multiple: true,
+          valueHint: 'NAME=service[:account]',
+        },
+        envFrom: {
+          type: 'string',
+          description: 'Set NAME to the stdout of a shell command (repeatable)',
+          multiple: true,
+          valueHint: 'NAME=command',
+        },
+        keychain: SECRET_FLAGS.keychain,
+      },
+      operands: [{ name: 'command', description: 'The command to run, followed by its arguments', variadic: true }],
+      run: ({ context, flags, operands, stderr }) =>
+        runWithSecrets(
+          operands.command,
+          { env: flags.env, envFrom: flags.envFrom, keychain: flags.keychain },
+          context,
+          (message) => stderr.write(`${PROGRAM_NAME}: run: ${message}\n`),
+        ),
     }),
     set: defineCommand({
       summary: 'Store a secret',
@@ -128,6 +195,15 @@ export async function run(args: readonly string[], effects: RunEffects): Promise
   return { exitCode, stderr: stderr.text, stdout: stdout.text };
 }
 
+/** How a child process ended, or why it never started. */
+export type ChildOutcome = ProcessOutcome | { readonly spawnError: 'not-executable' | 'not-found' };
+
+/** How a process that ran ended: with an exit status, or killed by a signal. */
+export type ProcessOutcome = { readonly exitCode: number } | { readonly signal: NodeJS.Signals };
+
+/** How a producer ended, with what it wrote to stdout. */
+export type ProducerOutcome = ProcessOutcome & { readonly stdout: string };
+
 /** The effects deferred to the entry point, which keeps the runner free of I/O. */
 export interface RunEffects {
   readonly createStore: (keychain: string | undefined) => WritableSecretStore;
@@ -136,6 +212,14 @@ export interface RunEffects {
   readonly promptSecret: () => Promise<string>;
   readonly readStdin: () => Promise<string>;
   readonly resolveVersion: () => string;
+  /** Runs a command with inherited stdio and the variables added to this process's environment. */
+  readonly runChild: (
+    command: string,
+    args: readonly string[],
+    variables: Readonly<Record<string, string>>,
+  ) => Promise<ChildOutcome>;
+  /** Runs a shell command with stdin closed, capturing stdout and discarding stderr. */
+  readonly runProducer: (command: string) => Promise<ProducerOutcome>;
 }
 
 /** What the caller should write to each stream and exit with. */
@@ -193,11 +277,6 @@ async function runSet(
   store.setSecret(query, secret);
 
   return EXIT_OK;
-}
-
-/** Drops the newline that a shell adds to a piped secret, leaving one written without a terminator untouched. */
-function stripOneTrailingNewline(input: string): string {
-  return input.replace(/\r?\n$/, '');
 }
 
 // endregion | Helpers
