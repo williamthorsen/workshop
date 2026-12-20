@@ -6,6 +6,7 @@ import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@william
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 import { createKeychainStore, promptSecret } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import { runChild, runProducer } from './childProcess.ts';
 import { PROGRAM_NAME, run } from './run.ts';
 
 installCrashHandler(PROGRAM_NAME);
@@ -18,6 +19,8 @@ const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
   promptSecret: () => promptSecret(process.stdin, process.stderr),
   readStdin: () => readStreamText(process.stdin),
   resolveVersion: () => resolveSelfVersion(import.meta.url),
+  runChild,
+  runProducer,
 });
 
 if (stdout !== '') process.stdout.write(stdout);
