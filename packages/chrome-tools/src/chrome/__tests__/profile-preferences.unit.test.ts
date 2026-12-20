@@ -10,7 +10,7 @@ describe(disableBrowserSignin, () => {
   it('creates the preferences of a new profile with browser sign-in turned off', () => {
     const profileDir = makeProfileDir();
     disableBrowserSignin(profileDir);
-    expect(readPreferences(profileDir)).toBe('{"signin":{"allowed":false}}');
+    expect(readPreferences(profileDir)).toBe('{"signin":{"allowed":false,"allowed_on_next_startup":false}}');
   });
 
   it('turns off browser sign-in in existing preferences and keeps every other preference', () => {
@@ -23,12 +23,12 @@ describe(disableBrowserSignin, () => {
     disableBrowserSignin(profileDir);
     expect(JSON.parse(readPreferences(profileDir))).toStrictEqual({
       browser: { has_seen_welcome_page: true },
-      signin: { ProfileCreationInterceptionDeclinedPref: true, allowed: false },
+      signin: { ProfileCreationInterceptionDeclinedPref: true, allowed: false, allowed_on_next_startup: false },
     });
   });
 
   it('does not rewrite preferences in which browser sign-in is already off', () => {
-    const content = '{ "signin": { "allowed": false } }';
+    const content = '{ "signin": { "allowed": false, "allowed_on_next_startup": false } }';
     const profileDir = makeProfileDir(content);
     disableBrowserSignin(profileDir);
     expect(readPreferences(profileDir)).toBe(content);

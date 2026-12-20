@@ -4,10 +4,12 @@ import fs from 'node:fs';
 const PREFERENCES_FILE = 'Default/Preferences';
 
 /**
- * Sets `signin.allowed` to `false` in a profile's preferences, creating the file for a new profile, which turns off
- * browser sign-in and with it the offer to create a browser profile when a Google account signs in on a web page.
- * Every other preference is kept. A file that does not parse as a JSON object, or whose `signin` is not an object, is
- * left as it is, because Chromium recovers what it can from such a file and a rewrite would discard that.
+ * Sets `signin.allowed` and `signin.allowed_on_next_startup` to `false` in a profile's preferences, creating the file
+ * for a new profile, which turns off browser sign-in and with it the offer to create a browser profile when a Google
+ * account signs in on a web page. Chromium overwrites `signin.allowed` at startup with `allowed_on_next_startup`, so
+ * the second key is the one that holds. Every other preference is kept. A file that does not parse as a JSON object,
+ * or whose `signin` is not an object, is left as it is, because Chromium recovers what it can from such a file and a
+ * rewrite would discard that.
  *
  * Chromium rewrites the file while it runs, so the caller writes it only while the profile's browser is not running.
  */
@@ -17,10 +19,11 @@ export function disableBrowserSignin(profileDir: string): void {
   if (preferences === undefined) return;
 
   const signin = preferences['signin'] ?? {};
-  if (!isRecord(signin) || signin['allowed'] === false) return;
+  if (!isRecord(signin) || (signin['allowed'] === false && signin['allowed_on_next_startup'] === false)) return;
 
   fs.mkdirSync(`${profileDir}/Default`, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ ...preferences, signin: { ...signin, allowed: false } }));
+  const disabled = { ...signin, allowed: false, allowed_on_next_startup: false };
+  fs.writeFileSync(file, JSON.stringify({ ...preferences, signin: disabled }));
 }
 
 // region | Helpers

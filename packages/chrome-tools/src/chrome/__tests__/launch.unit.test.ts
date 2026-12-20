@@ -248,7 +248,7 @@ describe('launch', () => {
       const fake = makeLaunchFake();
       await expect(run(fake, ['--create', '--profile', 'thrive'])).resolves.toBe(0);
       const preferences = fs.readFileSync(`${fake.profilesDir}/thrive/Default/Preferences`, 'utf8');
-      expect(JSON.parse(preferences)).toStrictEqual({ signin: { allowed: false } });
+      expect(JSON.parse(preferences)).toStrictEqual({ signin: { allowed: false, allowed_on_next_startup: false } });
     });
 
     it("turns off browser sign-in in an existing profile's preferences, keeping the others", async () => {
@@ -259,7 +259,7 @@ describe('launch', () => {
       await expect(run(fake, ['--profile', 'thrive'])).resolves.toBe(0);
       expect(JSON.parse(fs.readFileSync(preferencesFile, 'utf8'))).toStrictEqual({
         browser: { has_seen_welcome_page: true },
-        signin: { allowed: false },
+        signin: { allowed: false, allowed_on_next_startup: false },
       });
     });
 
