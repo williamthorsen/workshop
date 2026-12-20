@@ -7,9 +7,10 @@ import {
 } from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { run, type RunEffects } from '../run.ts';
+import { type ChildOutcome, type ProducerOutcome, run, type RunEffects } from '../run.ts';
 
 const KEYCHAIN = '/tmp/project.keychain-db';
+const SENTINEL = 'SENTINEL-7f3a';
 const VERSION = '9.9.9';
 
 describe(run, () => {
@@ -150,6 +151,177 @@ describe(run, () => {
     });
   });
 
+  describe('run subcommand', () => {
+    it('sets every variable in the child environment and exits with the child status', async () => {
+      const harness = createHarness({
+        child: { exitCode: 7 },
+        producers: { 'make-url': { exitCode: 0, stdout: 'postgres://x\n' } },
+        stored: { 'default||token': 's3cret', 'default|me|other': 'mine' },
+      });
+
+      const result = await run(
+        ['run', '--env', 'A=token', '--env', 'B=other:me', '--env-from', 'C=make-url', '--', 'cmd', '--flag', 'x'],
+        harness.effects,
+      );
+
+      expect(result).toStrictEqual({ exitCode: 7, stderr: '', stdout: '' });
+      expect(harness.state.childCalls).toStrictEqual([
+        { args: ['--flag', 'x'], command: 'cmd', variables: { A: 's3cret', B: 'mine', C: 'postgres://x' } },
+      ]);
+    });
+
+    it('reads every --env from the keychain named by --keychain', async () => {
+      const harness = createHarness({ stored: { [`${KEYCHAIN}||token`]: 'elsewhere' } });
+
+      await run(['run', '--keychain', KEYCHAIN, '--env', 'A=token', '--', 'cmd'], harness.effects);
+
+      expect(harness.state.childCalls[0]?.variables).toStrictEqual({ A: 'elsewhere' });
+    });
+
+    it('keeps a value that ends in a newline once one trailing newline is dropped', async () => {
+      const harness = createHarness({ producers: { p: { exitCode: 0, stdout: 'line\n\n' } } });
+
+      await run(['run', '--env-from', 'A=p', '--', 'cmd'], harness.effects);
+
+      expect(harness.state.childCalls[0]?.variables).toStrictEqual({ A: 'line\n' });
+    });
+
+    it('reads every --env before running any producer', async () => {
+      const harness = createHarness({ producers: { p: { exitCode: 0, stdout: SENTINEL } } });
+
+      const result = await run(['run', '--env-from', 'A=p', '--env', 'B=absent', '--', 'cmd'], harness.effects);
+
+      expect(result.exitCode).toBe(125);
+      expect(harness.state.producerCalls).toStrictEqual([]);
+    });
+
+    it.each([
+      { child: { signal: 'SIGTERM' } as const, exitCode: 143, stderr: '' },
+      {
+        child: { spawnError: 'not-found' } as const,
+        exitCode: 127,
+        stderr: 'thor-secret: run: cmd: command not found\n',
+      },
+      {
+        child: { spawnError: 'not-executable' } as const,
+        exitCode: 126,
+        stderr: 'thor-secret: run: cmd: cannot be executed\n',
+      },
+    ])('exits $exitCode when the child outcome is $child', async ({ child, exitCode, stderr }) => {
+      const harness = createHarness({ child, stored: { 'default||token': SENTINEL } });
+
+      const result = await run(['run', '--env', 'A=token', '--', 'cmd'], harness.effects);
+
+      expect(result).toStrictEqual({ exitCode, stderr, stdout: '' });
+    });
+
+    describe('failures before the command starts', () => {
+      it.each([
+        {
+          args: ['--env', 'A=absent'],
+          message: 'A: No secret is stored under service "absent".',
+          name: 'a missing item',
+        },
+        {
+          args: ['--env', 'A=absent:me'],
+          message: 'A: No secret is stored under service "absent" and account "me".',
+          name: 'a missing item under an account',
+        },
+        { args: ['--env-from', 'A=fails'], message: 'A: The producer exited 3.', name: 'a failing producer' },
+        {
+          args: ['--env-from', 'A=killed'],
+          message: 'A: The producer was killed by SIGKILL.',
+          name: 'a killed producer',
+        },
+        { args: ['--env-from', 'A=empty'], message: 'A: The producer printed nothing.', name: 'an empty producer' },
+        {
+          args: ['--env-from', 'A=unstartable'],
+          message: 'A: The producer could not be started.',
+          name: 'a producer that cannot start',
+        },
+        {
+          args: ['--env-from', 'A=nul'],
+          message: 'A: The value contains a NUL byte, which an environment cannot hold.',
+          name: 'a value with a NUL byte',
+        },
+      ])('stops on $name without starting the command or printing the value', async ({ args, message }) => {
+        const harness = createHarness({
+          producers: {
+            empty: { exitCode: 0, stdout: '\n' },
+            fails: { exitCode: 3, stdout: SENTINEL },
+            killed: { signal: 'SIGKILL', stdout: SENTINEL },
+            nul: { exitCode: 0, stdout: `${SENTINEL}\0` },
+            unstartable: new Error(`spawn failed: ${SENTINEL}`),
+          },
+          stored: { 'default||token': SENTINEL },
+        });
+
+        const result = await run(['run', '--env', 'Z=token', ...args, '--', 'cmd'], harness.effects);
+
+        expect(result).toStrictEqual({ exitCode: 125, stderr: `thor-secret: run: ${message}\n`, stdout: '' });
+        expect(harness.state.childCalls).toStrictEqual([]);
+      });
+
+      it('stops at the first failure without resolving later specs', async () => {
+        const harness = createHarness({
+          producers: { fails: { exitCode: 1, stdout: '' }, later: { exitCode: 0, stdout: 'x' } },
+        });
+
+        await run(['run', '--env-from', 'A=fails', '--env-from', 'B=later', '--', 'cmd'], harness.effects);
+
+        expect(harness.state.producerCalls).toStrictEqual(['fails']);
+      });
+
+      it('reports an unreachable keychain with exit 125 and names the variable', async () => {
+        const harness = createHarness({ failure: 'A keychain store needs macOS. This platform is linux.' });
+
+        const result = await run(['run', '--env', 'A=token', '--', 'cmd'], harness.effects);
+
+        expect(result).toStrictEqual({
+          exitCode: 125,
+          stderr: 'thor-secret: run: A: A keychain store needs macOS. This platform is linux.\n',
+          stdout: '',
+        });
+        expect(harness.state.childCalls).toStrictEqual([]);
+      });
+    });
+
+    it.each([
+      { args: ['run', '--', 'cmd'], message: /At least one --env or --env-from is required\./ },
+      { args: ['run', '--env', 'A=token'], message: /Missing argument: <command>/ },
+      { args: ['run', '--env', 'token', '--', 'cmd'], message: /--env token: Expected NAME=<service>\[:<account>\]/ },
+      { args: ['run', '--env', '1A=token', '--', 'cmd'], message: /--env 1A=token: Expected/ },
+      { args: ['run', '--env', 'A=', '--', 'cmd'], message: /--env A: The service name is empty\./ },
+      { args: ['run', '--env', 'A=:me', '--', 'cmd'], message: /--env A: The service name is empty\./ },
+      { args: ['run', '--env-from', 'A= ', '--', 'cmd'], message: /--env-from A: The command is empty\./ },
+      {
+        args: ['run', '--env', 'A=token', '--env-from', 'A=p', '--', 'cmd'],
+        message: /The variable A is set more than once\./,
+      },
+    ])('exits 2 on $args before reading any value', async ({ args, message }) => {
+      const harness = createHarness({
+        producers: { p: { exitCode: 0, stdout: SENTINEL } },
+        stored: { 'default||token': SENTINEL },
+      });
+
+      const result = await run(args, harness.effects);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toMatch(message);
+      expect(result.stderr).not.toContain(SENTINEL);
+      expect(harness.state.producerCalls).toStrictEqual([]);
+      expect(harness.state.childCalls).toStrictEqual([]);
+    });
+
+    it('prints its help, which lists the exit codes and examples', async () => {
+      const result = await run(['run', '--help'], createHarness().effects);
+
+      expect(result.stdout).toMatch(/Usage: thor-secret run \[options\] <command>\.\.\./);
+      expect(result.stdout).toContain('125    A secret could not be resolved');
+      expect(result.stdout).toContain('thor-secret run --env-from DATABASE_URL=');
+    });
+  });
+
   describe('usage', () => {
     it.each([
       { args: [], message: /thor-secret: A command is required\./ },
@@ -184,6 +356,13 @@ describe(run, () => {
 
       expect(result.stdout).toMatch(/Usage: thor-secret \[options\] <command>/);
       expect(result.stdout).toContain('Exit codes:');
+      expect(result.stdout).toMatch(/run +Run a command with secrets in its environment/);
+    });
+
+    it('points from the help of get to run', async () => {
+      const result = await run(['get', '--help'], createHarness().effects);
+
+      expect(result.stdout).toContain('thor-secret run');
     });
 
     it.each([['delete'], ['get'], ['has'], ['set']])('prints the help of %s', async (subcommand) => {
@@ -246,12 +425,21 @@ describe(run, () => {
 interface Harness {
   effects: RunEffects;
   secrets: Map<string, string>;
-  /** What the effects recorded, which is how a test sees that the command never prompted. */
-  state: { prompted: boolean };
+  /** What the effects recorded, which is how a test sees that the command never prompted or never ran. */
+  state: { childCalls: ChildCall[]; producerCalls: string[]; prompted: boolean };
+}
+
+interface ChildCall {
+  args: readonly string[];
+  command: string;
+  variables: Readonly<Record<string, string>>;
 }
 
 interface HarnessOptions {
+  child?: ChildOutcome;
   failure?: string;
+  /** Each producer's outcome by command; an error makes the producer reject with it. */
+  producers?: Record<string, Error | ProducerOutcome>;
   promptAnswer?: string;
   promptFailure?: string;
   stdin?: string;
@@ -269,9 +457,18 @@ function buildKey({ account = '', service }: SecretQuery, keychain: string | und
  * command touched.
  */
 function createHarness(options: HarnessOptions = {}): Harness {
-  const { failure, promptAnswer = '', promptFailure, stdin = '', stored = {}, tty = false } = options;
+  const {
+    child = { exitCode: 0 },
+    failure,
+    producers = {},
+    promptAnswer = '',
+    promptFailure,
+    stdin = '',
+    stored = {},
+    tty = false,
+  } = options;
   const secrets = new Map(Object.entries(stored));
-  const state = { prompted: false };
+  const state: Harness['state'] = { childCalls: [], producerCalls: [], prompted: false };
 
   return {
     effects: {
@@ -299,6 +496,18 @@ function createHarness(options: HarnessOptions = {}): Harness {
       },
       readStdin: () => Promise.resolve(stdin),
       resolveVersion: () => VERSION,
+      runChild: (command, args, variables) => {
+        state.childCalls.push({ args, command, variables });
+
+        return Promise.resolve(child);
+      },
+      runProducer: (command) => {
+        state.producerCalls.push(command);
+        const outcome = producers[command];
+        if (outcome === undefined) throw new Error(`The harness does not define the producer ${command}.`);
+
+        return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
+      },
     },
     secrets,
     state,
