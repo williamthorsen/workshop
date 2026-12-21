@@ -2,7 +2,7 @@
 
 # @williamthorsen/image-tools
 
-A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, writes a contact sheet of each run's images, keeps a chosen image with the spec that reproduces it, prunes the images that were not kept, and renders coded pixel art to PNG sprite strips and CSS.
+A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, writes a contact sheet of each run's images, keeps a chosen image with the spec that reproduces it, prunes the images that were not kept, and renders coded pixel art to PNG sprite strips and CSS; and an agent skill that creates an image to represent an app and embeds it in the app's README.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -74,6 +74,17 @@ thor-image prune --whole-runs ~/.cache/thor-image/app/20261124-123456
 ```
 
 That form does not take `--older-than` or `--output-dir`. `prune` reports what it deleted per run and in total, and with `--dry-run` deletes nothing. A run whose records are invalid is skipped and reported, as is a named directory without a readable `run.json`, and `prune` exits 1. `thor-image prune --help` states its options.
+
+## App images
+
+The package ships a `create-app-image` agent skill, which creates an image that represents an app in a requested style and embeds it in the app's README. It composes the prompt from the app's own docs, renders candidates, asks which to keep, and keeps, embeds, and prunes through the commands above. A repository adopts it by declaring the package in its `.agents/codeassembly.yaml`, then running `codeassembly sync`:
+
+```yaml
+packages:
+  use: ['@williamthorsen/image-tools']
+```
+
+Then ask the agent to create an image to represent the app in a style, such as `oil`. The skill embeds the image per its [README embedding standard](./agents/skills/create-app-image/SKILL.md#readme-embedding-standard), which states the image's location, size, caption, and placement.
 
 ## Spec files
 
