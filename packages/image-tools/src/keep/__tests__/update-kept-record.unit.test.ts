@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type KeptEntry, updateKeptRecord } from '../update-kept-record.ts';
+import { type KeptEntry, parseKeptRecord, updateKeptRecord } from '../update-kept-record.ts';
 
 const ENTRY: KeptEntry = {
   file: 'oil-1.png',
@@ -8,6 +8,22 @@ const ENTRY: KeptEntry = {
   spec: '/repo/assets/hero.render.yaml',
   to: '/repo/assets/hero.png',
 };
+
+describe(parseKeptRecord, () => {
+  it('returns the entries of a valid document', () => {
+    expect(parseKeptRecord(JSON.stringify({ kept: [ENTRY] }))).toStrictEqual({ ok: true, kept: [ENTRY] });
+  });
+
+  it('reports each invalid entry by its path', () => {
+    expect(parseKeptRecord(JSON.stringify({ kept: [{ file: 1 }, ENTRY, 'x'] }))).toStrictEqual({
+      ok: false,
+      problems: [
+        'kept[0]: must be an object with string file, keptAt, spec, and to',
+        'kept[2]: must be an object with string file, keptAt, spec, and to',
+      ],
+    });
+  });
+});
 
 describe(updateKeptRecord, () => {
   it('starts a list when the file does not exist yet', () => {

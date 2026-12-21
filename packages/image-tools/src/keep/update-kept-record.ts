@@ -13,24 +13,14 @@ export interface KeptEntry {
   readonly to: string;
 }
 
+/** The outcome of parsing `kept.json`: its entries, or every problem found. */
+export type KeptListResult = { ok: true; kept: readonly KeptEntry[] } | { ok: false; problems: readonly string[] };
+
 /** The outcome of updating `kept.json`: its new text, or every problem found in the existing file. */
 export type KeptRecordResult = { ok: true; text: string } | { ok: false; problems: readonly string[] };
 
-/**
- * Returns the text of `kept.json` with `entry` appended to the existing `text`, or to an empty list when the file
- * does not exist yet. An existing file that does not parse is refused rather than replaced.
- */
-export function updateKeptRecord(text: string | undefined, entry: KeptEntry): KeptRecordResult {
-  if (text === undefined) return { ok: true, text: serializeKept([entry]) };
-  const existing = parseKept(text);
-  if (!existing.ok) return existing;
-  return { ok: true, text: serializeKept([...existing.kept, entry]) };
-}
-
-// region | Helpers
-
-/** Parses the entries of an existing `kept.json`, reporting each invalid one by its path. */
-function parseKept(text: string): { ok: true; kept: readonly KeptEntry[] } | { ok: false; problems: string[] } {
+/** Parses the JSON `text` of a `kept.json`, reporting each invalid entry by its path. */
+export function parseKeptRecord(text: string): KeptListResult {
   let document: unknown;
   try {
     document = JSON.parse(text);
@@ -49,6 +39,19 @@ function parseKept(text: string): { ok: true; kept: readonly KeptEntry[] } | { o
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true, kept };
 }
+
+/**
+ * Returns the text of `kept.json` with `entry` appended to the existing `text`, or to an empty list when the file
+ * does not exist yet. An existing file that does not parse is refused rather than replaced.
+ */
+export function updateKeptRecord(text: string | undefined, entry: KeptEntry): KeptRecordResult {
+  if (text === undefined) return { ok: true, text: serializeKept([entry]) };
+  const existing = parseKeptRecord(text);
+  if (!existing.ok) return existing;
+  return { ok: true, text: serializeKept([...existing.kept, entry]) };
+}
+
+// region | Helpers
 
 /** Validates one entry, returning `undefined` when a field is absent or not a string. */
 function readEntry(item: unknown): KeptEntry | undefined {

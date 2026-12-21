@@ -11,6 +11,7 @@ import { DEFAULT_MODEL_ID, type ImageModel, MODEL_IDS, MODELS } from '../models/
 import { CACHE_SUBDIR, resolveDefaultOutputDir } from '../output/resolve-default-output-dir.ts';
 import { buildRunRecord, type RunRecord } from '../record/build-run-record.ts';
 import { MFLUX_VERSION } from '../worker/run-worker.ts';
+import { formatImageCount } from './format-image-count.ts';
 import { isFile } from './is-file.ts';
 import { type GenerateInvocation, resolveGenerateOptions } from './resolve-generate-options.ts';
 import type { RunEffects } from './run.ts';
@@ -152,11 +153,6 @@ function formatDryRun(record: RunRecord, request: WorkerRequest): string {
     return `${image.style ?? LITERAL_PROMPT_LABEL}, seed ${image.seed} -> ${image.file}\n  prompt: ${image.prompt}${negative}\n`;
   });
   return `${images.join('')}thor-image generate: dry run; would render ${formatImageCount(record.images.length)} with ${record.modelId} at ${steps} steps, guidance ${guidance} into ${record.runDir}\n`;
-}
-
-/** Counts images in words: `1 image`, `2 images`. */
-function formatImageCount(count: number): string {
-  return `${count} ${count === 1 ? 'image' : 'images'}`;
 }
 
 /** Lists each model for help with its licence and whether a style's negative prompt reaches it. */
