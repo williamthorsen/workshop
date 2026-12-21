@@ -17,11 +17,12 @@ export interface ImageRecord {
   readonly prompt: string;
   readonly seed: number;
   readonly settings: {
+    readonly guidance: number;
     /** Pixels; `null` in a dry run when the edit variant would derive it from the last reference. */
     readonly height: number | null;
     readonly references: readonly string[];
-    /** The denoising steps that mflux applied; `null` in a dry run, which leaves them to the model's default. */
-    readonly steps: number | null;
+    /** The denoising steps that mflux reported applying, or in a dry run the steps that the request names. */
+    readonly steps: number;
     readonly variant: WorkerRequest['variant'];
     readonly width: number | null;
   };
@@ -105,9 +106,10 @@ function recordImage(
     prompt: job.prompt,
     seed: job.seed,
     settings: {
+      guidance: request.guidance,
       height: event?.height ?? job.height,
       references: request.references,
-      steps: event?.steps ?? null,
+      steps: event?.steps ?? request.steps,
       variant: request.variant,
       width: event?.width ?? job.width,
     },

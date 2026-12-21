@@ -34,6 +34,12 @@ describe('thor-image generate, through uv', () => {
     expect(stderr).toContain('fake mflux: loading qwen-image-2.1-turbo');
     const calls = machine.readCalls();
     expect(calls).toHaveLength(1);
+    expect(calls[0]?.request).toMatchObject({
+      guidance: 1,
+      modelName: 'Qwen/Qwen-Image-2.1-Turbo',
+      pipeline: 'mflux.models.qwen21.variants.txt2img.qwen_image_21:QwenImage21',
+      steps: 8,
+    });
     expect(calls[0]?.args).toStrictEqual([
       'run',
       '--no-project',

@@ -40,12 +40,13 @@ Each run writes its images to its own directory, `./thor-image/<timestamp>/<styl
 
 ## Models
 
-`--model` selects one of two models:
+`--model` selects one of three models:
 
-- `qwen-image-2.1-turbo` (default): the stronger prompt adherence, and the only one that takes reference images. Its weights are published under the Qwen Research License, which does not permit commercial use.
+- `qwen-image-2.1-turbo` (default): the only one that takes reference images. Its weights are published under the Qwen Research License, which does not permit commercial use.
 - `z-image-turbo`: published under Apache 2.0.
+- `qwen-image-2512`: published under Apache 2.0, and the slowest, at 40 steps per image.
 
-Both run without classifier-free guidance, so a style's `negative_prompt` does not change their output; a style excludes things by what its `prompt` says.
+Only `qwen-image-2512` applies a style's `negative_prompt`. The two turbo models run without classifier-free guidance, so for them a style excludes things by what its `prompt` says. `run.json` records each image's steps and guidance, and records a negative prompt only for a model that applies it.
 
 ## Sprites
 

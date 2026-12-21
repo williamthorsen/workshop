@@ -66,7 +66,7 @@ for (const [index, job] of request.jobs.entries()) {
     process.exit(1);
   }
   fs.writeFileSync(job.output, 'png');
-  emit({ event: 'rendered', index, width: job.width ?? 1024, height: job.height ?? 1024, steps: 8 });
+  emit({ event: 'rendered', index, width: job.width ?? 1024, height: job.height ?? 1024, steps: request.steps });
 }
 `;
 

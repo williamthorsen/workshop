@@ -48,10 +48,10 @@ describe('thor-image generate', () => {
       licence: { name: 'Qwen Research License', url: 'https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo' },
       mfluxVersion: '0.24.0',
       model: 'Qwen/Qwen-Image-2.1-Turbo',
-      negativePrompt: expect.any(String),
+      negativePrompt: null,
       prompt: expect.stringContaining('a lighthouse'),
       seed: 1,
-      settings: { height: 1024, references: [], steps: 8, variant: 'txt2img', width: 1024 },
+      settings: { guidance: 1, height: 1024, references: [], steps: 8, variant: 'txt2img', width: 1024 },
       style: 'oil',
     });
   });
@@ -102,7 +102,7 @@ describe('thor-image generate', () => {
   });
 
   describe('under --dry-run', () => {
-    it('prints each image and its prompts, and neither renders nor creates anything', async () => {
+    it('prints each image, its prompt, and the settings, and neither renders nor creates anything', async () => {
       using tree = createTempTree({});
 
       const { exitCode, stdout } = await runGenerate(tree, ['a fox', '--style', 'oil', '--seed', '1', '-n']);
@@ -110,9 +110,19 @@ describe('thor-image generate', () => {
       expect(exitCode).toBe(0);
       expect(stdout).toContain('oil, seed 1 -> oil-1.png\n  prompt: a Dutch Golden Age oil painting of a fox');
       expect(stdout).toContain(
-        `thor-image generate: dry run; would render 1 image with qwen-image-2.1-turbo into ${tree.resolve(`thor-image/${RUN_NAME}`)}`,
+        `thor-image generate: dry run; would render 1 image with qwen-image-2.1-turbo at 8 steps, guidance 1 into ${tree.resolve(`thor-image/${RUN_NAME}`)}`,
       );
+      expect(stdout).not.toContain('negative prompt');
       expect(readdirSync(tree.resolve('.'))).toStrictEqual([]);
+    });
+
+    it('prints the negative prompt and the settings of a model that applies one', async () => {
+      using tree = createTempTree({});
+
+      const { stdout } = await runGenerate(tree, ['a fox', '-s', 'oil', '--seed', '1', '-m', 'qwen-image-2512', '-n']);
+
+      expect(stdout).toContain('\n  negative prompt: photograph, digital art, flat colours\n');
+      expect(stdout).toContain('with qwen-image-2512 at 40 steps, guidance 4 into');
     });
 
     it('prints the planned record under --json', async () => {
@@ -122,7 +132,9 @@ describe('thor-image generate', () => {
 
       expect(JSON.parse(stdout)).toMatchObject({
         dryRun: true,
-        images: [{ file: 'oil-1.png', mfluxVersion: '0.24.0', settings: { height: 1024, steps: null, width: 1024 } }],
+        images: [
+          { file: 'oil-1.png', mfluxVersion: '0.24.0', settings: { guidance: 1, height: 1024, steps: 8, width: 1024 } },
+        ],
       });
     });
 
@@ -232,6 +244,14 @@ describe('thor-image generate', () => {
     expect(stdout).toMatch(/Styles:\n {2}oil engraving manuscript/);
     expect(stdout).toContain('rubberhose');
     expect(stdout).toContain('Apple Silicon and uv');
+    expect(stdout).toContain(
+      [
+        'Models:',
+        '  qwen-image-2.1-turbo  Qwen Research License; ignores negative_prompt (default)',
+        '  z-image-turbo         Apache-2.0; ignores negative_prompt',
+        '  qwen-image-2512       Apache-2.0; applies negative_prompt',
+      ].join('\n'),
+    );
     expect(stdout).toContain('--reference');
     expect(stdout).toContain('Examples:');
   });
