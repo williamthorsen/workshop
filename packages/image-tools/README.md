@@ -36,7 +36,7 @@ Preview the prompts without rendering by adding `--dry-run`. `thor-image generat
 
 ## Output
 
-Each run writes its images to its own directory, `./thor-image/<timestamp>/<style>-<seed>.png` by default, and `run.json` beside them. The record states the image-tools version and, per image, the model, its licence, the mflux version, the full prompt, the seed, and the settings, so that any image can be reproduced. `--json` prints the same record on stdout.
+Each run writes its images to its own directory, `<output-dir>/<timestamp>/<style>-<seed>.png`, and `run.json` beside them. Without `--output-dir` or a spec's `output_dir`, `<output-dir>` is `$XDG_CACHE_HOME/thor-image/<project>`, or `~/.cache/thor-image/<project>` when `XDG_CACHE_HOME` is not an absolute path, where `<project>` is the name of the repository's main checkout, shared by all of its worktrees, or of the working directory outside a repository. `generate` reports the directory of each run. The record states the image-tools version and, per image, the model, its licence, the mflux version, the full prompt, the seed, and the settings, so that any image can be reproduced. `--json` prints the same record on stdout.
 
 ## Spec files
 
