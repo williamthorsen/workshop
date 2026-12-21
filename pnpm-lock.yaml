@@ -3057,8 +3057,8 @@ packages:
   onnxruntime-web@1.22.0-dev.20250409-89f8206ba4:
     resolution: {integrity: sha512-0uS76OPgH0hWCPrFKlL8kYVV7ckM7t/36HfbgoFw6Nd0CZVVbQC4PkrR8mBX8LtNUFZO25IQBqV2Hx2ho3FlbQ==}
 
-  openai@7.79.0:
-    resolution: {integrity: sha512-7xnV6rv/rJjkCcC2KfMWVWAbsDP3n0nWm3z7AtJuigaCYBevxvTtQt5l/G+PC18hbG5fUVl3G/tHActX2SFpFA==}
+  openai@7.80.0:
+    resolution: {integrity: sha512-rC8hHxlGzmoMkXXA9W+2yGTvUev4tc4BxdFJA5y7Lv0PSP3r/4Smdok/acY2qD9W4kGMjteNaQzBIDHxLBkuUg==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
@@ -3430,8 +3430,8 @@ packages:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
     engines: {node: '>=20.0.0'}
 
-  tinyexec@1.5.1:
-    resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
+  tinyexec@1.6.0:
+    resolution: {integrity: sha512-0NVlXz0MHQ2c6UkCEgasj3w0M8hMj3KBF1Gy35yH0yJtOowfcoRj3pei9jZYJz5a4Z4MMLL/S7/5d2Tg0fX4Cw==}
     engines: {node: '>=18'}
 
   tinyglobby@0.2.17:
@@ -3708,7 +3708,7 @@ snapshots:
     dependencies:
       fzf: 0.5.2
       package-manager-detector: 1.10.0
-      tinyexec: 1.5.1
+      tinyexec: 1.6.0
       tinyglobby: 0.2.17
 
   '@babel/helper-string-parser@7.29.20': {}
@@ -4175,7 +4175,7 @@ snapshots:
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
       commander: 15.1.0
-      openai: 7.79.0(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
+      openai: 7.80.0(undici@8.14.1)(ws@8.23.4)(zod@4.6.7)
       playwright: 1.66.1
       re2js: 2.9.1
       tsx: 4.23.16
@@ -5636,7 +5636,7 @@ snapshots:
       platform: 1.3.6
       protobufjs: 7.6.6
 
-  openai@7.79.0(undici@8.14.1)(ws@8.23.4)(zod@4.6.7):
+  openai@7.80.0(undici@8.14.1)(ws@8.23.4)(zod@4.6.7):
     optionalDependencies:
       undici: 8.14.1
       ws: 8.23.4
@@ -6049,7 +6049,7 @@ snapshots:
       pathe: 2.0.3
       pnpm-workspace-yaml: 1.9.1
       restore-cursor: 5.1.0
-      tinyexec: 1.5.1
+      tinyexec: 1.6.0
       tinyglobby: 0.2.17
       unconfig: 7.5.0
       verkit: 0.5.0
@@ -6093,7 +6093,7 @@ snapshots:
 
   tinybench@6.2.5: {}
 
-  tinyexec@1.5.1: {}
+  tinyexec@1.6.0: {}
 
   tinyglobby@0.2.17:
     dependencies:
@@ -6250,7 +6250,7 @@ snapshots:
       picomatch: 4.0.7
       std-env: 4.3.0
       tinybench: 6.2.5
-      tinyexec: 1.5.1
+      tinyexec: 1.6.0
       tinyglobby: 0.2.17
       vite: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
       why-is-node-running: 3.2.1
