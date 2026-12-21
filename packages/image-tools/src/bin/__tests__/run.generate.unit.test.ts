@@ -10,6 +10,9 @@ import { createFakeWorker } from '../test-utils/create-fake-worker.ts';
 
 const RUN_NAME = '20261124-123456Z';
 
+/** The default parent of a run, relative to the temp tree, whose `cache` the helper names as `XDG_CACHE_HOME`. */
+const DEFAULT_PARENT = 'cache/thor-image/project';
+
 describe('thor-image generate', () => {
   it('renders every style and seed in one worker run and writes the record beside the images', async () => {
     using tree = createTempTree({});
@@ -21,7 +24,7 @@ describe('thor-image generate', () => {
       { runWorker: worker.runWorker },
     );
 
-    const runDir = tree.resolve(`thor-image/${RUN_NAME}`);
+    const runDir = tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}`);
     expect(result).toStrictEqual({
       exitCode: 0,
       stderr: [
@@ -73,7 +76,7 @@ describe('thor-image generate', () => {
     });
 
     expect(exitCode).toBe(0);
-    expect(JSON.parse(stdout)).toStrictEqual(readRecord(tree.resolve(`thor-image/${RUN_NAME}`)));
+    expect(JSON.parse(stdout)).toStrictEqual(readRecord(tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}`)));
   });
 
   it('resolves a relative --output-dir and --reference against the working directory', async () => {
@@ -91,14 +94,37 @@ describe('thor-image generate', () => {
     });
   });
 
+  it('falls back to ~/.cache when XDG_CACHE_HOME is unset', async () => {
+    using tree = createTempTree({});
+
+    const { stdout } = await runGenerate(tree, ['a fox', '--style', 'oil', '--seed', '1', '-n'], {
+      env: { PATH: '/usr/bin' },
+      homeDir: tree.resolve('home'),
+    });
+
+    expect(stdout).toContain(`into ${tree.resolve(`home/.cache/thor-image/project/${RUN_NAME}`)}\n`);
+  });
+
+  it('does not derive the project name when --output-dir gives the directory', async () => {
+    using tree = createTempTree({});
+
+    const { exitCode } = await runGenerate(tree, ['a fox', '--style', 'oil', '-o', 'out', '-n'], {
+      readProjectName: () => {
+        throw new Error('The test did not expect the project name to be read.');
+      },
+    });
+
+    expect(exitCode).toBe(0);
+  });
+
   it('suffixes the run directory when a run of the same second exists', async () => {
-    using tree = createTempTree({ [`thor-image/${RUN_NAME}/oil-1.png`]: 'png' });
+    using tree = createTempTree({ [`${DEFAULT_PARENT}/${RUN_NAME}/oil-1.png`]: 'png' });
     const worker = createFakeWorker();
 
     await runGenerate(tree, ['a fox', '--style', 'oil', '--seed', '1'], { runWorker: worker.runWorker });
 
-    expect(worker.requests[0]?.jobs[0]?.output).toBe(tree.resolve(`thor-image/${RUN_NAME}-2/oil-1.png`));
-    expect(existsSync(tree.resolve(`thor-image/${RUN_NAME}-2/run.json`))).toBe(true);
+    expect(worker.requests[0]?.jobs[0]?.output).toBe(tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}-2/oil-1.png`));
+    expect(existsSync(tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}-2/run.json`))).toBe(true);
   });
 
   describe('under --dry-run', () => {
@@ -110,7 +136,7 @@ describe('thor-image generate', () => {
       expect(exitCode).toBe(0);
       expect(stdout).toContain('oil, seed 1 -> oil-1.png\n  prompt: a Dutch Golden Age oil painting of a fox');
       expect(stdout).toContain(
-        `thor-image generate: dry run; would render 1 image with qwen-image-2.1-turbo at 8 steps, guidance 1 into ${tree.resolve(`thor-image/${RUN_NAME}`)}`,
+        `thor-image generate: dry run; would render 1 image with qwen-image-2.1-turbo at 8 steps, guidance 1 into ${tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}`)}`,
       );
       expect(stdout).not.toContain('negative prompt');
       expect(readdirSync(tree.resolve('.'))).toStrictEqual([]);
@@ -190,7 +216,7 @@ describe('thor-image generate', () => {
 
       const { exitCode } = await runGenerate(tree, ['--spec', 'art/fox.yaml'], { runWorker: worker.runWorker });
 
-      const runDir = tree.resolve(`thor-image/${RUN_NAME}`);
+      const runDir = tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}`);
       expect(exitCode).toBe(0);
       expect(worker.requests[0]).toMatchObject({
         jobs: [
@@ -213,12 +239,25 @@ describe('thor-image generate', () => {
 
       const { stderr } = await runGenerate(tree, ['--spec', 'fox.yaml'], { runWorker: worker.runWorker });
 
-      const runDir = tree.resolve(`thor-image/${RUN_NAME}`);
+      const runDir = tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}`);
       expect(worker.requests[0]?.jobs).toMatchObject([
         { output: `${runDir}/prompt-3.png`, prompt: 'a fox, oil on canvas' },
       ]);
       expect(stderr).toContain('rendered prompt, seed 3 (1/1)');
       expect(readRecord(runDir)).toMatchObject({ images: [{ style: null }], subject: null });
+    });
+
+    it('does not derive the project name when the spec gives the output directory', async () => {
+      using tree = createTempTree({ 'fox.yaml': spec('subject: a fox', 'styles: [oil]', 'output_dir: renders') });
+
+      const { exitCode, stdout } = await runGenerate(tree, ['--spec', 'fox.yaml', '-n'], {
+        readProjectName: () => {
+          throw new Error('The test did not expect the project name to be read.');
+        },
+      });
+
+      expect(exitCode).toBe(0);
+      expect(stdout).toContain(`into ${tree.resolve(`renders/${RUN_NAME}`)}\n`);
     });
 
     it('resolves the paths in a spec against its directory', async () => {
@@ -364,7 +403,7 @@ describe('thor-image generate', () => {
 
       expect(exitCode).toBe(127);
       expect(stderr).toContain('uv is not on PATH; install it with brew install uv');
-      expect(readdirSync(tree.resolve('thor-image'))).toStrictEqual([]);
+      expect(readdirSync(tree.resolve(DEFAULT_PARENT))).toStrictEqual([]);
     });
 
     it('records the images that completed and the job that failed', async () => {
@@ -376,7 +415,7 @@ describe('thor-image generate', () => {
         { runWorker: createFakeWorker({ failAt: 1 }).runWorker },
       );
 
-      const runDir = tree.resolve(`thor-image/${RUN_NAME}`);
+      const runDir = tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}`);
       expect(exitCode).toBe(1);
       expect(stderr).toContain(
         `thor-image: image 2 failed: out of memory; wrote 1 of 2 images and run.json to ${runDir}`,
@@ -397,7 +436,7 @@ describe('thor-image generate', () => {
       );
 
       expect(exitCode).toBe(1);
-      expect(JSON.parse(stdout)).toStrictEqual(readRecord(tree.resolve(`thor-image/${RUN_NAME}`)));
+      expect(JSON.parse(stdout)).toStrictEqual(readRecord(tree.resolve(`${DEFAULT_PARENT}/${RUN_NAME}`)));
     });
   });
 
@@ -453,7 +492,10 @@ function readRecord(runDir: string): { images: unknown[] } & Record<string, unkn
   return { ...value, images: value.images };
 }
 
-/** Runs `thor-image generate` with `args` in `tree`, collecting what it writes to each stream. */
+/**
+ * Runs `thor-image generate` with `args` in `tree`, with `XDG_CACHE_HOME` at the tree's `cache`, collecting what it
+ * writes to each stream.
+ */
 async function runGenerate(
   tree: TempTree,
   args: string[],
@@ -461,10 +503,12 @@ async function runGenerate(
 ): Promise<{ exitCode: number; stderr: string; stdout: string }> {
   const stdout = createTextBuffer();
   const stderr = createTextBuffer();
-  const exitCode = await run(['generate', ...args], buildRunEffects({ cwd: tree.resolve('.'), ...overrides }), {
-    stderr,
-    stdout,
+  const effects = buildRunEffects({
+    cwd: tree.resolve('.'),
+    env: { PATH: '/usr/bin', XDG_CACHE_HOME: tree.resolve('cache') },
+    ...overrides,
   });
+  const exitCode = await run(['generate', ...args], effects, { stderr, stdout });
   return { exitCode, stderr: stderr.text, stdout: stdout.text };
 }
 

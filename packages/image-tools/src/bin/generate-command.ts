@@ -8,13 +8,11 @@ import { ALL_STYLES, type Style } from '../catalogue/read-catalogue.ts';
 import { buildJobs, LITERAL_PROMPT_LABEL, type WorkerRequest } from '../jobs/build-jobs.ts';
 import { parseSeed, parseSize } from '../jobs/parse-flag-values.ts';
 import { DEFAULT_MODEL_ID, type ImageModel, MODEL_IDS, MODELS } from '../models/models.ts';
+import { CACHE_SUBDIR, resolveDefaultOutputDir } from '../output/resolve-default-output-dir.ts';
 import { buildRunRecord, type RunRecord } from '../record/build-run-record.ts';
 import { MFLUX_VERSION } from '../worker/run-worker.ts';
 import { type GenerateInvocation, resolveGenerateOptions } from './resolve-generate-options.ts';
 import type { RunEffects } from './run.ts';
-
-/** The directory under the working directory into which runs go when `--output-dir` is absent. */
-export const DEFAULT_OUTPUT_DIR = 'thor-image';
 
 /** The exit code of a run that could not find `uv`, the external command that runs the worker. */
 export const EXIT_MISSING_COMMAND = 127;
@@ -53,7 +51,7 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
       outputDir: {
         type: 'path',
         short: 'o',
-        description: `The directory in which each run creates its own. Default: ./${DEFAULT_OUTPUT_DIR}`,
+        description: `The directory in which each run creates its own. Default: $XDG_CACHE_HOME/${CACHE_SUBDIR}/<project>, or ~/.cache/${CACHE_SUBDIR}/<project>, where <project> is the repository's name, or the working directory's outside one`,
         valueHint: 'dir',
       },
       reference: {
@@ -233,7 +231,9 @@ async function runGenerate(
   const imageToolsVersion = effects.resolveVersion();
   const options = resolveGenerateOptions(invocation, imageToolsVersion);
   const model = requireModel(options.modelId);
-  const parent = options.outputDir ?? path.join(effects.cwd, DEFAULT_OUTPUT_DIR);
+  const parent =
+    options.outputDir ??
+    resolveDefaultOutputDir({ env: effects.env, homeDir: effects.homeDir, projectName: effects.readProjectName() });
   const runName = formatRunName(createdAt);
   const seeds = options.seeds.length > 0 ? options.seeds : [effects.drawSeed()];
 
