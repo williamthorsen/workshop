@@ -1,4 +1,4 @@
-import { symlinkSync } from 'node:fs';
+import { chmodSync, symlinkSync } from 'node:fs';
 
 import { createTextBuffer } from '@williamthorsen/toolbelt.cli/candidate';
 import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
@@ -141,6 +141,14 @@ describe('thor-image prune', () => {
     });
   });
 
+  it('states under --json why --whole-runs kept a run', async () => {
+    using tree = createTempTree({ 'runs/a/run.json': OLD_RECORD, 'runs/a/kept.json': KEPT, ...buildImages('a') });
+
+    const result = await runPrune(tree, ['--output-dir', 'runs', '--json', '--whole-runs', '--dry-run']);
+
+    expect(JSON.parse(result.stdout)).toMatchObject({ runs: [{ reason: 'has-kept', wholeRun: false }] });
+  });
+
   it('lists a whole run by its directory under --json', async () => {
     using tree = createTempTree({ 'runs/a/run.json': OLD_RECORD, ...buildImages('a') });
 
@@ -171,6 +179,29 @@ describe('thor-image prune', () => {
     });
     expect(listPresent(tree, 'a')).toStrictEqual(['run.json']);
     expect(listPresent(tree, 'z')).toHaveLength(5);
+  });
+
+  it('reports a deletion that fails, naming the runs already pruned, and exits 1', async () => {
+    using tree = createTempTree({
+      'runs/a/run.json': OLD_RECORD,
+      ...buildImages('a'),
+      'runs/b/run.json': OLD_RECORD,
+      ...buildImages('b'),
+    });
+    chmodSync(tree.resolve('runs/b'), 0o555);
+    try {
+      const result = await runPrune(tree, ['--output-dir', 'runs']);
+
+      expect(result).toStrictEqual({
+        exitCode: 1,
+        stderr: `thor-image: cannot delete from ${tree.resolve('runs/b')}: EACCES; 1 run pruned before it stays pruned\n`,
+        stdout: '',
+      });
+      expect(listPresent(tree, 'a')).toStrictEqual(['run.json']);
+    } finally {
+      // Restore write access so that the tree's disposal can remove the directory.
+      chmodSync(tree.resolve('runs/b'), 0o755);
+    }
   });
 
   it('ignores a directory without a run record', async () => {

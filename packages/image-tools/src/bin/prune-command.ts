@@ -92,7 +92,8 @@ interface PrunedRun {
   readonly bytes: number;
   /** The absolute paths deleted: the images, or for a whole run its directory alone. */
   readonly deleted: readonly string[];
-  readonly reason: 'foreign-files' | 'has-kept' | undefined;
+  /** Why `--whole-runs` kept the run, which is absent when it did not apply. */
+  readonly reason?: 'foreign-files' | 'has-kept';
   readonly runDir: string;
   readonly wholeRun: boolean;
 }
@@ -106,7 +107,7 @@ function applyPlans(plans: readonly RunPlan[], isDryRun: boolean): PrunedRun[] {
       for (const target of run.deleted) rmSync(target, { recursive: run.wholeRun });
     } catch (error) {
       throw new CliError(
-        `cannot delete from ${run.runDir}: ${describeFileError(error)}; ${formatRunCount(index)} pruned before it stay pruned`,
+        `cannot delete from ${run.runDir}: ${describeFileError(error)}; ${formatRunCount(index)} pruned before it ${index === 1 ? 'stays' : 'stay'} pruned`,
       );
     }
   }
@@ -121,11 +122,12 @@ function compareNames(left: Dirent, right: Dirent): number {
 /** States what a plan deletes, or nothing for a plan that deletes nothing. */
 function describePrunedRun(plan: RunPlan): PrunedRun[] {
   if (plan.kind === 'whole-run') {
-    return [{ bytes: plan.bytes, deleted: [plan.runDir], reason: undefined, runDir: plan.runDir, wholeRun: true }];
+    return [{ bytes: plan.bytes, deleted: [plan.runDir], runDir: plan.runDir, wholeRun: true }];
   }
   if (plan.kind !== 'images' || plan.files.length === 0) return [];
   const deleted = plan.files.map((file) => path.join(plan.runDir, file));
-  return [{ bytes: plan.bytes, deleted, reason: plan.reason, runDir: plan.runDir, wholeRun: false }];
+  const reason = plan.reason === undefined ? {} : { reason: plan.reason };
+  return [{ bytes: plan.bytes, deleted, ...reason, runDir: plan.runDir, wholeRun: false }];
 }
 
 /** Formats a size in decimal megabytes to one decimal place. */
@@ -251,7 +253,7 @@ function runPrune(
   streams.stdout.write(
     options.isJson
       ? `${serializeReadout({
-          data: { ...result, runs: result.runs.map(({ reason: _reason, ...run }) => run) },
+          data: result,
           sensitive: [],
         })}\n`
       : formatText(result),
