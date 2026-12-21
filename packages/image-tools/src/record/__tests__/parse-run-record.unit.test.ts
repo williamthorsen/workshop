@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildRecordFixture } from '../../test-utils/build-record-fixture.ts';
+import { buildImageFixture, buildRecordFixture } from '../../test-utils/build-record-fixture.ts';
 import { parseRunRecord } from '../parse-run-record.ts';
 
 describe(parseRunRecord, () => {
@@ -20,8 +20,7 @@ describe(parseRunRecord, () => {
 
   it('reads an absent sizeFromReference, from a record written before the field existed, as false', () => {
     const fixture = buildRecordFixture();
-    const [first] = fixture.images;
-    if (first === undefined) throw new Error('The fixture lacks an image.');
+    const first = buildImageFixture('oil', 1);
     const { sizeFromReference: _absent, ...settings } = first.settings;
 
     const result = parseRunRecord(JSON.stringify({ ...fixture, images: [{ ...first, settings }] }));
@@ -31,8 +30,7 @@ describe(parseRunRecord, () => {
 
   it('reports every mistyped setting by its path', () => {
     const fixture = buildRecordFixture();
-    const [first] = fixture.images;
-    if (first === undefined) throw new Error('The fixture lacks an image.');
+    const first = buildImageFixture('oil', 1);
     const settings = { height: 0, references: [1], sizeFromReference: 'yes', variant: 'inpaint', width: 1.5 };
 
     const result = parseRunRecord(JSON.stringify({ ...fixture, images: [{ ...first, negativePrompt: 3, settings }] }));

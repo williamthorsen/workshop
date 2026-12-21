@@ -37,13 +37,12 @@ function parseKept(text: string): { ok: true; kept: readonly KeptEntry[] } | { o
   } catch (error) {
     return { ok: false, problems: [`not valid JSON: ${describeError(error)}`] };
   }
-  if (!isRecord(document) || !Array.isArray(document['kept'])) {
-    return { ok: false, problems: ['kept: must be a list'] };
-  }
+  const items = isRecord(document) ? document['kept'] : undefined;
+  if (!Array.isArray(items)) return { ok: false, problems: ['kept: must be a list'] };
 
   const problems: string[] = [];
   const kept: KeptEntry[] = [];
-  for (const [index, item] of document['kept'].entries()) {
+  for (const [index, item] of items.entries()) {
     const entry = readEntry(item);
     if (entry === undefined) problems.push(`kept[${index}]: must be an object with string file, keptAt, spec, and to`);
     else kept.push(entry);
