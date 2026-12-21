@@ -2,7 +2,7 @@
 
 # @williamthorsen/image-tools
 
-A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, writes a contact sheet of each run's images, keeps a chosen image with the spec that reproduces it, and renders coded pixel art to PNG sprite strips and CSS.
+A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, writes a contact sheet of each run's images, keeps a chosen image with the spec that reproduces it, prunes the images that were not kept, and renders coded pixel art to PNG sprite strips and CSS.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -12,7 +12,7 @@ A CLI that renders a subject in named visual styles with open-weight image model
 pnpm add -g @williamthorsen/image-tools
 ```
 
-Node 24 or later is required, and is all that `thor-image review`, `thor-image keep`, and `thor-image sprites` need. `thor-image generate` also requires a Mac with Apple Silicon and [uv](https://docs.astral.sh/uv/) (`brew install uv`), which runs [mflux](https://github.com/filipstrand/mflux) on demand. The first run of a model downloads its weights from Hugging Face, which takes tens of gigabytes of disk.
+Node 24 or later is required, and is all that `thor-image review`, `thor-image keep`, `thor-image prune`, and `thor-image sprites` need. `thor-image generate` also requires a Mac with Apple Silicon and [uv](https://docs.astral.sh/uv/) (`brew install uv`), which runs [mflux](https://github.com/filipstrand/mflux) on demand. The first run of a model downloads its weights from Hugging Face, which takes tens of gigabytes of disk.
 
 ## Usage
 
@@ -57,6 +57,17 @@ thor-image keep <run-dir>/oil-1042.png --to ./assets --name hero
 ```
 
 `keep` writes `./assets/hero.png` and `./assets/hero.render.yaml`, a [spec file](#spec-files) from which `generate --spec` renders the same image, and prints both paths. Without `--name`, both take the image's own name. It refuses to replace an existing copy or spec unless `--force` is given. Each adoption is listed in the run directory's `kept.json`, with the paths of the copy and the spec and the time it was kept. `thor-image keep --help` states its options.
+
+## Prune
+
+To free the disk that rejected renders take, delete the images that were not kept from old runs:
+
+```bash
+thor-image prune --dry-run
+thor-image prune
+```
+
+`prune` scans the runs under the same output directory as `generate`, and in each run older than seven days deletes the images that `run.json` lists and `kept.json` does not. It keeps `run.json`, `kept.json`, and `review.html` as a log of what was tried, and never deletes a file that `run.json` does not list. A run's age comes from the time recorded in its `run.json`. `--older-than` sets another age, such as `1d` or `12h`. `--whole-runs` also deletes each old run directory that has no kept image and contains only files that thor-image wrote. `prune` reports what it deleted per run and in total, and with `--dry-run` deletes nothing. A run whose records are invalid is skipped and reported, and `prune` exits 1. `thor-image prune --help` states its options.
 
 ## Spec files
 
