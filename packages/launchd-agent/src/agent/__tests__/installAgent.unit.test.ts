@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveHomebrewBin } from '../../homebrew/resolveHomebrewBin.ts';
+import type { AgentCalendarTime } from '../../plist/calendar-times.ts';
 import { type AgentSpec, renderPlist } from '../../plist/renderPlist.ts';
 import { installAgent } from '../installAgent.ts';
 import { readAgentState } from '../readAgentState.ts';
@@ -123,6 +124,37 @@ describe(installAgent, () => {
       expect(replaceLoadedAgent).not.toHaveBeenCalled();
     },
   );
+
+  it.each<[string, AgentCalendarTime | readonly AgentCalendarTime[]]>([
+    ['`minute` is 60', { minute: 60 }],
+    ['`hour` is 24', { hour: 24 }],
+    ['`day` is 0', { day: 0 }],
+    ['`day` is 32', { day: 32 }],
+    ['`weekday` is 8', { weekday: 8 }],
+    ['`month` is 13', { month: 13 }],
+    ['`minute` is -1', { minute: -1 }],
+    ['`hour` is 2.5', { hour: 2.5 }],
+    ['`month` is 0', [{ hour: 3 }, { month: 0 }]],
+    ['at least one time', []],
+  ])('rejects a calendar trigger whose %s without writing or loading anything', async (message, times) => {
+    const spec = buildSpec({ trigger: { startCalendarInterval: times } });
+
+    await expect(installAgent(spec)).rejects.toThrow(message);
+    expect(replaceLoadedAgent).not.toHaveBeenCalled();
+    await expect(stat(spec.logDir)).rejects.toThrow('ENOENT');
+    await expect(stat(path.join(homeDir.path, 'Library/LaunchAgents'))).rejects.toThrow('ENOENT');
+  });
+
+  it('accepts calendar fields at the bounds of their ranges', async () => {
+    const times = [
+      { day: 1, hour: 0, minute: 0, month: 1, weekday: 0 },
+      { day: 31, hour: 23, minute: 59, month: 12, weekday: 7 },
+    ];
+
+    await expect(installAgent(buildSpec({ trigger: { startCalendarInterval: times } }))).resolves.toMatchObject({
+      changed: true,
+    });
+  });
 });
 
 // region | Helpers
