@@ -16,10 +16,17 @@ export interface GenerateRequest {
   readonly seeds: readonly number[];
   /** The requested size, or `undefined` for the default. */
   readonly size: Size | undefined;
-  /** Style names as given, or `all`. */
-  readonly styleNames: readonly string[];
-  readonly subject: string;
+  /** The text from which each prompt comes: a subject placed into styles, or a literal prompt. */
+  readonly source: PromptSource;
 }
+
+/**
+ * The text from which a run's prompts come: a subject that fills each named style (style names as given, or `all`),
+ * or one literal prompt with an optional negative prompt, rendered without a style.
+ */
+export type PromptSource =
+  | { readonly kind: 'prompt'; readonly negativePrompt: string | undefined; readonly prompt: string }
+  | { readonly kind: 'subject'; readonly styleNames: readonly string[]; readonly subject: string };
 
 /** One image for the worker to render. */
 export interface RenderJob {
@@ -29,7 +36,8 @@ export interface RenderJob {
   readonly output: string;
   readonly prompt: string;
   readonly seed: number;
-  readonly style: string;
+  /** The style that the prompt comes from, or `null` for a literal prompt. */
+  readonly style: string | null;
   /** `null`, with `height`, when the edit variant derives the size from the last reference. */
   readonly width: number | null;
 }
@@ -53,6 +61,9 @@ export interface WorkerRequest {
 export type BuildJobsResult =
   { ok: true; request: WorkerRequest } | { ok: false; problem: string; suggestion?: string | undefined };
 
+/** The name that stands for the style of an image rendered from a literal prompt, in its file name and in reports. */
+export const LITERAL_PROMPT_LABEL = 'prompt';
+
 /** The size of an image rendered from text alone when `--size` is absent. */
 export const DEFAULT_SIZE: Size = { height: 1024, width: 1024 };
 
@@ -65,11 +76,9 @@ export function buildJobs(
   styles: readonly Style[],
   isFile: (filePath: string) => boolean,
 ): BuildJobsResult {
-  const { model, references, runDir, size, subject } = request;
-  if (subject.trim() === '') return { ok: false, problem: 'the subject is empty; describe what to render' };
-
-  const selected = selectStyles(request.styleNames, styles);
-  if (!selected.ok) return selected;
+  const { model, references, runDir, size, source } = request;
+  const prompts = resolvePrompts(source, styles, model);
+  if (!prompts.ok) return prompts;
 
   if (references.length > 0 && model.maxReferences === 0) {
     const editors = MODELS.filter(({ maxReferences }) => maxReferences > 0).map(({ id }) => id);
@@ -92,18 +101,17 @@ export function buildJobs(
   const variant = references.length > 0 ? 'edit' : 'txt2img';
   const pipeline = model.pipelines[variant];
   if (pipeline === undefined) throw new Error(`The model registry lacks the ${variant} pipeline of ${model.id}.`);
-  const jobs = selected.styles.flatMap((style) => {
-    const { negativePrompt, prompt } = fillTemplate(style, subject);
-    return seeds.map((seed) => ({
+  const jobs = prompts.prompts.flatMap(({ negativePrompt, prompt, style }) =>
+    seeds.map((seed) => ({
       height,
       negativePrompt: model.appliesNegativePrompt ? (negativePrompt ?? null) : null,
-      output: path.join(runDir, `${style.name}-${seed}.png`),
+      output: path.join(runDir, `${style ?? LITERAL_PROMPT_LABEL}-${seed}.png`),
       prompt,
       seed,
-      style: style.name,
+      style,
       width,
-    }));
-  });
+    })),
+  );
   return {
     ok: true,
     request: {
@@ -120,6 +128,45 @@ export function buildJobs(
 }
 
 // region | Helpers
+
+/** One prompt to render at every seed, with the style that it comes from, or `null` for a literal prompt. */
+interface ResolvedPrompt {
+  readonly negativePrompt: string | undefined;
+  readonly prompt: string;
+  readonly style: string | null;
+}
+
+/** Validates `source` and returns its prompts: one per selected style, or the literal prompt alone. */
+function resolvePrompts(
+  source: PromptSource,
+  styles: readonly Style[],
+  model: ImageModel,
+): { ok: true; prompts: readonly ResolvedPrompt[] } | { ok: false; problem: string; suggestion?: string | undefined } {
+  if (source.kind === 'prompt') {
+    const prompt = source.prompt.trim();
+    if (prompt === '') return { ok: false, problem: 'the prompt is empty; describe what to render' };
+    const negativePrompt = source.negativePrompt?.trim() || undefined;
+    if (negativePrompt !== undefined && !model.appliesNegativePrompt) {
+      const appliers = MODELS.filter(({ appliesNegativePrompt }) => appliesNegativePrompt).map(({ id }) => id);
+      return {
+        ok: false,
+        problem: `${model.id} ignores a negative prompt; remove negative_prompt, or use --model ${new Intl.ListFormat('en', { type: 'disjunction' }).format(appliers)}`,
+      };
+    }
+    return {
+      ok: true,
+      prompts: [{ negativePrompt, prompt, style: null }],
+    };
+  }
+
+  if (source.subject.trim() === '') return { ok: false, problem: 'the subject is empty; describe what to render' };
+  const selected = selectStyles(source.styleNames, styles);
+  if (!selected.ok) return selected;
+  return {
+    ok: true,
+    prompts: selected.styles.map((style) => ({ ...fillTemplate(style, source.subject), style: style.name })),
+  };
+}
 
 /** Resolves style names, or `all` alone, to catalogue styles, without repeats. */
 function selectStyles(

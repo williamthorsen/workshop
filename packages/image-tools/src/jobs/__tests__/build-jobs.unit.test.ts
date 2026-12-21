@@ -21,13 +21,12 @@ const REQUEST: GenerateRequest = {
   runDir: '/runs/20261124-120000Z',
   seeds: [7],
   size: undefined,
-  styleNames: ['oil'],
-  subject: 'a lighthouse',
+  source: { kind: 'subject', styleNames: ['oil'], subject: 'a lighthouse' },
 };
 
 describe(buildJobs, () => {
   it('builds one text-to-image job per style and seed, style-major, at the default size', () => {
-    const result = build({ model: APPLIES_NEGATIVE, seeds: [1, 2], styleNames: ['noir', 'oil'] });
+    const result = build({ model: APPLIES_NEGATIVE, seeds: [1, 2], source: styled(['noir', 'oil']) });
 
     expect(result).toStrictEqual({
       ok: true,
@@ -62,13 +61,13 @@ describe(buildJobs, () => {
   });
 
   it('selects every style in catalogue order for all', () => {
-    const result = build({ styleNames: ['all'] });
+    const result = build({ source: styled(['all']) });
 
     expect(result.ok && result.request.jobs.map(({ style }) => style)).toStrictEqual(['oil', 'engraving', 'noir']);
   });
 
   it('renders a repeated style or seed once', () => {
-    const result = build({ seeds: [3, 3], styleNames: ['oil', 'oil'] });
+    const result = build({ seeds: [3, 3], source: styled(['oil', 'oil']) });
 
     expect(result.ok && result.request.jobs.map(({ output }) => output)).toStrictEqual([
       '/runs/20261124-120000Z/oil-3.png',
@@ -95,22 +94,22 @@ describe(buildJobs, () => {
   it.each([
     {
       label: 'an empty subject',
-      overrides: { subject: '  ' },
+      overrides: { source: styled(['oil'], '  ') },
       problem: 'the subject is empty; describe what to render',
     },
     {
       label: 'no style',
-      overrides: { styleNames: [] },
+      overrides: { source: styled([]) },
       problem: '--style is required; name one or more styles, or all',
     },
     {
       label: 'all with a style name',
-      overrides: { styleNames: ['all', 'oil'] },
+      overrides: { source: styled(['all', 'oil']) },
       problem: '--style all selects every style and cannot be combined with a style name',
     },
     {
       label: 'an unknown style',
-      overrides: { styleNames: ['oyl'] },
+      overrides: { source: styled(['oyl']) },
       problem: '--style accepts oil, engraving, noir, or all, not oyl',
     },
     {
@@ -134,8 +133,47 @@ describe(buildJobs, () => {
     expect(result.ok ? undefined : result.problem).toBe(problem);
   });
 
+  it('builds one job per seed from a literal prompt, verbatim, without a style', () => {
+    const result = build({
+      model: APPLIES_NEGATIVE,
+      seeds: [1, 2],
+      source: { kind: 'prompt', negativePrompt: 'blurry\n', prompt: '  a lighthouse at dusk, oil on canvas ' },
+    });
+
+    expect(result.ok && result.request.jobs).toStrictEqual([
+      { ...job('prompt', 1, 'a lighthouse at dusk, oil on canvas', 'blurry'), style: null },
+      { ...job('prompt', 2, 'a lighthouse at dusk, oil on canvas', 'blurry'), style: null },
+    ]);
+  });
+
+  it('treats an empty negative prompt as absent, even for a model that ignores one', () => {
+    const result = build({ source: { kind: 'prompt', negativePrompt: ' ', prompt: 'a fox' } });
+
+    expect(result.ok && result.request.jobs.map(({ negativePrompt }) => negativePrompt)).toStrictEqual([null]);
+  });
+
+  it.each([
+    {
+      label: 'an empty literal prompt',
+      overrides: { source: { kind: 'prompt', negativePrompt: undefined, prompt: ' ' } },
+      problem: 'the prompt is empty; describe what to render',
+    },
+    {
+      label: 'a negative prompt for a model that ignores one',
+      overrides: { source: { kind: 'prompt', negativePrompt: 'blurry', prompt: 'a fox' } },
+      problem: 'qwen-image-2.1-turbo ignores a negative prompt; remove negative_prompt, or use --model qwen-image-2512',
+    },
+  ] satisfies Array<{ label: string; overrides: Partial<GenerateRequest>; problem: string }>)(
+    'rejects $label',
+    ({ overrides, problem }) => {
+      const result = build(overrides);
+
+      expect(result.ok ? undefined : result.problem).toBe(problem);
+    },
+  );
+
   it('suggests the nearest style for a misspelt one', () => {
-    const result = build({ styleNames: ['oyl'] });
+    const result = build({ source: styled(['oyl']) });
 
     expect(result.ok ? undefined : result.suggestion).toBe('oil');
   });
@@ -165,6 +203,11 @@ function job(style: string, seed: number, prompt: string, negativePrompt: string
 function requireModel(model: (typeof MODELS)[number] | undefined): (typeof MODELS)[number] {
   if (model === undefined) throw new Error('The registry lacks the model under test.');
   return model;
+}
+
+/** Returns a subject source with the given style names, for `REQUEST`'s subject unless `subject` is given. */
+function styled(styleNames: readonly string[], subject = 'a lighthouse'): GenerateRequest['source'] {
+  return { kind: 'subject', styleNames, subject };
 }
 
 // endregion | Helpers

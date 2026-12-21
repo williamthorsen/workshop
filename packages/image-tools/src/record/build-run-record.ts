@@ -13,7 +13,7 @@ export interface ImageRecord {
   /** The Hugging Face repository of the model that rendered the image. */
   readonly model: string;
   readonly negativePrompt: string | null;
-  /** The full prompt, the style's template with the subject in place. */
+  /** The full prompt: the style's template with the subject in place, or the literal prompt. */
   readonly prompt: string;
   readonly seed: number;
   readonly settings: {
@@ -26,7 +26,8 @@ export interface ImageRecord {
     readonly variant: WorkerRequest['variant'];
     readonly width: number | null;
   };
-  readonly style: string;
+  /** The style that the prompt comes from, or `null` for a literal prompt. */
+  readonly style: string | null;
 }
 
 /** The record of one `generate` run, which `run.json` contains and `--json` prints. */
@@ -36,13 +37,18 @@ export interface RunRecord {
   /** Whether the record describes a run that `--dry-run` planned rather than rendered. */
   readonly dryRun: boolean;
   /** The job that failed, or `null` when none did. */
-  readonly failure: { readonly message: string; readonly seed: number; readonly style: string } | null;
+  readonly failure: { readonly message: string; readonly seed: number; readonly style: string | null } | null;
   /** The images that the run rendered, or in a dry run would render, in job order. */
   readonly images: readonly ImageRecord[];
+  /** The image-tools release that ran, which a spec names to reproduce the run. */
+  readonly imageToolsVersion: string;
   /** The `--model` id. */
   readonly modelId: string;
   readonly runDir: string;
-  readonly subject: string;
+  /** The absolute path of the spec that the run read, or `null` when it did not read one. */
+  readonly spec: string | null;
+  /** The subject placed into each style, or `null` for a literal prompt. */
+  readonly subject: string | null;
 }
 
 /** What a run produced, from which `buildRunRecord` states its record. */
@@ -58,13 +64,15 @@ export interface RunOutcome {
 /** Builds the record of a run of `request` with `model`, started at `createdAt`, from what the run produced. */
 export function buildRunRecord(input: {
   createdAt: Date;
+  imageToolsVersion: string;
   model: ImageModel;
   outcome: RunOutcome;
   request: WorkerRequest;
   runDir: string;
-  subject: string;
+  spec: string | null;
+  subject: string | null;
 }): RunRecord {
-  const { createdAt, model, outcome, request, runDir, subject } = input;
+  const { createdAt, imageToolsVersion, model, outcome, request, runDir, spec, subject } = input;
   const failedJob = outcome.failure === undefined ? undefined : request.jobs[outcome.failure.index];
   const images =
     outcome.rendered === undefined
@@ -81,8 +89,10 @@ export function buildRunRecord(input: {
         ? null
         : { message: outcome.failure.message, seed: failedJob.seed, style: failedJob.style },
     images,
+    imageToolsVersion,
     modelId: model.id,
     runDir,
+    spec,
     subject,
   };
 }

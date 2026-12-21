@@ -36,7 +36,33 @@ Preview the prompts without rendering by adding `--dry-run`. `thor-image generat
 
 ## Output
 
-Each run writes its images to its own directory, `./thor-image/<timestamp>/<style>-<seed>.png` by default, and `run.json` beside them. The record states, per image, the model, its licence, the mflux version, the full prompt, the seed, and the settings, so that any image can be reproduced. `--json` prints the same record on stdout.
+Each run writes its images to its own directory, `./thor-image/<timestamp>/<style>-<seed>.png` by default, and `run.json` beside them. The record states the image-tools version and, per image, the model, its licence, the mflux version, the full prompt, the seed, and the settings, so that any image can be reproduced. `--json` prints the same record on stdout.
+
+## Spec files
+
+To keep an adopted image reproducible, write its recipe to a YAML file beside it and render from that file:
+
+```yaml
+# lighthouse.render.yaml
+image_tools_version: '0.3.0'
+subject: a lighthouse in a storm
+styles: [oil]
+model: qwen-image-2512
+seeds: [1042]
+size: 1024x768
+```
+
+```bash
+thor-image generate --spec lighthouse.render.yaml
+```
+
+A flag given with `--spec` overrides the file's value for that run, so trying another seed does not need an edit; a flag that takes several values, such as `--seed`, replaces the file's list:
+
+```bash
+thor-image generate --spec lighthouse.render.yaml --seed 7 --dry-run
+```
+
+To pin the exact prompt rather than a style's template, give `prompt`, copied from `run.json`, in place of `subject` and `styles`, with an optional `negative_prompt`. Each image is then named `prompt-<seed>.png`. Relative `references` and `output_dir` resolve against the spec's directory. `generate` refuses a spec whose `image_tools_version` differs from the version that `thor-image --version` prints, and its error names the `pnpm dlx` command that runs the pinned version. An invalid spec is refused with one line per problem, which names the field.
 
 ## Models
 
