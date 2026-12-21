@@ -810,8 +810,8 @@ importers:
         specifier: 1.41.1
         version: 1.41.1
       '@williamthorsen/tank':
-        specifier: 0.4.0
-        version: 0.4.0(vitest@5.1.2)
+        specifier: 0.4.1
+        version: 0.4.1(vitest@5.1.2)
       redis:
         specifier: 6.4.0
         version: 6.4.0
@@ -1955,8 +1955,8 @@ packages:
     peerDependencies:
       eslint: '>=10'
 
-  '@williamthorsen/tank@0.4.0':
-    resolution: {integrity: sha512-IBq0YfxQ0FtiEXh+N+ermR2dNXm7CS4QI275uzwqi5ZD7ZHtT1yUKYtONC5DI+7vrCDibFueDRTMp9htmIpxvA==}
+  '@williamthorsen/tank@0.4.1':
+    resolution: {integrity: sha512-jCSMOdHJX1AUOLKdd45LOy7S/MyzQpmgr9pEAOU9QG99oxDxNpv8fdzOvmstbrjW3gvYCabEWSm0SudHevMh6g==}
     engines: {node: '>=24'}
     peerDependencies:
       vitest: ^5.0.0
@@ -2179,8 +2179,8 @@ packages:
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
-  baseline-browser-mapping@2.11.45:
-    resolution: {integrity: sha512-jGxu1T0sEMbUclTZUWjvzFS07g157xXDJsNtift5Tj/j1anqGYRDV9YriaNBWImKyzOMvKS4VLP7azfl4D4gWQ==}
+  baseline-browser-mapping@2.11.46:
+    resolution: {integrity: sha512-Jk24mGVzPSBapc3c6BQYCfVl0utM/TSF2m45rv7N751py9N6Xyfu+gDyAXEUxxREstjLmpCgHq4ucYuQaP9BQQ==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -2198,8 +2198,8 @@ packages:
     resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
-  browserslist@4.29.6:
-    resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
+  browserslist@4.30.0:
+    resolution: {integrity: sha512-t4ozzUM4hG9tl8A7aKwCVFmXBSbKDkYeduivsnuYQ50ZremInN4uYkxAq4AnwqLxOp03cC4cMf3Dl2VkCxOUEQ==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
@@ -2949,8 +2949,8 @@ packages:
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
-  lru-cache@11.6.3:
-    resolution: {integrity: sha512-bRx0MIfLd1NVOLmgnbTRw81pAj6UkXquFg2M3n6e2f8Bsw2C3Woh0gNMIgYdeZ8pbiPCEGAMBC1iy1FOjVLosg==}
+  lru-cache@11.6.4:
+    resolution: {integrity: sha512-DGhmmNO2DWLt3F78HM4TyqPfT3sFdQMOwqKvDRqdLfBPBnPeyGrXi+haxlZqTEKiyHO0RPNnlJVs5DrqvTAg+w==}
     engines: {node: 20 || >=22}
 
   magic-string@1.5.1:
@@ -4599,7 +4599,7 @@ snapshots:
       '@williamthorsen/toolbelt.strings': 11.0.0
       eslint: 10.17.0(jiti@2.7.0)
 
-  '@williamthorsen/tank@0.4.0(vitest@5.1.2)':
+  '@williamthorsen/tank@0.4.1(vitest@5.1.2)':
     optionalDependencies:
       vitest: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
@@ -4801,7 +4801,7 @@ snapshots:
 
   base64-js@1.5.1: {}
 
-  baseline-browser-mapping@2.11.45: {}
+  baseline-browser-mapping@2.11.46: {}
 
   bcrypt-pbkdf@1.0.2:
     dependencies:
@@ -4819,13 +4819,13 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  browserslist@4.29.6:
+  browserslist@4.30.0:
     dependencies:
-      baseline-browser-mapping: 2.11.45
+      baseline-browser-mapping: 2.11.46
       caniuse-lite: 1.0.30001835
       electron-to-chromium: 1.5.513
       node-releases: 2.0.70
-      update-browserslist-db: 1.4.0(browserslist@4.29.6)
+      update-browserslist-db: 1.4.0(browserslist@4.30.0)
 
   buffer@5.7.1:
     dependencies:
@@ -4897,7 +4897,7 @@ snapshots:
 
   core-js-compat@3.52.0:
     dependencies:
-      browserslist: 4.29.6
+      browserslist: 4.30.0
 
   cpu-features@0.0.10:
     dependencies:
@@ -5148,7 +5148,7 @@ snapshots:
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(jiti@2.7.0))
       '@eslint/css-tree': 4.1.5
-      browserslist: 4.29.6
+      browserslist: 4.30.0
       change-case: 5.4.4
       ci-info: 4.5.0
       core-js-compat: 3.52.0
@@ -5361,7 +5361,7 @@ snapshots:
 
   hosted-git-info@9.0.3:
     dependencies:
-      lru-cache: 11.6.3
+      lru-cache: 11.6.4
 
   identifier-regex@1.1.0:
     dependencies:
@@ -5539,7 +5539,7 @@ snapshots:
 
   long@5.3.2: {}
 
-  lru-cache@11.6.3: {}
+  lru-cache@11.6.4: {}
 
   magic-string@1.5.1:
     dependencies:
@@ -6192,9 +6192,9 @@ snapshots:
       '@unrs/resolver-binding-win32-ia32-msvc': 1.13.0
       '@unrs/resolver-binding-win32-x64-msvc': 1.13.0
 
-  update-browserslist-db@1.4.0(browserslist@4.29.6):
+  update-browserslist-db@1.4.0(browserslist@4.30.0):
     dependencies:
-      browserslist: 4.29.6
+      browserslist: 4.30.0
       escalade: 3.2.0
       picocolors: 1.1.1
 
