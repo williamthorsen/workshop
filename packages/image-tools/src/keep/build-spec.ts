@@ -29,10 +29,10 @@ export function buildSpec(input: {
     model: run.modelId,
     ...source.fields,
     seeds: [image.seed],
-    ...(settings.sizeFromReference || settings.width === null || settings.height === null
-      ? {}
-      : { size: `${settings.width}x${settings.height}` }),
-    ...(references.length > 0 ? { references } : {}),
+    ...(!(settings.sizeFromReference || settings.width === null || settings.height === null) && {
+      size: `${settings.width}x${settings.height}`,
+    }),
+    ...(references.length > 0 && { references }),
   };
   return { ok: true, text: stringify(document, { lineWidth: 0 }) };
 }
@@ -49,7 +49,7 @@ function buildSourceFields(
       ok: true,
       fields: {
         prompt: image.prompt,
-        ...(image.negativePrompt === null ? {} : { negative_prompt: image.negativePrompt }),
+        ...(image.negativePrompt !== null && { negative_prompt: image.negativePrompt }),
       },
     };
   }
