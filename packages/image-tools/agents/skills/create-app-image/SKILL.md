@@ -1,12 +1,12 @@
 ---
 name: create-app-image
-description: Create an image that represents an application in a requested style, and embed it in the app's README. Composes the prompt from the app's own docs, renders several seeds with thor-image, presents a contact sheet with a verdict per image, asks one question per round, then keeps the chosen image with its spec and prunes the rest. Use when asked to "create an image to represent application X in style Y".
+description: Create an image that represents an application in a requested style, and embed it in the app's README. Composes the prompt from the app's own docs, renders several seeds with thor-image, presents a contact sheet with a reading of each image, asks the developer for one verdict per round, then keeps the chosen image with its spec and prunes the rest. Use when asked to "create an image to represent application X in style Y".
 user-invocable: true
 ---
 
 # Create app image
 
-Produce one image that represents an app, chosen by the developer from rendered candidates, and embed it in the app's README per the [README embedding standard](#readme-embedding-standard). Each round runs without interruption up to one question.
+Produce one image that represents an app, chosen by the developer from rendered candidates, and embed it in the app's README per the [README embedding standard](#readme-embedding-standard). The developer judges the images; the skill does every other step. Each round runs without interruption up to one question, and the developer answers it in their own words: Turning a verdict into prompt changes is the skill's work, not theirs. Expect several rounds, and an image that needs the developer's eye to choose.
 
 ## Arguments
 
@@ -41,7 +41,7 @@ Apply these rules, which come from how the models render a prompt:
 - **Describe a person by role and emotion only.** Write "a developer, relieved and confident", not a body, hair, or clothing, unless the request states them. A physical detail that the request did not ask for steers the image away from the request, and a role and an emotion steer it toward the request.
 - **Name the person's identity explicitly**, such as "a woman in her thirties". The model draws a man when the prompt names no identity, ignores "androgynous", and barely renders age. When neither the request nor the app's docs name an identity, choose one and state it in the round's summary, so that the developer can change it.
 - **Name the stereotype that the subject invites in the negative prompt**, such as "muscular superhero, cape" for empowerment, or "elderly scientist, wild hair, laboratory" for research. The model fills an unstated detail with the stereotype, and a negative that names it suppresses it.
-- **Leave out framing instructions**, such as a path that fades before the edge. The model does not reliably obey them, so describe what the image contains rather than where it ends.
+- **Carry the meaning with things, not with relationships between them.** The model renders objects, people, emotions, and style reliably, and renders unreliably which way an object faces, where a mark sits on it, what one object does to another, and where the image ends. Compose a scene that still reads as intended if the model gets every such relationship wrong.
 
 For a catalogue style, fill its template rather than copying it:
 
@@ -64,7 +64,7 @@ seeds: [<seed>, ...]
 size: 1024x768
 ```
 
-The first round, and a round after "none", renders four new random seeds, each an integer from 0 to 4294967295. A round that refines a chosen image renders that image's seed alone with the edited prompt: The same seed keeps the composition, which is what a one-line change refines. A spec has one prompt for all its seeds, which is why the identity is named in the prompt rather than varied across seeds.
+The first round, and a round after "none", renders four new random seeds, each an integer from 0 to 4294967295. A round that refines a chosen image renders that image's seed alone with the revised prompt: The same seed keeps roughly the same composition. A spec has one prompt for all its seeds, which is why the identity is named in the prompt rather than varied across seeds.
 
 Run `thor-image generate --spec <spec> --json`, and read `runDir` from the record. Rendering takes about a minute per image with `qwen-image-2512`, so give the command a timeout of at least ten minutes. Remember every `runDir` of the session for Step 5. When the command fails, report its stderr and stop.
 
@@ -72,15 +72,17 @@ Run `thor-image generate --spec <spec> --json`, and read `runDir` from the recor
 
 Run `thor-image review <runDir>`, which prints the path of the run's contact sheet. Try to open the sheet with `open <path>`; when that fails, give the path.
 
-Look at each image in the run directory. They are named `prompt-<seed>.png`, because the spec pins the prompt. Write one line per image, labelled by its seed: whether it shows what the request asked for, and any stereotype, artifact, or detail that the request did not ask for. Above the lines, state the prompt, the negative prompt, and any identity that you chose.
+Look at each image in the run directory. They are named `prompt-<seed>.png`, because the spec pins the prompt. Write one line per image, labelled by its seed: what a viewer would take the image to mean, and where that differs from what the image must convey. Judge the meaning, not whether the prompt's elements are present: An element that is present can still convey the wrong thing. Above the lines, state the prompt, the negative prompt, and any identity that you chose.
 
 ### Step 4: Ask
 
-Ask exactly one question: which image to keep, by its seed, with an optional one-line change; or "none" with a change.
+Ask exactly one question: which image to keep, by its seed, or what is wrong, in the developer's own words. The readings above are an aid; the developer's verdict decides.
 
 - A seed alone: go to Step 5.
-- A seed with a change: edit the prompt, render that seed alone (Step 2), and return to Step 3.
-- "none" with a change: edit the prompt, render four new seeds (Step 2), and return to Step 3.
+- A seed with what is wrong with it: revise the prompt, render that seed alone (Step 2), and return to Step 3.
+- What is wrong, without a seed: revise the prompt, render four new seeds (Step 2), and return to Step 3.
+
+Revise the prompt per the rules of Step 1, so that the next round avoids the cause of what the verdict names rather than the one instance. Add to the negative prompt any stereotype or unrequested detail that appeared. State the revision in one line before rendering.
 
 ### Step 5: Keep, embed, and prune
 
