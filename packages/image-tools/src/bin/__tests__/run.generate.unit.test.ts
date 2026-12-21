@@ -152,7 +152,6 @@ describe('thor-image generate', () => {
 
   describe('given a bad invocation', () => {
     it.each([
-      { args: ['--style', 'oil'], expected: 'subject' },
       { args: ['a fox'], expected: 'thor-image: --style is required; name one or more styles, or all' },
       { args: ['a fox', '--style', 'oyl'], expected: "Did you mean 'oil'?" },
       { args: ['a fox', '--style', 'oil', '--seed', '1.5'], expected: 'a seed is an integer from 0 to 4294967295' },
@@ -173,6 +172,173 @@ describe('thor-image generate', () => {
       expect(stderr).toContain(expected);
       expect(stderr).toContain("Try 'thor-image generate --help'.");
       expect(readdirSync(tree.resolve('.'))).toStrictEqual([]);
+    });
+  });
+
+  describe('given --spec', () => {
+    it('renders what the spec declares and records the spec and the version', async () => {
+      using tree = createTempTree({
+        'art/fox.yaml': spec(
+          'subject: a fox',
+          'styles: [oil, noir]',
+          'seeds: [1]',
+          'size: 768x512',
+          'model: z-image-turbo',
+        ),
+      });
+      const worker = createFakeWorker();
+
+      const { exitCode } = await runGenerate(tree, ['--spec', 'art/fox.yaml'], { runWorker: worker.runWorker });
+
+      const runDir = tree.resolve(`thor-image/${RUN_NAME}`);
+      expect(exitCode).toBe(0);
+      expect(worker.requests[0]).toMatchObject({
+        jobs: [
+          { height: 512, output: `${runDir}/oil-1.png`, prompt: expect.stringContaining('a fox'), width: 768 },
+          { output: `${runDir}/noir-1.png` },
+        ],
+        model: 'z-image-turbo',
+      });
+      expect(readRecord(runDir)).toMatchObject({
+        imageToolsVersion: '9.9.9',
+        modelId: 'z-image-turbo',
+        spec: tree.resolve('art/fox.yaml'),
+        subject: 'a fox',
+      });
+    });
+
+    it('renders a literal prompt verbatim, without a style', async () => {
+      using tree = createTempTree({ 'fox.yaml': spec('prompt: a fox, oil on canvas', 'seeds: [3]') });
+      const worker = createFakeWorker();
+
+      const { stderr } = await runGenerate(tree, ['--spec', 'fox.yaml'], { runWorker: worker.runWorker });
+
+      const runDir = tree.resolve(`thor-image/${RUN_NAME}`);
+      expect(worker.requests[0]?.jobs).toMatchObject([
+        { output: `${runDir}/prompt-3.png`, prompt: 'a fox, oil on canvas' },
+      ]);
+      expect(stderr).toContain('rendered prompt, seed 3 (1/1)');
+      expect(readRecord(runDir)).toMatchObject({ images: [{ style: null }], subject: null });
+    });
+
+    it('resolves the paths in a spec against its directory', async () => {
+      using tree = createTempTree({
+        'art/fox.yaml': spec(
+          'subject: a fox',
+          'styles: [oil]',
+          'seeds: [1]',
+          'references: [scene.png]',
+          'output_dir: renders',
+        ),
+        'art/scene.png': 'png',
+      });
+      const worker = createFakeWorker();
+
+      await runGenerate(tree, ['--spec', 'art/fox.yaml'], { runWorker: worker.runWorker });
+
+      expect(worker.requests[0]).toMatchObject({
+        jobs: [{ output: tree.resolve(`art/renders/${RUN_NAME}/oil-1.png`) }],
+        references: [tree.resolve('art/scene.png')],
+      });
+    });
+
+    it('lets each flag override the spec value, replacing a list rather than adding to it', async () => {
+      using tree = createTempTree({
+        'art/fox.yaml': spec(
+          'subject: a fox',
+          'styles: [oil]',
+          'seeds: [1, 2]',
+          'size: 768x512',
+          'output_dir: renders',
+        ),
+      });
+      const worker = createFakeWorker();
+
+      await runGenerate(
+        tree,
+        [
+          'a hare',
+          '--spec',
+          'art/fox.yaml',
+          '-s',
+          'noir',
+          '--seed',
+          '7',
+          '--size',
+          '512x512',
+          '-m',
+          'z-image-turbo',
+          '-o',
+          'out',
+        ],
+        { runWorker: worker.runWorker },
+      );
+
+      expect(worker.requests[0]).toMatchObject({
+        jobs: [
+          {
+            height: 512,
+            output: tree.resolve(`out/${RUN_NAME}/noir-7.png`),
+            prompt: expect.stringContaining('a hare'),
+            width: 512,
+          },
+        ],
+        model: 'z-image-turbo',
+      });
+      expect(worker.requests[0]?.jobs).toHaveLength(1);
+    });
+
+    it('prints the plan from the spec under --dry-run and renders nothing', async () => {
+      using tree = createTempTree({ 'fox.yaml': spec('subject: a fox', 'styles: [oil]', 'seeds: [1]') });
+
+      const { exitCode, stdout } = await runGenerate(tree, ['--spec', 'fox.yaml', '--dry-run']);
+
+      expect(exitCode).toBe(0);
+      expect(stdout).toContain('oil, seed 1 -> oil-1.png\n  prompt: a Dutch Golden Age oil painting of a fox');
+      expect(readdirSync(tree.resolve('.'))).toStrictEqual(['fox.yaml']);
+    });
+
+    it.each([
+      {
+        label: 'a spec written for another version',
+        files: { 'fox.yaml': ['image_tools_version: 0.2.1', 'prompt: a fox'].join('\n') },
+        args: ['--spec', 'fox.yaml'],
+        expected: (root: string) =>
+          `${root}/fox.yaml is written for image-tools 0.2.1, not 9.9.9; run it with pnpm dlx @williamthorsen/image-tools@0.2.1 generate --spec ${root}/fox.yaml, or change its image_tools_version`,
+      },
+      {
+        label: 'an invalid spec, with every problem',
+        files: { 'fox.yaml': spec('prompt: a fox', 'seeds: [x]', 'size: big') },
+        args: ['--spec', 'fox.yaml'],
+        expected: (root: string) =>
+          `the spec is invalid:\n  ${root}/fox.yaml: seeds[0]: a seed is an integer from 0 to 4294967295, not x\n  ${root}/fox.yaml: size: a size is WIDTHxHEIGHT in positive multiples of 32, such as 1024x768, not big`,
+      },
+      {
+        label: 'a spec that does not exist',
+        files: {},
+        args: ['--spec', 'absent.yaml'],
+        expected: (root: string) => `--spec ${root}/absent.yaml: cannot read the file (ENOENT)`,
+      },
+      {
+        label: '--style with a literal prompt',
+        files: { 'fox.yaml': spec('prompt: a fox') },
+        args: ['--spec', 'fox.yaml', '--style', 'oil'],
+        expected: () => 'the spec gives a literal prompt, which takes neither a subject nor --style',
+      },
+      {
+        label: 'neither a subject nor a spec',
+        files: {},
+        args: ['--style', 'oil'],
+        expected: () => 'the subject is required; name what to render, or give --spec',
+      },
+    ])('exits 2 for $label', async ({ args, expected, files }) => {
+      using tree = createTempTree(files);
+
+      const { exitCode, stderr, stdout } = await runGenerate(tree, args);
+
+      expect(exitCode).toBe(2);
+      expect(stdout).toBe('');
+      expect(stderr).toContain(`thor-image: ${expected(tree.resolve('.'))}`);
     });
   });
 
@@ -253,6 +419,7 @@ describe('thor-image generate', () => {
       ].join('\n'),
     );
     expect(stdout).toContain('--reference');
+    expect(stdout).toContain('--spec <file>');
     expect(stdout).toContain('Examples:');
   });
 
@@ -299,6 +466,11 @@ async function runGenerate(
     stdout,
   });
   return { exitCode, stderr: stderr.text, stdout: stdout.text };
+}
+
+/** Returns the text of a spec for the version that the test effects report, with `lines` after it. */
+function spec(...lines: string[]): string {
+  return ['image_tools_version: "9.9.9"', ...lines].join('\n');
 }
 
 // endregion | Helpers

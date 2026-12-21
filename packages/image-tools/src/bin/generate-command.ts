@@ -5,11 +5,12 @@ import { serializeReadout } from '@williamthorsen/readout';
 import { CliError, type Command, createCli, UsageError, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { ALL_STYLES, type Style } from '../catalogue/read-catalogue.ts';
-import { buildJobs, LITERAL_PROMPT_LABEL, type PromptSource, type WorkerRequest } from '../jobs/build-jobs.ts';
-import { parseSeed, parseSize, type Size } from '../jobs/parse-flag-values.ts';
+import { buildJobs, LITERAL_PROMPT_LABEL, type WorkerRequest } from '../jobs/build-jobs.ts';
+import { parseSeed, parseSize } from '../jobs/parse-flag-values.ts';
 import { DEFAULT_MODEL_ID, type ImageModel, MODEL_IDS, MODELS } from '../models/models.ts';
 import { buildRunRecord, type RunRecord } from '../record/build-run-record.ts';
 import { MFLUX_VERSION } from '../worker/run-worker.ts';
+import { type GenerateInvocation, resolveGenerateOptions } from './resolve-generate-options.ts';
 import type { RunEffects } from './run.ts';
 
 /** The directory under the working directory into which runs go when `--output-dir` is absent. */
@@ -27,8 +28,14 @@ const { defineCommand } = createCli<RunEffects>();
 export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffects> {
   return defineCommand({
     summary: 'Render a subject in one or more named styles',
-    description: `Fill each style's prompt with the subject and render every style and seed with one model, loaded once. Write each image to <output-dir>/<timestamp>/<style>-<seed>.png, and run.json beside them, which states per image the model, its licence, the mflux version, the full prompt, the seed, and the settings. Reference images route the run to the model's edit variant. Rendering requires Apple Silicon and uv, which runs mflux ${MFLUX_VERSION}; the first run of a model downloads its weights from Hugging Face.`,
-    operands: [{ name: 'subject', description: 'What to render, such as "a lighthouse in a storm"' }],
+    description: `Fill each style's prompt with the subject and render every style and seed with one model, loaded once. Write each image to <output-dir>/<timestamp>/<style>-<seed>.png, and run.json beside them, which states per image the model, its licence, the mflux version, the full prompt, the seed, and the settings. Reference images route the run to the model's edit variant. --spec reads the subject or a literal prompt, the styles, the model, the size, the seeds, the references, and the output directory from a YAML file, and a flag given with it overrides the file's value. Rendering requires Apple Silicon and uv, which runs mflux ${MFLUX_VERSION}; the first run of a model downloads its weights from Hugging Face.`,
+    operands: [
+      {
+        name: 'subject',
+        description: 'What to render, such as "a lighthouse in a storm"; required unless --spec gives it',
+        optional: true,
+      },
+    ],
     flags: {
       dryRun: {
         type: 'boolean',
@@ -39,10 +46,9 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
       model: {
         type: 'string',
         short: 'm',
-        description: `The model to render with: ${new Intl.ListFormat('en', { type: 'disjunction' }).format(MODEL_IDS)}`,
+        description: `The model to render with: ${new Intl.ListFormat('en', { type: 'disjunction' }).format(MODEL_IDS)}. Default: ${DEFAULT_MODEL_ID}`,
         valueHint: 'id',
         choices: MODEL_IDS,
-        default: DEFAULT_MODEL_ID,
       },
       outputDir: {
         type: 'path',
@@ -70,6 +76,11 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
         valueHint: 'WIDTHxHEIGHT',
         parse: parseSize,
       },
+      spec: {
+        type: 'path',
+        description: 'A YAML render spec to read the run from; relative paths in it resolve against its directory',
+        valueHint: 'file',
+      },
       style: {
         type: 'string',
         short: 's',
@@ -92,6 +103,10 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
         description: 'Restyle an existing picture',
         command: '{invocation} "the same scene" --style watercolor --reference ./scene.png',
       },
+      {
+        description: 'Render a spec file with another seed',
+        command: '{invocation} --spec ./lighthouse.render.yaml --seed 7',
+      },
     ],
     run: ({ context, flags, operands, stderr, stdout }) =>
       runGenerate(
@@ -105,7 +120,9 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
           references: flags.reference,
           seeds: flags.seed,
           size: flags.size,
-          source: { kind: 'subject', styleNames: flags.style, subject: operands.subject },
+          spec: flags.spec,
+          styleNames: flags.style,
+          subject: operands.subject,
         },
         { stderr, stdout },
       ),
@@ -179,18 +196,6 @@ function formatStyleList(styles: readonly Style[]): string {
   return lines.join('\n');
 }
 
-/** What `generate` was invoked with, after parsing. */
-interface GenerateOptions {
-  readonly isDryRun: boolean;
-  readonly isJson: boolean;
-  readonly modelId: string;
-  readonly outputDir: string | undefined;
-  readonly references: readonly string[];
-  readonly seeds: readonly number[];
-  readonly size: Size | undefined;
-  readonly source: PromptSource;
-}
-
 /** Reports whether `filePath` names a regular file. */
 function isFile(filePath: string): boolean {
   try {
@@ -220,12 +225,13 @@ function requireModel(modelId: string): ImageModel {
 async function runGenerate(
   effects: RunEffects,
   styles: readonly Style[],
-  options: GenerateOptions,
+  invocation: GenerateInvocation,
   streams: { stderr: Writer; stdout: Writer },
 ): Promise<number> {
   const { stderr, stdout } = streams;
   const createdAt = effects.now();
   const imageToolsVersion = effects.resolveVersion();
+  const options = resolveGenerateOptions(invocation, imageToolsVersion);
   const model = requireModel(options.modelId);
   const parent = options.outputDir ?? path.join(effects.cwd, DEFAULT_OUTPUT_DIR);
   const runName = formatRunName(createdAt);
@@ -242,7 +248,7 @@ async function runGenerate(
       outcome: { failure: undefined, mfluxVersion: MFLUX_VERSION, rendered: undefined },
       request: built.request,
       runDir: path.join(parent, runName),
-      spec: null,
+      spec: options.spec,
       subject: options.source.kind === 'subject' ? options.source.subject : null,
     });
     stdout.write(options.isJson ? serializeRecord(record) : formatDryRun(record, built.request));
@@ -295,7 +301,7 @@ async function runGenerate(
     },
     request,
     runDir,
-    spec: null,
+    spec: options.spec,
     subject: options.source.kind === 'subject' ? options.source.subject : null,
   });
   writeFileSync(path.join(runDir, RECORD_FILE), serializeRecord(record));
