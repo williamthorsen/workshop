@@ -20,6 +20,7 @@ describe(run, () => {
         'Generate images in named styles from open-weight models, review a run on a contact sheet',
       );
       expect(stdout).toContain('Exit codes:');
+      expect(stdout).toMatch(/^ {2}prune {2,}Delete the images that were not kept from old runs$/m);
     });
 
     it('prints the root help when given no arguments', async () => {
