@@ -54,7 +54,6 @@ describe(buildSpec, () => {
         height: 768,
         references: ['/repo/sketches/scene.png', 'local.png'],
         sizeFromReference: true,
-        variant: 'edit',
         width: 1152,
       },
     };

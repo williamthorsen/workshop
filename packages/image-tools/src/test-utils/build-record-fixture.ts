@@ -7,7 +7,7 @@ export function buildImageFixture(style: string | null, seed: number): ReviewedI
     negativePrompt: null,
     prompt: `a fox in the snow, ${style ?? 'as written'}`,
     seed,
-    settings: { height: 1024, references: [], sizeFromReference: false, variant: 'txt2img', width: 1024 },
+    settings: { height: 1024, references: [], sizeFromReference: false, width: 1024 },
     style,
   };
 }

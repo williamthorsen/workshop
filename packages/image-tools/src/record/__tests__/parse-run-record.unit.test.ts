@@ -31,7 +31,7 @@ describe(parseRunRecord, () => {
   it('reports every mistyped setting by its path', () => {
     const fixture = buildRecordFixture();
     const first = buildImageFixture('oil', 1);
-    const settings = { height: 0, references: [1], sizeFromReference: 'yes', variant: 'inpaint', width: 1.5 };
+    const settings = { height: 0, references: [1], sizeFromReference: 'yes', width: 1.5 };
 
     const result = parseRunRecord(JSON.stringify({ ...fixture, images: [{ ...first, negativePrompt: 3, settings }] }));
 
@@ -40,7 +40,6 @@ describe(parseRunRecord, () => {
       'images[0].settings.height: must be a positive integer or null',
       'images[0].settings.references: must be a list of strings',
       'images[0].settings.sizeFromReference: must be true or false',
-      'images[0].settings.variant: must be edit or txt2img',
       'images[0].settings.width: must be a positive integer or null',
     ]);
   });

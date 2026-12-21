@@ -29,7 +29,6 @@ export interface ReviewedSettings {
   readonly references: readonly string[];
   /** `false` in a record written before the field existed. */
   readonly sizeFromReference: boolean;
-  readonly variant: 'edit' | 'txt2img';
   readonly width: number | null;
 }
 
@@ -185,18 +184,11 @@ function readSettings(value: unknown, field: string, report: Report): ReviewedSe
     value['sizeFromReference'] === undefined
       ? false
       : readBoolean(value['sizeFromReference'], `${field}.sizeFromReference`, report);
-  const variant = readVariant(value['variant'], `${field}.variant`, report);
   const width = readNullableDimension(value['width'], `${field}.width`, report);
-  if (
-    height === undefined ||
-    references === undefined ||
-    sizeFromReference === undefined ||
-    variant === undefined ||
-    width === undefined
-  ) {
+  if (height === undefined || references === undefined || sizeFromReference === undefined || width === undefined) {
     return undefined;
   }
-  return { height, references, sizeFromReference, variant, width };
+  return { height, references, sizeFromReference, width };
 }
 
 /** Validates a string field. */
@@ -210,13 +202,6 @@ function readString(value: unknown, field: string, report: Report): string | und
 function readStringList(value: unknown, field: string, report: Report): readonly string[] | undefined {
   if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value;
   report(field, 'must be a list of strings');
-  return undefined;
-}
-
-/** Validates the model variant that rendered an image. */
-function readVariant(value: unknown, field: string, report: Report): ReviewedSettings['variant'] | undefined {
-  if (value === 'edit' || value === 'txt2img') return value;
-  report(field, 'must be edit or txt2img');
   return undefined;
 }
 
