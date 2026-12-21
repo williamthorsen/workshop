@@ -2,11 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { CliError, type Command, createCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
-import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import { encodePng } from '../sprites/encode-png.ts';
 import { formatSpriteCss } from '../sprites/format-sprite-css.ts';
 import { MAX_PALETTE_COLOURS, parseSpriteSheet } from '../sprites/parse-sprite-sheet.ts';
+import { describeFileError } from './describe-file-error.ts';
 import type { RunEffects } from './run.ts';
 
 const { defineCommand } = createCli<RunEffects>();
@@ -37,13 +37,6 @@ export function defineSpritesCommand(): Command<RunEffects> {
 }
 
 // region | Helpers
-
-/** Names a filesystem error by its code, such as `ENOENT`, or by its message when it lacks one. */
-function describeFileError(error: unknown): string {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : describeError(error);
-}
 
 /** Runs `sprites`: parses the data file, writes the PNG files when asked, and prints the CSS. */
 function runSprites(

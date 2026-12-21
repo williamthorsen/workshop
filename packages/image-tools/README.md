@@ -2,7 +2,7 @@
 
 # @williamthorsen/image-tools
 
-A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, and renders coded pixel art to PNG sprite strips and CSS.
+A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, writes a contact sheet of each run's images, and renders coded pixel art to PNG sprite strips and CSS.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -12,7 +12,7 @@ A CLI that renders a subject in named visual styles with open-weight image model
 pnpm add -g @williamthorsen/image-tools
 ```
 
-Node 24 or later is required, and is all that `thor-image sprites` needs. `thor-image generate` also requires a Mac with Apple Silicon and [uv](https://docs.astral.sh/uv/) (`brew install uv`), which runs [mflux](https://github.com/filipstrand/mflux) on demand. The first run of a model downloads its weights from Hugging Face, which takes tens of gigabytes of disk.
+Node 24 or later is required, and is all that `thor-image review` and `thor-image sprites` need. `thor-image generate` also requires a Mac with Apple Silicon and [uv](https://docs.astral.sh/uv/) (`brew install uv`), which runs [mflux](https://github.com/filipstrand/mflux) on demand. The first run of a model downloads its weights from Hugging Face, which takes tens of gigabytes of disk.
 
 ## Usage
 
@@ -37,6 +37,16 @@ Preview the prompts without rendering by adding `--dry-run`. `thor-image generat
 ## Output
 
 Each run writes its images to its own directory, `<output-dir>/<timestamp>/<style>-<seed>.png`, and `run.json` beside them. Without `--output-dir` or a spec's `output_dir`, `<output-dir>` is `$XDG_CACHE_HOME/thor-image/<project>`, or `~/.cache/thor-image/<project>` when `XDG_CACHE_HOME` is not an absolute path, where `<project>` is the name of the repository's main checkout, shared by all of its worktrees, or of the working directory outside a repository. `generate` reports the directory of each run. The record states the image-tools version and, per image, the model, its licence, the mflux version, the full prompt, the seed, and the settings, so that any image can be reproduced. `--json` prints the same record on stdout.
+
+## Review
+
+To compare a run's images side by side, write its contact sheet and open it:
+
+```bash
+open "$(thor-image review <run-dir>)"
+```
+
+`review` writes `review.html` into the run directory and prints its path. The page shows one section per style with its prompt, and labels each image with its style and seed. `thor-image review --help` states its options.
 
 ## Spec files
 

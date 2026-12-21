@@ -1,4 +1,4 @@
-import { mkdirSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { serializeReadout } from '@williamthorsen/readout';
@@ -11,6 +11,7 @@ import { DEFAULT_MODEL_ID, type ImageModel, MODEL_IDS, MODELS } from '../models/
 import { CACHE_SUBDIR, resolveDefaultOutputDir } from '../output/resolve-default-output-dir.ts';
 import { buildRunRecord, type RunRecord } from '../record/build-run-record.ts';
 import { MFLUX_VERSION } from '../worker/run-worker.ts';
+import { isFile } from './is-file.ts';
 import { type GenerateInvocation, resolveGenerateOptions } from './resolve-generate-options.ts';
 import type { RunEffects } from './run.ts';
 
@@ -192,15 +193,6 @@ function formatStyleList(styles: readonly Style[]): string {
   }
   lines.push(line);
   return lines.join('\n');
-}
-
-/** Reports whether `filePath` names a regular file. */
-function isFile(filePath: string): boolean {
-  try {
-    return statSync(filePath).isFile();
-  } catch {
-    return false;
-  }
 }
 
 /** Moves each job's output from the planned run directory to the one that was created. */
