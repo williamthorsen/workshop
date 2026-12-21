@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildRecordFixture } from '../../test-utils/build-record-fixture.ts';
+import { buildImageFixture, buildRecordFixture } from '../../test-utils/build-record-fixture.ts';
 import { parseRunRecord } from '../parse-run-record.ts';
 
 describe(parseRunRecord, () => {
-  it('reads the fields that a review uses and ignores the rest', () => {
+  it('reads the fields that review and keep use and ignores the rest', () => {
     const fixture = buildRecordFixture();
 
     const result = parseRunRecord(JSON.stringify({ ...fixture, runDir: '/runs/1', spec: null, extra: [1] }));
@@ -16,6 +16,32 @@ describe(parseRunRecord, () => {
     const fixture = buildRecordFixture({ failure: { message: 'out of memory', seed: 3, style: null }, subject: null });
 
     expect(parseRunRecord(JSON.stringify(fixture))).toStrictEqual({ ok: true, record: fixture });
+  });
+
+  it('reads an absent sizeFromReference, from a record written before the field existed, as false', () => {
+    const fixture = buildRecordFixture();
+    const first = buildImageFixture('oil', 1);
+    const { sizeFromReference: _absent, ...settings } = first.settings;
+
+    const result = parseRunRecord(JSON.stringify({ ...fixture, images: [{ ...first, settings }] }));
+
+    expect(result.ok ? result.record.images[0]?.settings.sizeFromReference : undefined).toBe(false);
+  });
+
+  it('reports every mistyped setting by its path', () => {
+    const fixture = buildRecordFixture();
+    const first = buildImageFixture('oil', 1);
+    const settings = { height: 0, references: [1], sizeFromReference: 'yes', width: 1.5 };
+
+    const result = parseRunRecord(JSON.stringify({ ...fixture, images: [{ ...first, negativePrompt: 3, settings }] }));
+
+    expect(result.ok ? [] : result.problems).toStrictEqual([
+      'images[0].negativePrompt: must be a string or null',
+      'images[0].settings.height: must be a positive integer or null',
+      'images[0].settings.references: must be a list of strings',
+      'images[0].settings.sizeFromReference: must be true or false',
+      'images[0].settings.width: must be a positive integer or null',
+    ]);
   });
 
   it('reports text that is not JSON', () => {
@@ -35,7 +61,7 @@ describe(parseRunRecord, () => {
       ...rest,
       dryRun: 'no',
       failure: { message: 'boom', seed: -1 },
-      images: [{ file: 'oil-1.png', prompt: 'p', seed: 1.5, style: 'oil' }, 'oil-2.png'],
+      images: [{ ...rest.images[0], seed: 1.5 }, 'oil-2.png'],
     };
 
     expect(parseRunRecord(JSON.stringify(document))).toStrictEqual({

@@ -54,7 +54,15 @@ describe('thor-image generate', () => {
       negativePrompt: null,
       prompt: expect.stringContaining('a lighthouse'),
       seed: 1,
-      settings: { guidance: 1, height: 1024, references: [], steps: 8, variant: 'txt2img', width: 1024 },
+      settings: {
+        guidance: 1,
+        height: 1024,
+        references: [],
+        sizeFromReference: false,
+        steps: 8,
+        variant: 'txt2img',
+        width: 1024,
+      },
       style: 'oil',
     });
   });

@@ -78,7 +78,7 @@ describe(buildContactSheet, () => {
   it('escapes markup in the subject, the prompts, and the message, and encodes file names in links', () => {
     const record = buildRecordFixture({
       failure: { message: '<b>boom</b>', seed: 1, style: 'oil' },
-      images: [{ file: 'a "b" & c.png', prompt: '<script>alert(1)</script>', seed: 1, style: 'oil' }],
+      images: [{ ...buildImageFixture('oil', 1), file: 'a "b" & c.png', prompt: '<script>alert(1)</script>' }],
       subject: 'fish & <chips>',
     });
 

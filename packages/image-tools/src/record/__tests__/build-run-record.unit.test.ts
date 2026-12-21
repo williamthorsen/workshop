@@ -51,6 +51,7 @@ describe(buildRunRecord, () => {
       guidance: 1,
       height: null,
       references: ['/in/scene.png'],
+      sizeFromReference: true,
       steps: 8,
       variant: 'edit',
       width: null,
@@ -71,19 +72,43 @@ describe(buildRunRecord, () => {
     });
     expect(record.images).toHaveLength(1);
   });
+
+  it('records the size as derived from the reference in a rendered run whose request states no size', () => {
+    const record = build({
+      failure: undefined,
+      mfluxVersion: '0.24.0',
+      rendered: [{ event: 'rendered', height: 768, index: 0, steps: 8, width: 1152 }],
+    });
+
+    expect(record.images[0]?.settings.sizeFromReference).toBe(true);
+  });
+
+  it('records the size as requested when the request states one', () => {
+    const sized: WorkerRequest = {
+      ...REQUEST,
+      jobs: REQUEST.jobs.map((job) => ({ ...job, height: 768, width: 1024 })),
+    };
+
+    const record = build({ failure: undefined, mfluxVersion: '0.24.0', rendered: undefined }, sized);
+
+    expect(record.images.map((image) => image.settings.sizeFromReference)).toStrictEqual([false, false]);
+  });
 });
 
 // region | Helpers
 
-/** Builds the record of `REQUEST` with the given outcome. */
-function build(outcome: Parameters<typeof buildRunRecord>[0]['outcome']): ReturnType<typeof buildRunRecord> {
+/** Builds the record of `request`, by default `REQUEST`, with the given outcome. */
+function build(
+  outcome: Parameters<typeof buildRunRecord>[0]['outcome'],
+  request: WorkerRequest = REQUEST,
+): ReturnType<typeof buildRunRecord> {
   if (MODEL === undefined) throw new Error('The registry lacks a model.');
   return buildRunRecord({
     createdAt: new Date('2026-11-24T12:00:00Z'),
     imageToolsVersion: '1.2.3',
     model: MODEL,
     outcome,
-    request: REQUEST,
+    request,
     runDir: '/run',
     spec: '/specs/fox.yaml',
     subject: 'a fox',

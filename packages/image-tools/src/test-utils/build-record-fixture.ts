@@ -1,11 +1,13 @@
 import type { ReviewedImage, ReviewedRun } from '../record/parse-run-record.ts';
 
-/** Returns an image record of `style` and `seed`, named as `generate` names it. */
+/** Returns a 1024x1024 text-to-image record of `style` and `seed`, named as `generate` names it. */
 export function buildImageFixture(style: string | null, seed: number): ReviewedImage {
   return {
     file: `${style ?? 'prompt'}-${seed}.png`,
+    negativePrompt: null,
     prompt: `a fox in the snow, ${style ?? 'as written'}`,
     seed,
+    settings: { height: 1024, references: [], sizeFromReference: false, width: 1024 },
     style,
   };
 }

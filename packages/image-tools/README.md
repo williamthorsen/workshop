@@ -2,7 +2,7 @@
 
 # @williamthorsen/image-tools
 
-A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, writes a contact sheet of each run's images, and renders coded pixel art to PNG sprite strips and CSS.
+A CLI that renders a subject in named visual styles with open-weight image models, locally on Apple Silicon, writes a contact sheet of each run's images, keeps a chosen image with the spec that reproduces it, and renders coded pixel art to PNG sprite strips and CSS.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -12,7 +12,7 @@ A CLI that renders a subject in named visual styles with open-weight image model
 pnpm add -g @williamthorsen/image-tools
 ```
 
-Node 24 or later is required, and is all that `thor-image review` and `thor-image sprites` need. `thor-image generate` also requires a Mac with Apple Silicon and [uv](https://docs.astral.sh/uv/) (`brew install uv`), which runs [mflux](https://github.com/filipstrand/mflux) on demand. The first run of a model downloads its weights from Hugging Face, which takes tens of gigabytes of disk.
+Node 24 or later is required, and is all that `thor-image review`, `thor-image keep`, and `thor-image sprites` need. `thor-image generate` also requires a Mac with Apple Silicon and [uv](https://docs.astral.sh/uv/) (`brew install uv`), which runs [mflux](https://github.com/filipstrand/mflux) on demand. The first run of a model downloads its weights from Hugging Face, which takes tens of gigabytes of disk.
 
 ## Usage
 
@@ -48,9 +48,19 @@ open "$(thor-image review <run-dir>)"
 
 `review` writes `review.html` into the run directory and prints its path. The page shows one section per style with its prompt, and labels each image with its style and seed. `thor-image review --help` states its options.
 
+## Keep
+
+To adopt an image, copy it out of its run with the spec that reproduces it:
+
+```bash
+thor-image keep <run-dir>/oil-1042.png --to ./assets --name hero
+```
+
+`keep` writes `./assets/hero.png` and `./assets/hero.render.yaml`, a [spec file](#spec-files) from which `generate --spec` renders the same image, and prints both paths. Without `--name`, both take the image's own name. It refuses to replace an existing copy or spec unless `--force` is given. Each adoption is listed in the run directory's `kept.json`, with the paths of the copy and the spec and the time it was kept. `thor-image keep --help` states its options.
+
 ## Spec files
 
-To keep an adopted image reproducible, write its recipe to a YAML file beside it and render from that file:
+To keep an adopted image reproducible, keep its recipe in a YAML file beside it, which `keep` writes, and render from that file:
 
 ```yaml
 # lighthouse.render.yaml
