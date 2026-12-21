@@ -44,6 +44,17 @@ describe(planPrune, () => {
     expect(planOne(buildSnapshot({ createdAt }))).toStrictEqual({ kind: 'recent', runDir: '/runs/a' });
   });
 
+  it('treats every run as old without a threshold', () => {
+    const [plan] = planPrune({
+      isWholeRuns: false,
+      now: NOW,
+      runs: [buildSnapshot({ createdAt: NOW.toISOString() })],
+      thresholdMs: undefined,
+    });
+
+    expect(plan).toMatchObject({ kind: 'images', bytes: 1000 });
+  });
+
   it('counts only the listed images that are present as regular files', () => {
     const entries: RunEntry[] = [
       { isFile: true, name: 'oil-1.png', size: 100 },

@@ -67,7 +67,13 @@ thor-image prune --dry-run
 thor-image prune
 ```
 
-`prune` scans the runs under the same output directory as `generate`, and in each run older than seven days deletes the images that `run.json` lists and `kept.json` does not. It keeps `run.json`, `kept.json`, and `review.html` as a log of what was tried, and never deletes a file that `run.json` does not list. A run's age comes from the time recorded in its `run.json`. `--older-than` sets another age, such as `1d` or `12h`. `--whole-runs` also deletes each old run directory that has no kept image and contains only files that thor-image wrote. `prune` reports what it deleted per run and in total, and with `--dry-run` deletes nothing. A run whose records are invalid is skipped and reported, and `prune` exits 1. `thor-image prune --help` states its options.
+`prune` scans the runs under the same output directory as `generate`, and in each run older than seven days deletes the images that `run.json` lists and `kept.json` does not. It keeps `run.json`, `kept.json`, and `review.html` as a log of what was tried, and never deletes a file that `run.json` does not list. A run's age comes from the time recorded in its `run.json`. `--older-than` sets another age, such as `1d` or `12h`. `--whole-runs` also deletes each old run directory that has no kept image and contains only files that thor-image wrote. Given run directories, `prune` prunes exactly those runs, whatever their age, and scans nothing:
+
+```bash
+thor-image prune --whole-runs ~/.cache/thor-image/app/20261124-123456
+```
+
+That form does not take `--older-than` or `--output-dir`. `prune` reports what it deleted per run and in total, and with `--dry-run` deletes nothing. A run whose records are invalid is skipped and reported, as is a named directory without a readable `run.json`, and `prune` exits 1. `thor-image prune --help` states its options.
 
 ## Spec files
 

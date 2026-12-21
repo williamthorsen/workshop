@@ -243,6 +243,114 @@ describe('thor-image prune', () => {
     expect(result.stderr).toContain(`a duration is a whole number and s, m, h, or d, such as 7d, not ${value}`);
   });
 
+  describe('given run directories', () => {
+    it('prunes the named runs whatever their age, and leaves the runs not named', async () => {
+      using tree = createTempTree({
+        'runs/a/run.json': RECENT_RECORD,
+        ...buildImages('a'),
+        'runs/b/run.json': RECENT_RECORD,
+        ...buildImages('b'),
+        'runs/c/run.json': OLD_RECORD,
+        ...buildImages('c'),
+      });
+
+      const result = await runPrune(tree, ['runs/a', 'runs/b']);
+
+      expect(result).toStrictEqual({
+        exitCode: 0,
+        stderr: '',
+        stdout: [
+          `${tree.resolve('runs/a')}: deleted 4 images (1.0 MB)`,
+          `${tree.resolve('runs/b')}: deleted 4 images (1.0 MB)`,
+          'thor-image prune: deleted 8 images (2.0 MB) from the named runs',
+          '',
+        ].join('\n'),
+      });
+      expect(listPresent(tree, 'c')).toHaveLength(5);
+    });
+
+    it('reads a run named twice once', async () => {
+      using tree = createTempTree({ 'runs/a/run.json': RECENT_RECORD, ...buildImages('a') });
+
+      const result = await runPrune(tree, ['runs/a', `${tree.resolve('runs/a')}/`]);
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain('deleted 4 images (1.0 MB) from the named runs');
+    });
+
+    it('deletes a named run without a kept image under --whole-runs, and keeps one with a kept image', async () => {
+      using tree = createTempTree({
+        'runs/a/run.json': RECENT_RECORD,
+        'runs/a/kept.json': KEPT,
+        ...buildImages('a'),
+        'runs/b/run.json': RECENT_RECORD,
+        ...buildImages('b'),
+      });
+
+      const result = await runPrune(tree, ['--whole-runs', 'runs/a', 'runs/b']);
+
+      expect(result.stdout).toContain(`${tree.resolve('runs/b')}: deleted the run (1.0 MB)`);
+      expect(tree.exists('runs/b')).toBe(false);
+      expect(listPresent(tree, 'a')).toStrictEqual(['kept.json', 'oil-1.png', 'run.json']);
+    });
+
+    it('omits the threshold and the output directory from the JSON result', async () => {
+      using tree = createTempTree({ 'runs/a/run.json': RECENT_RECORD, ...buildImages('a') });
+
+      const result = await runPrune(tree, ['--json', '--dry-run', 'runs/a']);
+
+      const parsed: unknown = JSON.parse(result.stdout);
+      expect(parsed).toMatchObject({ bytes: 1_000_000, dryRun: true, runs: [{ runDir: tree.resolve('runs/a') }] });
+      expect(parsed).not.toHaveProperty('olderThan');
+      expect(parsed).not.toHaveProperty('outputDir');
+    });
+
+    it('skips and reports a named directory without a run record, prunes the others, and exits 1', async () => {
+      using tree = createTempTree({
+        'runs/a/run.json': RECENT_RECORD,
+        ...buildImages('a'),
+        'runs/other/oil-1.png': 'png',
+      });
+
+      const result = await runPrune(tree, ['runs/other', 'runs/a']);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toBe(
+        `thor-image prune: skipped ${tree.resolve('runs/other')}: run.json: cannot read: ENOENT\n`,
+      );
+      expect(listPresent(tree, 'a')).toStrictEqual(['run.json']);
+      expect(tree.exists('runs/other/oil-1.png')).toBe(true);
+    });
+
+    it('skips and reports a named run whose record is invalid, and exits 1', async () => {
+      using tree = createTempTree({
+        'runs/z/run.json': JSON.stringify({ ...buildRecordFixture(), modelId: 3 }),
+        ...buildImages('z'),
+      });
+
+      const result = await runPrune(tree, ['runs/z']);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toBe(
+        `thor-image prune: skipped ${tree.resolve('runs/z')}: run.json: modelId: must be a string\n`,
+      );
+      expect(listPresent(tree, 'z')).toHaveLength(5);
+    });
+
+    it.each([
+      ['--older-than', ['--older-than', '1d']],
+      ['--output-dir', ['--output-dir', 'runs']],
+    ])('refuses %s as a usage error', async (flag, flagArgs) => {
+      using tree = createTempTree({ 'runs/a/run.json': RECENT_RECORD, ...buildImages('a') });
+
+      const result = await runPrune(tree, [...flagArgs, 'runs/a']);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(`${flag} does not apply to named runs, which prune whatever their age`);
+      expect(listPresent(tree, 'a')).toHaveLength(5);
+    });
+  });
+
   it('prints its help, naming the default threshold', async () => {
     using tree = createTempTree({});
 
@@ -252,6 +360,7 @@ describe('thor-image prune', () => {
     expect(result.stdout).toContain('--older-than');
     expect(result.stdout).toContain('Default: 7d');
     expect(result.stdout).toContain('--whole-runs');
+    expect(result.stdout).toContain('run-dir');
   });
 });
 

@@ -2,7 +2,7 @@ import { type Dirent, lstatSync, readdirSync, readFileSync, rmSync } from 'node:
 import path from 'node:path';
 
 import { serializeReadout } from '@williamthorsen/readout';
-import { CliError, type Command, createCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
+import { CliError, type Command, createCli, UsageError, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { parseDuration } from '../jobs/parse-flag-values.ts';
 import { CACHE_SUBDIR, resolveDefaultOutputDir } from '../output/resolve-default-output-dir.ts';
@@ -22,7 +22,15 @@ const { defineCommand } = createCli<RunEffects>();
 export function definePruneCommand(): Command<RunEffects> {
   return defineCommand({
     summary: 'Delete the images that were not kept from old runs',
-    description: `Scan the run directories directly under the output directory and, in each run older than --older-than, delete the images that ${RECORD_FILE} lists and ${KEPT_FILE} does not. A run's age comes from the createdAt of its ${RECORD_FILE}. Prune keeps ${RECORD_FILE}, ${KEPT_FILE}, and review.html as a log of what was tried, and never deletes a file that ${RECORD_FILE} does not list. --whole-runs deletes each old run that has no kept image and contains only files that thor-image writes. A run whose ${RECORD_FILE} or ${KEPT_FILE} is invalid is skipped and reported, and prune exits 1. Print one line per run that prune changes, then the total. Prune needs neither Apple Silicon nor uv.`,
+    description: `Scan the run directories directly under the output directory and, in each run older than --older-than, delete the images that ${RECORD_FILE} lists and ${KEPT_FILE} does not. A run's age comes from the createdAt of its ${RECORD_FILE}. Given run directories, prune exactly those runs, whatever their age, and scan nothing. Prune keeps ${RECORD_FILE}, ${KEPT_FILE}, and review.html as a log of what was tried, and never deletes a file that ${RECORD_FILE} does not list. --whole-runs deletes each old or named run that has no kept image and contains only files that thor-image writes. A run whose ${RECORD_FILE} or ${KEPT_FILE} is invalid is skipped and reported, as is a named directory without a readable ${RECORD_FILE}, and prune exits 1. Print one line per run that prune changes, then the total. Prune needs neither Apple Silicon nor uv.`,
+    operands: [
+      {
+        name: 'run-dir',
+        description: 'A run directory to prune whatever its age; absent, prune scans the output directory',
+        optional: true,
+        variadic: true,
+      },
+    ],
     flags: {
       dryRun: {
         type: 'boolean',
@@ -44,7 +52,7 @@ export function definePruneCommand(): Command<RunEffects> {
       },
       wholeRuns: {
         type: 'boolean',
-        description: `Delete each old run directory, ${RECORD_FILE} included, that has no kept image and contains only files that thor-image writes`,
+        description: `Delete each old or named run directory, ${RECORD_FILE} included, that has no kept image and contains only files that thor-image writes`,
       },
     },
     examples: [
@@ -53,9 +61,19 @@ export function definePruneCommand(): Command<RunEffects> {
         description: 'Delete the runs older than a day that have no kept image, and the unkept images of the rest',
         command: '{invocation} --older-than 1d --whole-runs',
       },
+      {
+        description: 'Delete two runs whatever their age, keeping the kept image of either',
+        command:
+          '{invocation} --whole-runs ~/.cache/thor-image/app/20261124-123456 ~/.cache/thor-image/app/20261124-130000',
+      },
     ],
-    run: ({ context, flags, stderr, stdout }) =>
-      runPrune(
+    run: ({ context, flags, operands, stderr, stdout }) => {
+      const runDirs = operands['run-dir'];
+      if (runDirs.length > 0) {
+        if (flags.olderThan !== undefined) throw buildNamedRunsError('--older-than');
+        if (flags.outputDir !== undefined) throw buildNamedRunsError('--output-dir');
+      }
+      return runPrune(
         context,
         {
           isDryRun: flags.dryRun,
@@ -63,9 +81,11 @@ export function definePruneCommand(): Command<RunEffects> {
           isWholeRuns: flags.wholeRuns,
           olderThan: flags.olderThan ?? readOlderThan(DEFAULT_OLDER_THAN),
           outputDir: flags.outputDir,
+          runDirs,
         },
         { stderr, stdout },
-      ),
+      );
+    },
   });
 }
 
@@ -81,8 +101,10 @@ interface OlderThan {
 interface PruneResult {
   readonly bytes: number;
   readonly dryRun: boolean;
-  readonly olderThan: string;
-  readonly outputDir: string;
+  /** The age past which runs were pruned; absent when the invocation named the runs. */
+  readonly olderThan?: string;
+  /** The directory scanned for runs; absent when the invocation named the runs. */
+  readonly outputDir?: string;
   readonly runs: readonly PrunedRun[];
   readonly skipped: readonly { readonly problems: readonly string[]; readonly runDir: string }[];
 }
@@ -112,6 +134,13 @@ function applyPlans(plans: readonly RunPlan[], isDryRun: boolean): PrunedRun[] {
     }
   }
   return pruned;
+}
+
+/** Builds the usage error for a flag that selects runs, given together with named runs. */
+function buildNamedRunsError(flag: string): UsageError {
+  return new UsageError(
+    `${flag} does not apply to named runs, which prune whatever their age; give the run directories or ${flag}, not both`,
+  );
 }
 
 /** Orders directory entries by name, so that runs named by their timestamps are reported oldest first. */
@@ -157,10 +186,11 @@ function formatText(result: PruneResult): string {
     ...(images > 0 ? [formatImageCount(images)] : []),
     ...(wholeRuns > 0 ? [formatRunCount(wholeRuns)] : []),
   ];
+  const scope = result.olderThan === undefined ? 'the named runs' : `runs older than ${result.olderThan}`;
   const total =
     parts.length === 0
-      ? `thor-image prune: found nothing to delete in runs older than ${result.olderThan}`
-      : `thor-image prune: ${verb} ${parts.join(' and ')} (${formatMegabytes(result.bytes)}) from runs older than ${result.olderThan}`;
+      ? `thor-image prune: found nothing to delete in ${scope}`
+      : `thor-image prune: ${verb} ${parts.join(' and ')} (${formatMegabytes(result.bytes)}) from ${scope}`;
   return `${[...lines, total].join('\n')}\n`;
 }
 
@@ -171,6 +201,39 @@ function listEntries(runDir: string): RunEntry[] {
     name: entry.name,
     size: entry.isFile() ? lstatSync(path.join(runDir, entry.name)).size : 0,
   }));
+}
+
+/**
+ * Reads each named run directory, resolved against `cwd` and read once however often it is named, as a snapshot, or
+ * as a skipped plan when its record cannot be read.
+ */
+function readNamedRuns(
+  cwd: string,
+  runDirs: readonly string[],
+): { readonly runs: RunSnapshot[]; readonly unreadable: RunPlan[] } {
+  const runs: RunSnapshot[] = [];
+  const unreadable: RunPlan[] = [];
+  const resolved = new Set(runDirs.map((runDir) => path.resolve(cwd, runDir)));
+  for (const runDir of resolved) {
+    let recordText: string;
+    try {
+      recordText = readFileSync(path.join(runDir, RECORD_FILE), 'utf8');
+    } catch (error) {
+      unreadable.push({
+        kind: 'skipped',
+        runDir,
+        problems: [`${RECORD_FILE}: cannot read: ${describeFileError(error)}`],
+      });
+      continue;
+    }
+    runs.push({
+      entries: listEntries(runDir),
+      keptText: readOptionalFile(path.join(runDir, KEPT_FILE)),
+      recordText,
+      runDir,
+    });
+  }
+  return { runs, unreadable };
 }
 
 /** Parses an `--older-than` value, keeping its text for the report. */
@@ -213,7 +276,10 @@ function readRuns(outputDir: string): RunSnapshot[] {
   return runs;
 }
 
-/** Runs `prune`: plans each run, deletes unless the prune is dry, and reports the result and every skipped run. */
+/**
+ * Runs `prune`: plans the named runs, or the old runs under the output directory when none is named, deletes unless
+ * the prune is dry, and reports the result and every skipped run.
+ */
 function runPrune(
   effects: RunEffects,
   options: {
@@ -222,18 +288,28 @@ function runPrune(
     isWholeRuns: boolean;
     olderThan: OlderThan;
     outputDir: string | undefined;
+    runDirs: readonly string[];
   },
   streams: { stderr: Writer; stdout: Writer },
 ): number {
-  const outputDir =
-    options.outputDir ??
-    resolveDefaultOutputDir({ env: effects.env, homeDir: effects.homeDir, projectName: effects.readProjectName() });
-  const plans = planPrune({
-    isWholeRuns: options.isWholeRuns,
-    now: effects.now(),
-    runs: readRuns(outputDir),
-    thresholdMs: options.olderThan.milliseconds,
-  });
+  const isNamed = options.runDirs.length > 0;
+  const outputDir = isNamed
+    ? undefined
+    : (options.outputDir ??
+      resolveDefaultOutputDir({ env: effects.env, homeDir: effects.homeDir, projectName: effects.readProjectName() }));
+  const { runs: snapshots, unreadable } =
+    outputDir === undefined
+      ? readNamedRuns(effects.cwd, options.runDirs)
+      : { runs: readRuns(outputDir), unreadable: [] };
+  const plans = [
+    ...unreadable,
+    ...planPrune({
+      isWholeRuns: options.isWholeRuns,
+      now: effects.now(),
+      runs: snapshots,
+      thresholdMs: isNamed ? undefined : options.olderThan.milliseconds,
+    }),
+  ];
   const runs = applyPlans(plans, options.isDryRun);
   const skipped = plans
     .filter((plan) => plan.kind === 'skipped')
@@ -241,8 +317,7 @@ function runPrune(
   const result: PruneResult = {
     bytes: runs.reduce((total, run) => total + run.bytes, 0),
     dryRun: options.isDryRun,
-    olderThan: options.olderThan.text,
-    outputDir,
+    ...(outputDir !== undefined && { olderThan: options.olderThan.text, outputDir }),
     runs,
     skipped,
   };
