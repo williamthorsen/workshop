@@ -130,12 +130,13 @@ function createRunDir(parent: string, name: string): string {
 }
 
 /** Renders the dry run's plan for a person: each image with its prompts, then the run that it describes. */
-function formatDryRun(record: RunRecord): string {
+function formatDryRun(record: RunRecord, request: WorkerRequest): string {
+  const { guidance, steps } = request;
   const images = record.images.map((image) => {
     const negative = image.negativePrompt === null ? '' : `\n  negative prompt: ${image.negativePrompt}`;
     return `${image.style}, seed ${image.seed} -> ${image.file}\n  prompt: ${image.prompt}${negative}\n`;
   });
-  return `${images.join('')}thor-image generate: dry run; would render ${formatImageCount(record.images.length)} with ${record.modelId} into ${record.runDir}\n`;
+  return `${images.join('')}thor-image generate: dry run; would render ${formatImageCount(record.images.length)} with ${record.modelId} at ${steps} steps, guidance ${guidance} into ${record.runDir}\n`;
 }
 
 /** Counts images in words: `1 image`, `2 images`. */
@@ -231,7 +232,7 @@ async function runGenerate(
       runDir: path.join(parent, runName),
       subject: options.subject,
     });
-    stdout.write(options.isJson ? serializeRecord(record) : formatDryRun(record));
+    stdout.write(options.isJson ? serializeRecord(record) : formatDryRun(record, built.request));
     return 0;
   }
 

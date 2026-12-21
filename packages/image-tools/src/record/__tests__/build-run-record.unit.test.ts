@@ -37,7 +37,7 @@ const REQUEST: WorkerRequest = {
 };
 
 describe(buildRunRecord, () => {
-  it('records a dry run with the size and steps left to the model', () => {
+  it("records a dry run with the request's steps and guidance, and the size left to the model", () => {
     const record = build({ failure: undefined, mfluxVersion: '0.24.0', rendered: undefined });
 
     expect(record).toMatchObject({
@@ -46,9 +46,10 @@ describe(buildRunRecord, () => {
       images: [{ file: 'oil-1.png' }, { file: 'noir-1.png' }],
     });
     expect(record.images[0]?.settings).toStrictEqual({
+      guidance: 1,
       height: null,
       references: ['/in/scene.png'],
-      steps: null,
+      steps: 8,
       variant: 'edit',
       width: null,
     });
@@ -58,13 +59,13 @@ describe(buildRunRecord, () => {
     const record = build({
       failure: { index: 1, message: 'image 2 failed: out of memory' },
       mfluxVersion: '0.24.1',
-      rendered: [{ event: 'rendered', height: 768, index: 0, steps: 8, width: 1152 }],
+      rendered: [{ event: 'rendered', height: 768, index: 0, steps: 6, width: 1152 }],
     });
 
     expect(record).toMatchObject({
       dryRun: false,
       failure: { message: 'image 2 failed: out of memory', seed: 1, style: 'noir' },
-      images: [{ mfluxVersion: '0.24.1', settings: { height: 768, steps: 8, width: 1152 }, style: 'oil' }],
+      images: [{ mfluxVersion: '0.24.1', settings: { guidance: 1, height: 768, steps: 6, width: 1152 }, style: 'oil' }],
     });
     expect(record.images).toHaveLength(1);
   });

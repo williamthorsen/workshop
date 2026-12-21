@@ -51,7 +51,7 @@ describe('thor-image generate', () => {
       negativePrompt: null,
       prompt: expect.stringContaining('a lighthouse'),
       seed: 1,
-      settings: { height: 1024, references: [], steps: 8, variant: 'txt2img', width: 1024 },
+      settings: { guidance: 1, height: 1024, references: [], steps: 8, variant: 'txt2img', width: 1024 },
       style: 'oil',
     });
   });
@@ -102,7 +102,7 @@ describe('thor-image generate', () => {
   });
 
   describe('under --dry-run', () => {
-    it('prints each image and its prompts, and neither renders nor creates anything', async () => {
+    it('prints each image, its prompt, and the settings, and neither renders nor creates anything', async () => {
       using tree = createTempTree({});
 
       const { exitCode, stdout } = await runGenerate(tree, ['a fox', '--style', 'oil', '--seed', '1', '-n']);
@@ -110,8 +110,9 @@ describe('thor-image generate', () => {
       expect(exitCode).toBe(0);
       expect(stdout).toContain('oil, seed 1 -> oil-1.png\n  prompt: a Dutch Golden Age oil painting of a fox');
       expect(stdout).toContain(
-        `thor-image generate: dry run; would render 1 image with qwen-image-2.1-turbo into ${tree.resolve(`thor-image/${RUN_NAME}`)}`,
+        `thor-image generate: dry run; would render 1 image with qwen-image-2.1-turbo at 8 steps, guidance 1 into ${tree.resolve(`thor-image/${RUN_NAME}`)}`,
       );
+      expect(stdout).not.toContain('negative prompt');
       expect(readdirSync(tree.resolve('.'))).toStrictEqual([]);
     });
 
@@ -122,7 +123,9 @@ describe('thor-image generate', () => {
 
       expect(JSON.parse(stdout)).toMatchObject({
         dryRun: true,
-        images: [{ file: 'oil-1.png', mfluxVersion: '0.24.0', settings: { height: 1024, steps: null, width: 1024 } }],
+        images: [
+          { file: 'oil-1.png', mfluxVersion: '0.24.0', settings: { guidance: 1, height: 1024, steps: 8, width: 1024 } },
+        ],
       });
     });
 

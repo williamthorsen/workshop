@@ -9,8 +9,8 @@ export interface FakeWorker {
 
 /**
  * Creates a worker that reports every job rendered at its requested size, or 1024x1024 when the size is left to
- * the edit variant, in 8 steps. With `failAt`, it reports that job failed and stops; with `outcome`, it returns
- * that outcome without reporting any event.
+ * the edit variant, in the request's steps. With `failAt`, it reports that job failed and stops; with `outcome`, it
+ * returns that outcome without reporting any event.
  */
 export function createFakeWorker(options: { failAt?: number; outcome?: WorkerOutcome } = {}): FakeWorker {
   const requests: WorkerRequest[] = [];
@@ -39,7 +39,7 @@ export function createFakeWorker(options: { failAt?: number; outcome?: WorkerOut
         event: 'rendered',
         height: job.height ?? 1024,
         index,
-        steps: 8,
+        steps: request.steps,
         width: job.width ?? 1024,
       } as const;
       rendered.push(event);
