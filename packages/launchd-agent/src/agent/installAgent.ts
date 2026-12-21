@@ -2,7 +2,8 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { resolveHomebrewBin } from '../homebrew/resolveHomebrewBin.ts';
-import { type AgentSpec, renderPlist } from '../plist/renderPlist.ts';
+import { CALENDAR_FIELDS, listCalendarTimes } from '../plist/calendar-times.ts';
+import { type AgentSpec, type AgentTrigger, renderPlist } from '../plist/renderPlist.ts';
 import { findAgentsDir, findPlistPath } from './agent-targets.ts';
 import { readAgentState } from './readAgentState.ts';
 import { replaceLoadedAgent } from './replaceLoadedAgent.ts';
@@ -46,8 +47,32 @@ export async function installAgent(spec: AgentSpec): Promise<InstallOutcome> {
 
 // region | Helpers
 
-/** Throws when the label cannot name a plist file or the program is not an absolute path. */
-function assertSpecIsInstallable({ label, programArguments }: AgentSpec): void {
+/**
+ * Throws when a calendar trigger does not name any time, which launchd would never run, or sets a field to a value
+ * that is not an integer in the field's range.
+ */
+function assertCalendarIsInstallable(label: string, trigger: AgentTrigger): void {
+  if (!('startCalendarInterval' in trigger)) return;
+
+  const times = listCalendarTimes(trigger.startCalendarInterval);
+  if (times.length === 0) {
+    throw new Error(`Invalid calendar trigger for ${label}: The trigger must name at least one time.`);
+  }
+
+  for (const time of times) {
+    for (const { field, max, min } of CALENDAR_FIELDS) {
+      const value = time[field];
+      if (value !== undefined && !(Number.isSafeInteger(value) && value >= min && value <= max)) {
+        throw new Error(
+          `Invalid calendar trigger for ${label}: \`${field}\` is ${value}, but must be an integer from ${min} to ${max}.`,
+        );
+      }
+    }
+  }
+}
+
+/** Throws when the label cannot name a plist file, the program is not an absolute path, or the trigger is invalid. */
+function assertSpecIsInstallable({ label, programArguments, trigger }: AgentSpec): void {
   // The label names the plist file, so a separator would write it outside the agents directory.
   if (label === '' || label.includes('/')) {
     throw new Error(`Invalid agent label "${label}": A label must be non-empty and must not contain "/".`);
@@ -57,6 +82,8 @@ function assertSpecIsInstallable({ label, programArguments }: AgentSpec): void {
   if (program === undefined || !path.isAbsolute(program)) {
     throw new Error(`Invalid program for ${label}: The first program argument must be an absolute path.`);
   }
+
+  assertCalendarIsInstallable(label, trigger);
 }
 
 /** Reads the plist on disk, or returns `undefined` when it cannot be read, which makes the install rewrite it. */

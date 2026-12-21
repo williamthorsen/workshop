@@ -82,6 +82,62 @@ describe(renderPlist, () => {
     expect(plist).not.toContain('StartInterval');
   });
 
+  it('renders one calendar time as a dictionary of the fields that it sets, after the log paths', () => {
+    const plist = renderPlist(
+      { ...spec, trigger: { startCalendarInterval: { minute: 30, hour: 3 } } },
+      { homebrewBin },
+    );
+
+    expect(plist).toContain(
+      [
+        '  <key>StandardOutPath</key>',
+        `  <string>${spec.logDir}/stdout.log</string>`,
+        '  <key>StartCalendarInterval</key>',
+        '  <dict>',
+        '    <key>Hour</key>',
+        '    <integer>3</integer>',
+        '    <key>Minute</key>',
+        '    <integer>30</integer>',
+        '  </dict>',
+        '</dict>',
+      ].join('\n'),
+    );
+    expect(plist).toContain('<key>RunAtLoad</key>\n  <true/>');
+    expect(plist).not.toContain('KeepAlive');
+    expect(plist).not.toContain('StartInterval<');
+  });
+
+  it('renders a one-time list exactly as the bare time', () => {
+    const time = { hour: 3, minute: 0 };
+
+    expect(renderPlist({ ...spec, trigger: { startCalendarInterval: [time] } }, { homebrewBin })).toBe(
+      renderPlist({ ...spec, trigger: { startCalendarInterval: time } }, { homebrewBin }),
+    );
+  });
+
+  it('renders several calendar times as an array of dictionaries in the given order', () => {
+    const plist = renderPlist(
+      { ...spec, trigger: { startCalendarInterval: [{ weekday: 1, hour: 9 }, {}] } },
+      { homebrewBin },
+    );
+
+    expect(plist).toContain(
+      [
+        '  <key>StartCalendarInterval</key>',
+        '  <array>',
+        '    <dict>',
+        '      <key>Hour</key>',
+        '      <integer>9</integer>',
+        '      <key>Weekday</key>',
+        '      <integer>1</integer>',
+        '    </dict>',
+        '    <dict>',
+        '    </dict>',
+        '  </array>',
+      ].join('\n'),
+    );
+  });
+
   it('contains the label that launchctl addresses the agent by', () => {
     expect(renderPlist(spec, { homebrewBin })).toContain(`<key>Label</key>\n  <string>${spec.label}</string>`);
   });
