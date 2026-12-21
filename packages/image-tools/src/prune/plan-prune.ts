@@ -6,13 +6,14 @@ export type ImagePlan = Extract<RunPlan, { readonly kind: 'images' }>;
 
 /**
  * Decides, for each run, whether prune skips it, leaves it as recent, deletes its unkept images, or deletes it whole.
- * A run is old when more than `thresholdMs` separates its record's `createdAt` from `now`.
+ * A run is old when more than `thresholdMs` separates its record's `createdAt` from `now`; without `thresholdMs`, every
+ * run is old.
  */
 export function planPrune(input: {
   readonly isWholeRuns: boolean;
   readonly now: Date;
   readonly runs: readonly RunSnapshot[];
-  readonly thresholdMs: number;
+  readonly thresholdMs: number | undefined;
 }): RunPlan[] {
   const { isWholeRuns, now, runs, thresholdMs } = input;
   return runs.map((run) => planRun(run, now, thresholdMs, isWholeRuns));
@@ -65,7 +66,7 @@ function isOwnFile(entry: RunEntry, imageFiles: ReadonlySet<string>): boolean {
 }
 
 /** Plans one run. */
-function planRun(run: RunSnapshot, now: Date, thresholdMs: number, isWholeRuns: boolean): RunPlan {
+function planRun(run: RunSnapshot, now: Date, thresholdMs: number | undefined, isWholeRuns: boolean): RunPlan {
   const { entries, runDir } = run;
   const parsed = parseRunRecord(run.recordText);
   if (!parsed.ok)
@@ -74,7 +75,9 @@ function planRun(run: RunSnapshot, now: Date, thresholdMs: number, isWholeRuns: 
   if (!isIsoInstant(record.createdAt)) {
     return { kind: 'skipped', runDir, problems: ['run.json: createdAt: must be an ISO 8601 instant'] };
   }
-  if (now.getTime() - new Date(record.createdAt).getTime() <= thresholdMs) return { kind: 'recent', runDir };
+  if (thresholdMs !== undefined && now.getTime() - new Date(record.createdAt).getTime() <= thresholdMs) {
+    return { kind: 'recent', runDir };
+  }
 
   let keptFiles = new Set<string>();
   if (run.keptText !== undefined) {
