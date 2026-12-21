@@ -21,7 +21,10 @@ export interface ReviewedImage {
   readonly style: string | null;
 }
 
-/** The outcome of parsing a run record: the fields that a review reads, or every problem found, each naming its field. */
+/**
+ * The outcome of parsing a run record: the fields that a review reads, or every problem found, each naming its
+ * field.
+ */
 export type RunRecordResult = { ok: true; record: ReviewedRun } | { ok: false; problems: readonly string[] };
 
 /**
