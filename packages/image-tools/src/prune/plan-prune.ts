@@ -51,7 +51,7 @@ export interface RunSnapshot {
 // region | Helpers
 
 /** The files that thor-image writes into a run directory besides its images. */
-const RUN_FILES: readonly string[] = ['kept.json', 'review.html', 'run.json'];
+const RUN_FILES: ReadonlySet<string> = new Set(['kept.json', 'review.html', 'run.json']);
 
 /** Reports whether `text` is an instant in the ISO 8601 form that `Date.prototype.toISOString` writes. */
 function isIsoInstant(text: string): boolean {
@@ -61,7 +61,7 @@ function isIsoInstant(text: string): boolean {
 
 /** Reports whether thor-image wrote the entry: a regular file that is one of the run's images or records. */
 function isOwnFile(entry: RunEntry, imageFiles: ReadonlySet<string>): boolean {
-  return entry.isFile && (imageFiles.has(entry.name) || RUN_FILES.includes(entry.name));
+  return entry.isFile && (imageFiles.has(entry.name) || RUN_FILES.has(entry.name));
 }
 
 /** Plans one run. */
@@ -95,7 +95,7 @@ function planRun(run: RunSnapshot, now: Date, thresholdMs: number, isWholeRuns: 
   };
   if (!isWholeRuns) return imagePlan;
   if (keptFiles.size > 0) return { ...imagePlan, reason: 'has-kept' };
-  if (!entries.every((entry) => isOwnFile(entry, imageFiles))) return { ...imagePlan, reason: 'foreign-files' };
+  if (entries.some((entry) => !isOwnFile(entry, imageFiles))) return { ...imagePlan, reason: 'foreign-files' };
   return { kind: 'whole-run', runDir, bytes: sumSizes(entries) };
 }
 
