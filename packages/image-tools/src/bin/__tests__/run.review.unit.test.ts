@@ -32,7 +32,6 @@ describe('thor-image review', () => {
   it('prints the path and the missing files as JSON, warns of each missing file, and still writes the page', async () => {
     const { 'run/oil-2.png': _absent, ...present } = IMAGES;
     using tree = createTempTree({ 'run/run.json': RECORD, ...present });
-    mkdirSync(tree.resolve('run/engraving-1.png.d'));
 
     const result = await runReview(tree, ['run', '--json']);
 
