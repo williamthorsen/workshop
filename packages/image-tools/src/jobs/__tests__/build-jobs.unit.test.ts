@@ -6,6 +6,9 @@ import { buildJobs, type GenerateRequest } from '../build-jobs.ts';
 
 const [QWEN, Z_IMAGE] = MODELS;
 
+/** The default model, made to apply a negative prompt at its own steps and guidance. */
+const APPLIES_NEGATIVE = { ...requireModel(QWEN), appliesNegativePrompt: true, guidance: 4, steps: 40 };
+
 const STYLES: readonly Style[] = [
   { name: 'oil', negativePrompt: 'photograph', prompt: 'an oil painting of {prompt}' },
   { name: 'engraving', negativePrompt: undefined, prompt: 'an engraving of {prompt}' },
@@ -24,7 +27,7 @@ const REQUEST: GenerateRequest = {
 
 describe(buildJobs, () => {
   it('builds one text-to-image job per style and seed, style-major, at the default size', () => {
-    const result = build({ seeds: [1, 2], styleNames: ['noir', 'oil'] });
+    const result = build({ model: APPLIES_NEGATIVE, seeds: [1, 2], styleNames: ['noir', 'oil'] });
 
     expect(result).toStrictEqual({
       ok: true,
@@ -35,11 +38,27 @@ describe(buildJobs, () => {
           job('oil', 1, 'an oil painting of a lighthouse', 'photograph'),
           job('oil', 2, 'an oil painting of a lighthouse', 'photograph'),
         ],
+        guidance: 4,
         model: 'qwen-image-2.1-turbo',
+        modelName: 'Qwen/Qwen-Image-2.1-Turbo',
+        pipeline: 'mflux.models.qwen21.variants.txt2img.qwen_image_21:QwenImage21',
         references: [],
+        steps: 40,
         variant: 'txt2img',
       },
     });
+  });
+
+  it('drops the negative prompt for a model that does not apply one', () => {
+    const result = build({});
+
+    expect(result.ok && result.request.jobs.map(({ negativePrompt }) => negativePrompt)).toStrictEqual([null]);
+  });
+
+  it("takes the model's steps and guidance", () => {
+    const result = build({ model: requireModel(Z_IMAGE) });
+
+    expect(result.ok && result.request).toMatchObject({ guidance: 0, steps: 9 });
   });
 
   it('selects every style in catalogue order for all', () => {
@@ -61,6 +80,7 @@ describe(buildJobs, () => {
 
     expect(result.ok && result.request).toMatchObject({
       jobs: [{ height: null, width: null }],
+      pipeline: 'mflux.models.qwen21.variants.edit.qwen_image_21_edit:QwenImage21Edit',
       references: ['/in/a.png', '/in/b.png'],
       variant: 'edit',
     });

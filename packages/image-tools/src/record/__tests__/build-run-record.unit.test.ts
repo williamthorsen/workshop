@@ -27,8 +27,12 @@ const REQUEST: WorkerRequest = {
       width: null,
     },
   ],
+  guidance: 1,
   model: 'qwen-image-2.1-turbo',
+  modelName: 'Qwen/Qwen-Image-2.1-Turbo',
+  pipeline: 'mflux.models.qwen21.variants.edit.qwen_image_21_edit:QwenImage21Edit',
   references: ['/in/scene.png'],
+  steps: 8,
   variant: 'edit',
 };
 

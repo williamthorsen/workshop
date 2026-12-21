@@ -48,7 +48,7 @@ describe('thor-image generate', () => {
       licence: { name: 'Qwen Research License', url: 'https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo' },
       mfluxVersion: '0.24.0',
       model: 'Qwen/Qwen-Image-2.1-Turbo',
-      negativePrompt: expect.any(String),
+      negativePrompt: null,
       prompt: expect.stringContaining('a lighthouse'),
       seed: 1,
       settings: { height: 1024, references: [], steps: 8, variant: 'txt2img', width: 1024 },

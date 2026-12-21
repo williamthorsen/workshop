@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { fillTemplate } from '../catalogue/fill-template.ts';
 import { ALL_STYLES, type Style } from '../catalogue/read-catalogue.ts';
-import type { ImageModel } from '../models/models.ts';
+import { type ImageModel, MODELS } from '../models/models.ts';
 import { findNearestName } from '../portable/find-nearest-name.ts';
 import type { Size } from './parse-flag-values.ts';
 
@@ -34,12 +34,18 @@ export interface RenderJob {
   readonly width: number | null;
 }
 
-/** The document that the worker reads on stdin: one model variant and the jobs that it renders. */
+/** The document that the worker reads on stdin: one model variant, its settings, and the jobs that it renders. */
 export interface WorkerRequest {
+  readonly guidance: number;
   readonly jobs: readonly RenderJob[];
   /** The `--model` id of the model to load. */
   readonly model: string;
+  /** The Hugging Face repository from which mflux resolves the model's config. */
+  readonly modelName: string;
+  /** The mflux pipeline class of the variant, as `module:Class`. */
+  readonly pipeline: string;
   readonly references: readonly string[];
+  readonly steps: number;
   readonly variant: 'edit' | 'txt2img';
 }
 
@@ -66,9 +72,10 @@ export function buildJobs(
   if (!selected.ok) return selected;
 
   if (references.length > 0 && model.maxReferences === 0) {
+    const editors = MODELS.filter(({ maxReferences }) => maxReferences > 0).map(({ id }) => id);
     return {
       ok: false,
-      problem: `${model.id} has no edit variant, so it takes no --reference; use --model qwen-image-2.1-turbo`,
+      problem: `${model.id} has no edit variant, so it takes no --reference; use --model ${new Intl.ListFormat('en', { type: 'disjunction' }).format(editors)}`,
     };
   }
   if (references.length > model.maxReferences) {
@@ -82,11 +89,14 @@ export function buildJobs(
 
   const { height, width } = size ?? (references.length > 0 ? { height: null, width: null } : DEFAULT_SIZE);
   const seeds = [...new Set(request.seeds)];
+  const variant = references.length > 0 ? 'edit' : 'txt2img';
+  const pipeline = model.pipelines[variant];
+  if (pipeline === undefined) throw new Error(`The model registry lacks the ${variant} pipeline of ${model.id}.`);
   const jobs = selected.styles.flatMap((style) => {
     const { negativePrompt, prompt } = fillTemplate(style, subject);
     return seeds.map((seed) => ({
       height,
-      negativePrompt: negativePrompt ?? null,
+      negativePrompt: model.appliesNegativePrompt ? (negativePrompt ?? null) : null,
       output: path.join(runDir, `${style.name}-${seed}.png`),
       prompt,
       seed,
@@ -96,7 +106,16 @@ export function buildJobs(
   });
   return {
     ok: true,
-    request: { jobs, model: model.id, references, variant: references.length > 0 ? 'edit' : 'txt2img' },
+    request: {
+      guidance: model.guidance,
+      jobs,
+      model: model.id,
+      modelName: model.modelName,
+      pipeline,
+      references,
+      steps: model.steps,
+      variant,
+    },
   };
 }
 
