@@ -1,3 +1,5 @@
+import { type AgentCalendarTime, CALENDAR_FIELDS, listCalendarTimes } from './calendar-times.ts';
+
 /** What launchd needs to know to run an agent. */
 export interface AgentSpec {
   /** Variables set in the agent's environment. A `PATH` entry replaces the default `PATH` entirely. */
@@ -13,9 +15,14 @@ export interface AgentSpec {
 
 /**
  * When launchd starts the agent beyond its start at load: never again, every `startIntervalSec` seconds, skipping
- * rather than queueing an interval missed during sleep, or again whenever its process exits.
+ * rather than queueing an interval missed during sleep, at each `startCalendarInterval` time, running a time missed
+ * during sleep at the next wake, or again whenever its process exits.
  */
-export type AgentTrigger = { runAtLoad: true } | { startIntervalSec: number } | { keepAlive: true };
+export type AgentTrigger =
+  | { runAtLoad: true }
+  | { startIntervalSec: number }
+  | { startCalendarInterval: AgentCalendarTime | readonly AgentCalendarTime[] }
+  | { keepAlive: true };
 
 /** What `renderPlist` takes from the machine rather than from the spec. */
 export interface RenderPlistOptions {
@@ -57,7 +64,7 @@ ${argumentLines.join('\n')}
   <string>${escapeXml(logDir)}/stderr.log</string>
   <key>StandardOutPath</key>
   <string>${escapeXml(logDir)}/stdout.log</string>
-${renderInterval(trigger)}</dict>
+${renderCalendarInterval(trigger)}${renderInterval(trigger)}</dict>
 </plist>
 `;
 }
@@ -72,6 +79,33 @@ function buildDefaultPath(homebrewBin: string | undefined): string {
 /** Escapes the three characters that would otherwise close a plist element or open an entity. */
 function escapeXml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/**
+ * Renders the `StartCalendarInterval` entry, which sorts after the log paths, for a calendar trigger: a dictionary for
+ * one time, and an array of dictionaries for several.
+ */
+function renderCalendarInterval(trigger: AgentTrigger): string {
+  if (!('startCalendarInterval' in trigger)) return '';
+
+  const times = listCalendarTimes(trigger.startCalendarInterval);
+  const [first] = times;
+  const value =
+    times.length === 1 && first !== undefined
+      ? renderCalendarTime(first, '  ')
+      : `  <array>\n${times.map((time) => renderCalendarTime(time, ' '.repeat(4))).join('')}  </array>\n`;
+
+  return `  <key>StartCalendarInterval</key>\n${value}`;
+}
+
+/** Renders one calendar time as a dictionary of the fields that it sets, at the given indent. */
+function renderCalendarTime(time: AgentCalendarTime, indent: string): string {
+  const entries = CALENDAR_FIELDS.map(({ field, key }) => {
+    const value = time[field];
+    return value === undefined ? '' : `${indent}  <key>${key}</key>\n${indent}  <integer>${value}</integer>\n`;
+  });
+
+  return `${indent}<dict>\n${entries.join('')}${indent}</dict>\n`;
 }
 
 /** Renders the `EnvironmentVariables` entries in key order, the default `PATH` among them unless the spec sets one. */
