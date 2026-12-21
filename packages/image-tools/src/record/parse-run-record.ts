@@ -1,7 +1,7 @@
 import { describeError } from '@williamthorsen/toolbelt.errors';
 import { isRecord } from '@williamthorsen/toolbelt.objects';
 
-/** The fields of a run record that a review reads. */
+/** The fields of a run record that `review` and `keep` read. */
 export interface ReviewedRun {
   readonly createdAt: string;
   readonly dryRun: boolean;
@@ -12,13 +12,25 @@ export interface ReviewedRun {
   readonly subject: string | null;
 }
 
-/** The fields of one image record that a review reads. */
+/** The fields of one image record that `review` and `keep` read. */
 export interface ReviewedImage {
   /** The image's file name inside the run directory, never a path. */
   readonly file: string;
+  readonly negativePrompt: string | null;
   readonly prompt: string;
   readonly seed: number;
+  readonly settings: ReviewedSettings;
   readonly style: string | null;
+}
+
+/** The settings of one image record that `keep` reads. */
+export interface ReviewedSettings {
+  readonly height: number | null;
+  readonly references: readonly string[];
+  /** `false` in a record written before the field existed. */
+  readonly sizeFromReference: boolean;
+  readonly variant: 'edit' | 'txt2img';
+  readonly width: number | null;
 }
 
 /**
@@ -28,8 +40,8 @@ export interface ReviewedImage {
 export type RunRecordResult = { ok: true; record: ReviewedRun } | { ok: false; problems: readonly string[] };
 
 /**
- * Parses the JSON `text` of a `run.json` and validates the fields that a review reads. Other fields are ignored, so
- * that a record written by a later release still parses.
+ * Parses the JSON `text` of a `run.json` and validates the fields that `review` and `keep` read. Other fields are
+ * ignored, so that a record written by a later release still parses.
  */
 export function parseRunRecord(text: string): RunRecordResult {
   let document: unknown;
@@ -121,14 +133,30 @@ function readImages(value: unknown, report: Report): readonly ReviewedImage[] | 
       continue;
     }
     const file = readFileName(item['file'], `${field}.file`, report);
+    const negativePrompt = readNullableString(item['negativePrompt'], `${field}.negativePrompt`, report);
     const prompt = readString(item['prompt'], `${field}.prompt`, report);
     const seed = readSeed(item['seed'], `${field}.seed`, report);
+    const settings = readSettings(item['settings'], `${field}.settings`, report);
     const style = readNullableString(item['style'], `${field}.style`, report);
-    if (file !== undefined && prompt !== undefined && seed !== undefined && style !== undefined) {
-      images.push({ file, prompt, seed, style });
+    if (
+      file !== undefined &&
+      negativePrompt !== undefined &&
+      prompt !== undefined &&
+      seed !== undefined &&
+      settings !== undefined &&
+      style !== undefined
+    ) {
+      images.push({ file, negativePrompt, prompt, seed, settings, style });
     }
   }
   return images;
+}
+
+/** Validates a dimension in pixels, a positive integer, or `null` when the edit variant derives it. */
+function readNullableDimension(value: unknown, field: string, report: Report): number | null | undefined {
+  if (value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value > 0)) return value;
+  report(field, 'must be a positive integer or null');
+  return undefined;
 }
 
 /** Validates a field that is a string or `null`, refusing an absent key. */
@@ -145,10 +173,50 @@ function readSeed(value: unknown, field: string, report: Report): number | undef
   return undefined;
 }
 
+/** Validates an image's `settings`, reading an absent `sizeFromReference` as `false`. */
+function readSettings(value: unknown, field: string, report: Report): ReviewedSettings | undefined {
+  if (!isRecord(value)) {
+    report(field, 'must be an object');
+    return undefined;
+  }
+  const height = readNullableDimension(value['height'], `${field}.height`, report);
+  const references = readStringList(value['references'], `${field}.references`, report);
+  const sizeFromReference =
+    value['sizeFromReference'] === undefined
+      ? false
+      : readBoolean(value['sizeFromReference'], `${field}.sizeFromReference`, report);
+  const variant = readVariant(value['variant'], `${field}.variant`, report);
+  const width = readNullableDimension(value['width'], `${field}.width`, report);
+  if (
+    height === undefined ||
+    references === undefined ||
+    sizeFromReference === undefined ||
+    variant === undefined ||
+    width === undefined
+  ) {
+    return undefined;
+  }
+  return { height, references, sizeFromReference, variant, width };
+}
+
 /** Validates a string field. */
 function readString(value: unknown, field: string, report: Report): string | undefined {
   if (typeof value === 'string') return value;
   report(field, 'must be a string');
+  return undefined;
+}
+
+/** Validates a list of strings. */
+function readStringList(value: unknown, field: string, report: Report): readonly string[] | undefined {
+  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value;
+  report(field, 'must be a list of strings');
+  return undefined;
+}
+
+/** Validates the model variant that rendered an image. */
+function readVariant(value: unknown, field: string, report: Report): ReviewedSettings['variant'] | undefined {
+  if (value === 'edit' || value === 'txt2img') return value;
+  report(field, 'must be edit or txt2img');
   return undefined;
 }
 
