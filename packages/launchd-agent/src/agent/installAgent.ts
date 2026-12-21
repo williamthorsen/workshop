@@ -48,8 +48,8 @@ export async function installAgent(spec: AgentSpec): Promise<InstallOutcome> {
 // region | Helpers
 
 /**
- * Throws when a calendar trigger names no time, which launchd would never run, or sets a field to a value that is not
- * an integer in the field's range.
+ * Throws when a calendar trigger does not name any time, which launchd would never run, or sets a field to a value
+ * that is not an integer in the field's range.
  */
 function assertCalendarIsInstallable(label: string, trigger: AgentTrigger): void {
   if (!('startCalendarInterval' in trigger)) return;
