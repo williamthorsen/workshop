@@ -137,13 +137,19 @@ describe(buildJobs, () => {
     const result = build({
       model: APPLIES_NEGATIVE,
       seeds: [1, 2],
-      source: { kind: 'prompt', negativePrompt: 'blurry', prompt: '  a lighthouse at dusk, oil on canvas ' },
+      source: { kind: 'prompt', negativePrompt: 'blurry\n', prompt: '  a lighthouse at dusk, oil on canvas ' },
     });
 
     expect(result.ok && result.request.jobs).toStrictEqual([
       { ...job('prompt', 1, 'a lighthouse at dusk, oil on canvas', 'blurry'), style: null },
       { ...job('prompt', 2, 'a lighthouse at dusk, oil on canvas', 'blurry'), style: null },
     ]);
+  });
+
+  it('treats an empty negative prompt as absent, even for a model that ignores one', () => {
+    const result = build({ source: { kind: 'prompt', negativePrompt: ' ', prompt: 'a fox' } });
+
+    expect(result.ok && result.request.jobs.map(({ negativePrompt }) => negativePrompt)).toStrictEqual([null]);
   });
 
   it.each([

@@ -8,8 +8,6 @@ import type { Size } from './parse-flag-values.ts';
 
 /** What `generate` was asked to render, with paths already absolute. */
 export interface GenerateRequest {
-  /** The text from which each prompt comes: a subject placed into styles, or a literal prompt. */
-  readonly source: PromptSource;
   readonly model: ImageModel;
   /** Absolute paths of the reference images, which route every job to the model's edit variant. */
   readonly references: readonly string[];
@@ -18,6 +16,8 @@ export interface GenerateRequest {
   readonly seeds: readonly number[];
   /** The requested size, or `undefined` for the default. */
   readonly size: Size | undefined;
+  /** The text from which each prompt comes: a subject placed into styles, or a literal prompt. */
+  readonly source: PromptSource;
 }
 
 /**
@@ -143,8 +143,10 @@ function resolvePrompts(
   model: ImageModel,
 ): { ok: true; prompts: readonly ResolvedPrompt[] } | { ok: false; problem: string; suggestion?: string | undefined } {
   if (source.kind === 'prompt') {
-    if (source.prompt.trim() === '') return { ok: false, problem: 'the prompt is empty; describe what to render' };
-    if (source.negativePrompt !== undefined && !model.appliesNegativePrompt) {
+    const prompt = source.prompt.trim();
+    if (prompt === '') return { ok: false, problem: 'the prompt is empty; describe what to render' };
+    const negativePrompt = source.negativePrompt?.trim() || undefined;
+    if (negativePrompt !== undefined && !model.appliesNegativePrompt) {
       const appliers = MODELS.filter(({ appliesNegativePrompt }) => appliesNegativePrompt).map(({ id }) => id);
       return {
         ok: false,
@@ -153,7 +155,7 @@ function resolvePrompts(
     }
     return {
       ok: true,
-      prompts: [{ negativePrompt: source.negativePrompt, prompt: source.prompt.trim(), style: null }],
+      prompts: [{ negativePrompt, prompt, style: null }],
     };
   }
 
