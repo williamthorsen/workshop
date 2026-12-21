@@ -21,6 +21,8 @@ export interface ImageRecord {
     /** Pixels; `null` in a dry run when the edit variant would derive it from the last reference. */
     readonly height: number | null;
     readonly references: readonly string[];
+    /** Whether the edit variant derived the size from the last reference, as it does when the run states none. */
+    readonly sizeFromReference: boolean;
     /** The denoising steps that mflux reported applying, or in a dry run the steps that the request names. */
     readonly steps: number;
     readonly variant: WorkerRequest['variant'];
@@ -119,6 +121,7 @@ function recordImage(
       guidance: request.guidance,
       height: event?.height ?? job.height,
       references: request.references,
+      sizeFromReference: job.width === null,
       steps: event?.steps ?? request.steps,
       variant: request.variant,
       width: event?.width ?? job.width,
