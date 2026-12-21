@@ -48,9 +48,13 @@ export interface RunEffects {
   /** Returns a random seed for a run that names none. */
   readonly drawSeed: () => number;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** The user's home directory, whose `.cache` holds runs when `XDG_CACHE_HOME` does not name a cache. */
+  readonly homeDir: string;
   readonly now: () => Date;
   readonly platform: string;
   readonly readCatalogue: () => CatalogueResult;
+  /** Returns the name of the working directory's project, which names its folder of runs under the cache. */
+  readonly readProjectName: () => string;
   readonly resolveVersion: () => string;
   readonly runWorker: RunWorker;
 }
