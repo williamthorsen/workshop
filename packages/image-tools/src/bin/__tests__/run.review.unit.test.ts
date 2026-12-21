@@ -85,7 +85,7 @@ describe('thor-image review', () => {
       ].join('\n'),
       stdout: '',
     });
-    expect(() => readFileSync(tree.resolve('run/review.html'))).toThrow();
+    expect(() => readFileSync(tree.resolve('run/review.html'))).toThrow('ENOENT');
   });
 
   it('refuses the record of a dry run', async () => {

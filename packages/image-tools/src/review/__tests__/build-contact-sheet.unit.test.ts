@@ -28,6 +28,7 @@ describe(buildContactSheet, () => {
     const html = buildContactSheet(buildRecordFixture(), isAlwaysPresent);
 
     expect(html).toContain('<h1>a fox in the snow</h1>');
+    expect(html).toContain('<link rel="icon" href="data:image/svg+xml,');
     expect(html).toContain('<p class="meta">z-image-turbo · 4 images · 2026-11-24 12:34 UTC · image-tools 9.9.9</p>');
   });
 
@@ -101,12 +102,18 @@ describe(buildContactSheet, () => {
 
 /** Returns the text of each image caption, in page order. */
 function extractCaptions(html: string): string[] {
-  return [...html.matchAll(/<figcaption>(.*?)<\/figcaption>/g)].map((match) => match[1] ?? '');
+  return html
+    .matchAll(/<figcaption>(.*?)<\/figcaption>/g)
+    .map((match) => match[1] ?? '')
+    .toArray();
 }
 
 /** Returns the text of each section heading, in page order. */
 function extractHeadings(html: string): string[] {
-  return [...html.matchAll(/<h2 id="style-\d+">(.*?)<\/h2>/g)].map((match) => match[1] ?? '');
+  return html
+    .matchAll(/<h2 id="style-\d+">(.*?)<\/h2>/g)
+    .map((match) => match[1] ?? '')
+    .toArray();
 }
 
 /** Reports every file as present. */

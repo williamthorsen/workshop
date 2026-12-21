@@ -137,7 +137,7 @@ function readNullableString(value: unknown, field: string, report: Report): stri
 
 /** Validates a seed, a non-negative integer. */
 function readSeed(value: unknown, field: string, report: Report): number | undefined {
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 0) return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
   report(field, 'must be a non-negative integer');
   return undefined;
 }

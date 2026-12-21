@@ -23,6 +23,7 @@ export function buildContactSheet(record: ReviewedRun, isPresent: (file: string)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} · thor-image review</title>
+<link rel="icon" href="${FAVICON}">
 <style>${STYLES}</style>
 </head>
 <body>
@@ -49,6 +50,11 @@ interface StyleGroup {
 /** A circle with an exclamation mark, drawn in the current text colour. */
 const DANGER_ICON =
   '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 1.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM7.25 4.5h1.5v4.5h-1.5V4.5Zm0 5.6h1.5v1.5h-1.5v-1.5Z"/></svg>';
+
+/** A two-by-two grid of tiles in the accent colour, standing for a contact sheet. */
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g fill="#0b7a72"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></g></svg>',
+)}`;
 
 /** The page's styles: neutral surfaces, muted state hues, and one accent for the product's name. */
 const STYLES = `
