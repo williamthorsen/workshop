@@ -1,12 +1,14 @@
 """Renders the jobs of one thor-image worker request with mflux.
 
-Reads one request as JSON on stdin: the thor-image model id, the variant (txt2img or edit), the reference images, and
-the jobs. Loads the model once, renders and saves each job, and writes one JSON event per line to stdout: started,
-then rendered per job, or failed for the job that raised. Everything else, mflux's own output included, goes to
-stderr. thor-image has validated the request, so the worker does not.
+Reads one request as JSON on stdin: the mflux pipeline class of the variant (txt2img or edit) as module:Class, the
+Hugging Face repository from which mflux resolves the model's config, the steps and guidance, the reference images, and
+the jobs. Loads the pipeline once, renders and saves each job, and writes one JSON event per line to stdout: started,
+then rendered per job, or failed for the job that raised. Everything else, mflux's own output included, goes to stderr.
+thor-image has validated the request, so the worker does not.
 """
 
 import contextlib
+import importlib
 import importlib.metadata
 import json
 import sys
@@ -20,7 +22,7 @@ def main() -> int:
     request = json.load(sys.stdin)
     emit({"event": "started", "mfluxVersion": importlib.metadata.version("mflux")})
     with contextlib.redirect_stdout(sys.stderr):
-        render = load_renderer(request["model"], request["variant"], request["references"])
+        render = load_renderer(request)
     for index, job in enumerate(request["jobs"]):
         try:
             with contextlib.redirect_stdout(sys.stderr):
@@ -40,39 +42,23 @@ def emit(event: dict) -> None:
     EVENTS.flush()
 
 
-def load_renderer(model_id: str, variant: str, references: list):
-    """Loads the model variant once and returns a function that renders one job with it."""
+def load_renderer(request: dict):
+    """Loads the request's pipeline once and returns a function that renders one job with it."""
     from mflux.models.common.config.model_config import ModelConfig
 
-    if model_id == "z-image-turbo":
-        from mflux.models.z_image.variants.z_image import ZImage
-
-        model = ZImage(model_config=ModelConfig.z_image_turbo())
-        return lambda job: model.generate_image(
-            seed=job["seed"], prompt=job["prompt"], width=job["width"], height=job["height"]
-        )
-    config = ModelConfig.qwen_image_21_turbo()
-    if variant == "edit":
-        from mflux.models.qwen21.variants.edit.qwen_image_21_edit import QwenImage21Edit
-
-        model = QwenImage21Edit(model_config=config)
-        return lambda job: model.generate_image(
-            seed=job["seed"],
-            prompt=job["prompt"],
-            negative_prompt=job["negativePrompt"],
-            width=job["width"],
-            height=job["height"],
-            image_paths=references,
-        )
-    from mflux.models.qwen21.variants.txt2img.qwen_image_21 import QwenImage21
-
-    model = QwenImage21(model_config=config)
+    module_name, class_name = request["pipeline"].split(":")
+    pipeline = getattr(importlib.import_module(module_name), class_name)
+    model = pipeline(model_config=ModelConfig.from_name(request["modelName"]))
+    settings = {"num_inference_steps": request["steps"], "guidance": request["guidance"]}
+    if request["variant"] == "edit":
+        settings["image_paths"] = request["references"]
     return lambda job: model.generate_image(
         seed=job["seed"],
         prompt=job["prompt"],
         negative_prompt=job["negativePrompt"],
         width=job["width"],
         height=job["height"],
+        **settings,
     )
 
 
