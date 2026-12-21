@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_SEED, parseSeed, parseSize } from '../parse-flag-values.ts';
+import { MAX_SEED, parseDuration, parseSeed, parseSize } from '../parse-flag-values.ts';
+
+describe(parseDuration, () => {
+  it.each([
+    ['45s', 45_000],
+    ['30m', 1_800_000],
+    ['12h', 43_200_000],
+    ['7d', 604_800_000],
+  ])('reads %s', (raw, milliseconds) => {
+    expect(parseDuration(raw)).toBe(milliseconds);
+  });
+
+  it.each([['0d'], ['1.5h'], ['7'], ['7w'], ['d'], ['-1d'], ['07d'], ['']])('rejects %o, naming the form', (raw) => {
+    expect(() => parseDuration(raw)).toThrow(`a duration is a whole number and s, m, h, or d, such as 7d, not ${raw}`);
+  });
+});
 
 describe(parseSeed, () => {
   it.each([['0'], ['42'], [String(MAX_SEED)]])('accepts %s', (raw) => {
