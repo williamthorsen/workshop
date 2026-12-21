@@ -39,7 +39,7 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
       model: {
         type: 'string',
         short: 'm',
-        description: `The model to render with: ${MODEL_IDS.join(' or ')}`,
+        description: `The model to render with: ${new Intl.ListFormat('en', { type: 'disjunction' }).format(MODEL_IDS)}`,
         valueHint: 'id',
         choices: MODEL_IDS,
         default: DEFAULT_MODEL_ID,
@@ -78,7 +78,7 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
         valueHint: 'name',
       },
     },
-    epilog: `Styles:\n${formatStyleList(styles)}`,
+    epilog: `Models:\n${formatModelList(MODELS)}\n\nStyles:\n${formatStyleList(styles)}`,
     examples: [
       {
         description: 'Render a subject in two styles',
@@ -142,6 +142,18 @@ function formatDryRun(record: RunRecord, request: WorkerRequest): string {
 /** Counts images in words: `1 image`, `2 images`. */
 function formatImageCount(count: number): string {
   return `${count} ${count === 1 ? 'image' : 'images'}`;
+}
+
+/** Lists each model for help with its licence and whether a style's negative prompt reaches it. */
+function formatModelList(models: readonly ImageModel[]): string {
+  const width = Math.max(...models.map(({ id }) => id.length));
+  return models
+    .map((model) => {
+      const negative = model.appliesNegativePrompt ? 'applies negative_prompt' : 'ignores negative_prompt';
+      const isDefault = model.id === DEFAULT_MODEL_ID ? ' (default)' : '';
+      return `  ${model.id.padEnd(width)}  ${model.licence.name}; ${negative}${isDefault}`;
+    })
+    .join('\n');
 }
 
 /** Formats a date as `YYYYMMDD-HHMMSSZ` in UTC. */

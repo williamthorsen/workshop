@@ -116,6 +116,15 @@ describe('thor-image generate', () => {
       expect(readdirSync(tree.resolve('.'))).toStrictEqual([]);
     });
 
+    it('prints the negative prompt and the settings of a model that applies one', async () => {
+      using tree = createTempTree({});
+
+      const { stdout } = await runGenerate(tree, ['a fox', '-s', 'oil', '--seed', '1', '-m', 'qwen-image-2512', '-n']);
+
+      expect(stdout).toContain('\n  negative prompt: photograph, digital art, flat colours\n');
+      expect(stdout).toContain('with qwen-image-2512 at 40 steps, guidance 4 into');
+    });
+
     it('prints the planned record under --json', async () => {
       using tree = createTempTree({});
 
@@ -235,6 +244,14 @@ describe('thor-image generate', () => {
     expect(stdout).toMatch(/Styles:\n {2}oil engraving manuscript/);
     expect(stdout).toContain('rubberhose');
     expect(stdout).toContain('Apple Silicon and uv');
+    expect(stdout).toContain(
+      [
+        'Models:',
+        '  qwen-image-2.1-turbo  Qwen Research License; ignores negative_prompt (default)',
+        '  z-image-turbo         Apache-2.0; ignores negative_prompt',
+        '  qwen-image-2512       Apache-2.0; applies negative_prompt',
+      ].join('\n'),
+    );
     expect(stdout).toContain('--reference');
     expect(stdout).toContain('Examples:');
   });

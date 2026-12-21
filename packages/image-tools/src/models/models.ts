@@ -48,6 +48,16 @@ export const MODELS: readonly ImageModel[] = [
     guidance: 0,
     appliesNegativePrompt: false,
   },
+  {
+    id: 'qwen-image-2512',
+    licence: { name: 'Apache-2.0', url: 'https://huggingface.co/Qwen/Qwen-Image-2512' },
+    modelName: 'Qwen/Qwen-Image-2512',
+    maxReferences: 0,
+    pipelines: { txt2img: 'mflux.models.qwen.variants.txt2img.qwen_image:QwenImage' },
+    steps: 40,
+    guidance: 4,
+    appliesNegativePrompt: true,
+  },
 ];
 
 /** The `--model` ids, in the order in which help lists them. */
