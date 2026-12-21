@@ -5,7 +5,7 @@ import { serializeReadout } from '@williamthorsen/readout';
 import { CliError, type Command, createCli, UsageError, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { ALL_STYLES, type Style } from '../catalogue/read-catalogue.ts';
-import { buildJobs, type WorkerRequest } from '../jobs/build-jobs.ts';
+import { buildJobs, LITERAL_PROMPT_LABEL, type PromptSource, type WorkerRequest } from '../jobs/build-jobs.ts';
 import { parseSeed, parseSize, type Size } from '../jobs/parse-flag-values.ts';
 import { DEFAULT_MODEL_ID, type ImageModel, MODEL_IDS, MODELS } from '../models/models.ts';
 import { buildRunRecord, type RunRecord } from '../record/build-run-record.ts';
@@ -105,8 +105,7 @@ export function defineGenerateCommand(styles: readonly Style[]): Command<RunEffe
           references: flags.reference,
           seeds: flags.seed,
           size: flags.size,
-          styleNames: flags.style,
-          subject: operands.subject,
+          source: { kind: 'subject', styleNames: flags.style, subject: operands.subject },
         },
         { stderr, stdout },
       ),
@@ -134,7 +133,7 @@ function formatDryRun(record: RunRecord, request: WorkerRequest): string {
   const { guidance, steps } = request;
   const images = record.images.map((image) => {
     const negative = image.negativePrompt === null ? '' : `\n  negative prompt: ${image.negativePrompt}`;
-    return `${image.style}, seed ${image.seed} -> ${image.file}\n  prompt: ${image.prompt}${negative}\n`;
+    return `${image.style ?? LITERAL_PROMPT_LABEL}, seed ${image.seed} -> ${image.file}\n  prompt: ${image.prompt}${negative}\n`;
   });
   return `${images.join('')}thor-image generate: dry run; would render ${formatImageCount(record.images.length)} with ${record.modelId} at ${steps} steps, guidance ${guidance} into ${record.runDir}\n`;
 }
@@ -189,8 +188,7 @@ interface GenerateOptions {
   readonly references: readonly string[];
   readonly seeds: readonly number[];
   readonly size: Size | undefined;
-  readonly styleNames: readonly string[];
-  readonly subject: string;
+  readonly source: PromptSource;
 }
 
 /** Reports whether `filePath` names a regular file. */
@@ -227,6 +225,7 @@ async function runGenerate(
 ): Promise<number> {
   const { stderr, stdout } = streams;
   const createdAt = effects.now();
+  const imageToolsVersion = effects.resolveVersion();
   const model = requireModel(options.modelId);
   const parent = options.outputDir ?? path.join(effects.cwd, DEFAULT_OUTPUT_DIR);
   const runName = formatRunName(createdAt);
@@ -238,11 +237,13 @@ async function runGenerate(
   if (options.isDryRun) {
     const record = buildRunRecord({
       createdAt,
+      imageToolsVersion,
       model,
       outcome: { failure: undefined, mfluxVersion: MFLUX_VERSION, rendered: undefined },
       request: built.request,
       runDir: path.join(parent, runName),
-      subject: options.subject,
+      spec: null,
+      subject: options.source.kind === 'subject' ? options.source.subject : null,
     });
     stdout.write(options.isJson ? serializeRecord(record) : formatDryRun(record, built.request));
     return 0;
@@ -266,7 +267,10 @@ async function runGenerate(
         );
       } else if (event.event === 'rendered') {
         const job = request.jobs[event.index];
-        if (job !== undefined) stderr.write(`rendered ${job.style}, seed ${job.seed} (${event.index + 1}/${total})\n`);
+        if (job !== undefined)
+          stderr.write(
+            `rendered ${job.style ?? LITERAL_PROMPT_LABEL}, seed ${job.seed} (${event.index + 1}/${total})\n`,
+          );
       }
     },
   });
@@ -282,6 +286,7 @@ async function runGenerate(
   const failure = outcome.ok ? undefined : { index: outcome.rendered.length, message: outcome.problem };
   const record = buildRunRecord({
     createdAt,
+    imageToolsVersion,
     model,
     outcome: {
       failure,
@@ -290,7 +295,8 @@ async function runGenerate(
     },
     request,
     runDir,
-    subject: options.subject,
+    spec: null,
+    subject: options.source.kind === 'subject' ? options.source.subject : null,
   });
   writeFileSync(path.join(runDir, RECORD_FILE), serializeRecord(record));
   if (options.isJson) stdout.write(serializeRecord(record));

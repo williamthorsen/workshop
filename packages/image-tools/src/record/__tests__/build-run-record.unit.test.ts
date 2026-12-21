@@ -43,7 +43,9 @@ describe(buildRunRecord, () => {
     expect(record).toMatchObject({
       dryRun: true,
       failure: null,
+      imageToolsVersion: '1.2.3',
       images: [{ file: 'oil-1.png' }, { file: 'noir-1.png' }],
+      spec: '/specs/fox.yaml',
     });
     expect(record.images[0]?.settings).toStrictEqual({
       guidance: 1,
@@ -78,10 +80,12 @@ function build(outcome: Parameters<typeof buildRunRecord>[0]['outcome']): Return
   if (MODEL === undefined) throw new Error('The registry lacks a model.');
   return buildRunRecord({
     createdAt: new Date('2026-11-24T12:00:00Z'),
+    imageToolsVersion: '1.2.3',
     model: MODEL,
     outcome,
     request: REQUEST,
     runDir: '/run',
+    spec: '/specs/fox.yaml',
     subject: 'a fox',
   });
 }
