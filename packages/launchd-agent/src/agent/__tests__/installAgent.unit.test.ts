@@ -125,18 +125,18 @@ describe(installAgent, () => {
     },
   );
 
-  it.each<[string, AgentCalendarTime | readonly AgentCalendarTime[]]>([
-    ['`minute` is 60', { minute: 60 }],
-    ['`hour` is 24', { hour: 24 }],
-    ['`day` is 0', { day: 0 }],
-    ['`day` is 32', { day: 32 }],
-    ['`weekday` is 8', { weekday: 8 }],
-    ['`month` is 13', { month: 13 }],
-    ['`minute` is -1', { minute: -1 }],
-    ['`hour` is 2.5', { hour: 2.5 }],
-    ['`month` is 0', [{ hour: 3 }, { month: 0 }]],
-    ['at least one time', []],
-  ])('rejects a calendar trigger whose %s without writing or loading anything', async (message, times) => {
+  it.each<[string, string, AgentCalendarTime | readonly AgentCalendarTime[]]>([
+    ['`minute` is 60', '`minute` is 60', { minute: 60 }],
+    ['`hour` is 24', '`hour` is 24', { hour: 24 }],
+    ['`day` is 0', '`day` is 0', { day: 0 }],
+    ['`day` is 32', '`day` is 32', { day: 32 }],
+    ['`weekday` is 8', '`weekday` is 8', { weekday: 8 }],
+    ['`month` is 13', '`month` is 13', { month: 13 }],
+    ['`minute` is -1', '`minute` is -1', { minute: -1 }],
+    ['`hour` is 2.5', '`hour` is 2.5', { hour: 2.5 }],
+    ['`month` is 0', '`month` is 0', [{ hour: 3 }, { month: 0 }]],
+    ['names no time', 'at least one time', []],
+  ])('rejects a calendar trigger without writing or loading anything: %s', async (_title, message, times) => {
     const spec = buildSpec({ trigger: { startCalendarInterval: times } });
 
     await expect(installAgent(spec)).rejects.toThrow(message);
