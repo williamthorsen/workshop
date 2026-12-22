@@ -126,7 +126,17 @@ const applyMoves = defineCommand({
 });
 
 const list = defineCommand({
-  summary: 'Print one absolute path per selected repo',
+  summary: 'Print a table of the selected repos',
+  description:
+    'Prints a header row, then one row per selected repo, with its name, its path as written, its visibility, its runner, its stack, and its tags, and - for a missing value. Prints nothing when no repo is selected. --json prints whole entries instead, for a script or an agent to read.',
+  examples: [
+    { description: 'List the repos cloned on this machine', command: '{invocation}' },
+    { description: 'List the repos that deploy from a live worktree', command: '{invocation} --tag live' },
+    {
+      description: 'Print the entries of the nmr repos as JSON',
+      command: '{invocation} --stack nmr --json',
+    },
+  ],
   flags: {
     clone: {
       type: 'string',
@@ -139,7 +149,7 @@ const list = defineCommand({
     localFile: LOCAL_FILE_FLAG,
     json: {
       type: 'boolean',
-      description: 'Emit whole entries under a "repos" key, with paths as written, instead of paths',
+      description: 'Emit whole entries under a "repos" key, with paths as written, instead of the table',
     },
     stack: {
       type: 'string',
@@ -283,7 +293,7 @@ const view = defineCommand({
 /** The `thor-repo` command tree. */
 export const REPO_COMMANDS = defineGroup({
   summary:
-    'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it, and report the GitHub repos that they lack',
+    'List, view, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it, and report the GitHub repos that they lack',
   commands: { add, 'apply-moves': applyMoves, list, move, portable, scan, unregistered, view },
   epilog: `Stack names: ${STACK_NAMES.join(', ')}
 
@@ -300,6 +310,8 @@ Examples:
   ${PROG} list --stack nmr --json
   ${PROG} list --clone absent
   ${PROG} list --visibility public --runner imac2
+  ${PROG} view workshop
+  ${PROG} view workshop --json
   ${PROG} scan --write --file path/to/branch-worktree/repos.yaml
   ${PROG} unregistered --json --file path/to/repos.yaml
   ${PROG} add ~/repos/example --write

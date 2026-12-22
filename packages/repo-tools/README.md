@@ -16,22 +16,36 @@ Node 24 or later is required.
 
 ## Usage
 
-Print the absolute path of every repo that deploys from a `live` worktree:
+List the repos that deploy from a `live` worktree:
 
 ```bash
 thor-repo list --tag live
 ```
 
-`list` narrows by tag (`--tag`), by stack (`--stack`), by GitHub visibility (`--visibility public|private`), and by CI runner label (`--runner`), and `--json` emits whole entries under a `repos` key with each path as written:
+`list` prints a table of the selected repos, with each path as written and `-` for a missing value, and prints nothing when it selects none:
+
+```
+NAME          PATH                      VISIBILITY  RUNNER  STACK      TAGS
+codeassembly  ~/repos/oss/codeassembly  public      -       nmr,react  live
+```
+
+`list` narrows by tag (`--tag`), by stack (`--stack`), by GitHub visibility (`--visibility public|private`), and by CI runner label (`--runner`), and `--json` emits whole entries under a `repos` key with each path as written, for a script or an agent to read:
 
 ```bash
 thor-repo list --stack nmr --json
 ```
 
-`list` prints only the repos whose clone is present on this machine. `--clone absent` lists the registered repos that this machine has not cloned, and `--clone all` lists every entry:
+`list` selects only the repos whose clone is present on this machine. `--clone absent` lists the registered repos that this machine has not cloned, and `--clone all` lists every entry:
 
 ```bash
 thor-repo list --clone absent
+```
+
+`view` prints one entry, merged across the tiers, as a line per field that it declares, with `path` and `formerPaths` expanded, and `--json` prints its fields as written:
+
+```bash
+thor-repo view workshop
+thor-repo view workshop --json
 ```
 
 `scan` reports each repo whose declared stack differs from the one that its tracked files signal, as `+name` for a missing name and `-name` for a stale one, and whose `visibility` or `runner` differs from GitHub, as `visibility=<value>`, `runner=<label>`, or `-runner`. It reads GitHub through `gh`, for every entry with a `repo`, whether or not its clone is on this machine. An entry whose clone is absent, or whose tracked files git cannot list, keeps its stack, and one whose GitHub read fails keeps its visibility and runner; `scan` reports each case, with git's or GitHub's reason, on stderr. It also warns about a public repo whose `runner` is set, since a self-hosted runner must not run a fork's pull request. `--write` rewrites the changed entries:
@@ -130,7 +144,7 @@ repos:
 Each entry of `repos` has these fields:
 
 - `name`: the repo's name on its remote.
-- `path`: the clone's location, written with a leading `~`; `list` expands it, and `list --json` leaves it as written.
+- `path`: the clone's location, written with a leading `~`; `view` expands it, and `list` and the `--json` output of both leave it as written.
 - `formerPaths`: optional, the paths from which `move` moved the clone, oldest first. `apply-moves` reads them to find a clone that another machine has not moved yet.
 - `repo`: the GitHub path, in the `owner/name` form that `gh --repo` takes; absent for a repo hosted elsewhere.
 - `prefix`: optional, asserted by hand, a short identifier by which a tool shows the repo. It is non-empty and contains neither whitespace nor a period, and no two entries declare prefixes that are equal regardless of case; every verb refuses a registry that breaks either rule.
