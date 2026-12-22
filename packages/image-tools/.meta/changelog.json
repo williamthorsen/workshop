@@ -1,5 +1,77 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds `--model qwen-image-2512`, an Apache 2.0 model that renders at 40 steps and guidance 4 and, unlike the two turbo models, applies a style's `negative_prompt`. (#1102)",
+            "hash": "017cfc0ace1627fafb2ef9a191cb212fd063daa5",
+            "entry": 1
+          },
+          {
+            "description": "Lists every model in `thor-image generate --help` with its licence, whether it applies a style's `negative_prompt`, and which model is the default. (#1102)",
+            "hash": "017cfc0ace1627fafb2ef9a191cb212fd063daa5",
+            "entry": 2
+          },
+          {
+            "description": "Records each image's guidance and steps in `run.json`, in a dry run as well, states both in the dry-run summary, and records a negative prompt only for a model that applies it. (#1102)",
+            "hash": "017cfc0ace1627fafb2ef9a191cb212fd063daa5",
+            "entry": 3
+          },
+          {
+            "description": "Adds the `--spec <file>` option to `thor-image generate`, which reads the run's subject, styles, model, size, seeds, references, and output directory from a YAML render spec, lets each flag given with it override the spec's value, and refuses a spec whose `image_tools_version` differs from the running version. (#1103)",
+            "hash": "01696d511b4221c9b25fdd4fc61387aa142e0f61",
+            "entry": 1
+          },
+          {
+            "description": "Adds the spec field `prompt`, with an optional `negative_prompt`, which renders a prompt copied from `run.json` verbatim and without a style, naming each image `prompt-<seed>.png`. (#1103)",
+            "hash": "01696d511b4221c9b25fdd4fc61387aa142e0f61",
+            "entry": 2
+          },
+          {
+            "description": "Adds the fields `imageToolsVersion` and `spec` to `run.json`, which record the image-tools version that ran and the absolute path of the spec that the run read, or `null`, and sets `style` and `subject` to `null` for an image rendered from a literal prompt. (#1103)",
+            "hash": "01696d511b4221c9b25fdd4fc61387aa142e0f61",
+            "entry": 3
+          },
+          {
+            "description": "Changes the default output directory of `thor-image generate` from `./thor-image` in the working directory to `$XDG_CACHE_HOME/thor-image/<project>`, or `~/.cache/thor-image/<project>` when `XDG_CACHE_HOME` is not an absolute path, where `<project>` is the name of the repository's main checkout, which all of its worktrees share, or of the working directory outside a repository. (#1104)",
+            "hash": "6ca441e4352049f52eec05bd4a3850bc399aebba",
+            "entry": 1
+          },
+          {
+            "description": "Adds `thor-image review <run-dir>`, which writes `review.html` into the run directory and prints its path: a page that groups the run's images by style with each style's prompt, labels each image with its style and seed, and marks each image whose file is missing, which `--json` also lists. (#1105)",
+            "hash": "4cf5127e71c468dd36f04047527467bedaf0dbf6",
+            "entry": 1
+          },
+          {
+            "description": "Adds `thor-image keep`, which copies a run's image into the `--to` directory under its own name or `--name`, writes beside it the spec from which `generate --spec` renders that image again, lists the adoption in the run's `kept.json`, and refuses to replace an existing copy or spec unless `--force` is given. (#1106)",
+            "hash": "ebec2e2331658c0e80cf8b4129ecdaf4e5ec207e",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `thor-image prune` command, which deletes the images that were not kept from each run older than `--older-than` (default `7d`), and with `--whole-runs` deletes each old run that does not contain any kept image and whose files were all written by `thor-image`. (#1107)",
+            "hash": "ed3dcf46c55981b4e9f2ecf2c07c108a352d3f6a",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `create-app-image` agent skill to `@williamthorsen/image-tools`, which a repository installs through `codeassembly sync` and which composes a prompt from an app's docs, renders candidates with `thor-image`, asks the developer to choose one, and embeds the chosen image in the app's README per the embedding standard that the skill defines. (#1109)",
+            "hash": "03908ce36408f724d734d66233e2c59bd928be58",
+            "entry": 1
+          },
+          {
+            "description": "Adds run-directory operands to `thor-image prune`, which then prunes exactly the named runs whatever their age, without scanning the output directory, and rejects `--older-than` and `--output-dir`. (#1109)",
+            "hash": "03908ce36408f724d734d66233e2c59bd928be58",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.2.1",
     "date": "2026-11-27",
     "sections": [

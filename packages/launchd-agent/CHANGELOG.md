@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.0 — 2026-12-22
+
+### 🎉 Features
+
+- Adds a `startCalendarInterval` variant to `AgentTrigger`, which takes one `AgentCalendarTime` or a list of them and which `renderPlist` writes as launchd's `StartCalendarInterval` key, so that an agent can run at set times that launchd still honors after the Mac wakes from sleep. (#1110)
+- Makes `installAgent` reject a calendar trigger that does not list any time or that sets a field outside its integer range, such as `hour` 0 to 23, before it writes the plist or loads the agent. (#1110)
+
 ## 0.3.0 — 2026-12-05
 
 ### 🎉 Features

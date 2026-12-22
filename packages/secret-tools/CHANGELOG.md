@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.1 — 2026-12-22
+
+### 🐛 Bug fixes
+
+- Fixes the issue that a SIGHUP, SIGINT, or SIGTERM sent to `thor-secret run` just after it started the command ended `thor-secret`, which left the command running and lost its exit status. (#1112)
+
 ## 0.3.0 — 2026-12-20
 
 ### 🎉 Features

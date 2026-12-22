@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.3.1",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that a SIGHUP, SIGINT, or SIGTERM sent to `thor-secret run` just after it started the command ended `thor-secret`, which left the command running and lost its exit status. (#1112)",
+            "hash": "0beed9206b01b384f2ada243d3210f07e373d382",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-20",
     "sections": [

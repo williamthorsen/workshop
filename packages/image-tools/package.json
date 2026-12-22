@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/image-tools",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": false,
   "description": "Generate images in named styles from open-weight models, review a run on a contact sheet, keep a chosen image with the spec that reproduces it, prune the images that were not kept, render coded pixel art to sprite strips, and create an app's README image through an agent skill",
   "keywords": [
