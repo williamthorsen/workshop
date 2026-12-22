@@ -16,7 +16,11 @@ const run = buildRegistryRunner({ clones: CURRENT_CLONES, github: CURRENT_GITHUB
 describe('list', () => {
   it('lists a registry of absolute paths without HOME', async () => {
     const { result } = await run(['list'], { env: {}, registry: ABSOLUTE_REGISTRY });
-    expect(result.stdout).toBe(`${FAKE_HOME}/repos/alpha\n${FAKE_HOME}/repos/beta\n${FAKE_HOME}/repos/gamma`);
+    expect(readColumn(result.stdout, 'PATH')).toStrictEqual([
+      `${FAKE_HOME}/repos/alpha`,
+      `${FAKE_HOME}/repos/beta`,
+      `${FAKE_HOME}/repos/gamma`,
+    ]);
     expect(result.status).toBe(0);
   });
 
@@ -35,17 +39,37 @@ describe('list', () => {
     expect(result.status).toBe(1);
   });
 
-  it('prints every path with ~ expanded', async () => {
+  it('prints a table of the entries, with each path as written and a dash for each missing value', async () => {
     const { result } = await run(['list']);
-    expect(result.stdout).toBe(`${FAKE_HOME}/repos/alpha\n${FAKE_HOME}/repos/beta\n${FAKE_HOME}/repos/gamma`);
+    expect(result.stdout).toBe(
+      [
+        'NAME   PATH           VISIBILITY  RUNNER  STACK         TAGS',
+        'alpha  ~/repos/alpha  private     imac2   nmr           live',
+        'beta   ~/repos/beta   private     -       -             live,vault',
+        'gamma  ~/repos/gamma  public      -       nextjs,react  -',
+      ].join('\n'),
+    );
     expect(result.status).toBe(0);
   });
 
-  it('narrows by tag and by stack, combining the two', async () => {
-    expect((await run(['list', '--tag', 'vault'])).result.stdout).toBe(`${FAKE_HOME}/repos/beta`);
-    expect((await run(['list', '--stack', 'react'])).result.stdout).toBe(`${FAKE_HOME}/repos/gamma`);
-    expect((await run(['list', '--stack', 'nmr', '--tag', 'live'])).result.stdout).toBe(`${FAKE_HOME}/repos/alpha`);
-    expect((await run(['list', '--stack', 'react', '--tag', 'live'])).result.stdout).toBe('');
+  it('pads each column to its widest cell, measured in terminal cells', async () => {
+    const registry = 'repos:\n  - name: 漢字\n    path: ~/repos/kanji\n  - name: abcdef\n    path: ~/repos/abcdef\n';
+    const { result } = await run(['list', '--clone', 'all'], { registry });
+    expect(result.stdout).toBe(
+      [
+        'NAME    PATH            VISIBILITY  RUNNER  STACK  TAGS',
+        '漢字    ~/repos/kanji   -           -       -      -',
+        'abcdef  ~/repos/abcdef  -           -       -      -',
+      ].join('\n'),
+    );
+  });
+
+  it('narrows by tag and by stack, combining the two, and prints nothing when nothing matches', async () => {
+    expect(readNames((await run(['list', '--tag', 'vault'])).result.stdout)).toStrictEqual(['beta']);
+    expect(readNames((await run(['list', '--stack', 'react'])).result.stdout)).toStrictEqual(['gamma']);
+    expect(readNames((await run(['list', '--stack', 'nmr', '--tag', 'live'])).result.stdout)).toStrictEqual(['alpha']);
+    const { result } = await run(['list', '--stack', 'react', '--tag', 'live']);
+    expect(result).toStrictEqual({ status: 0, stderr: '', stdout: '' });
   });
 
   it('emits the selected entries under a repos key, with paths and stack as written', async () => {
@@ -85,8 +109,8 @@ describe('list', () => {
   });
 
   it('narrows by visibility and by runner', async () => {
-    expect((await run(['list', '--visibility', 'public'])).result.stdout).toBe(`${FAKE_HOME}/repos/gamma`);
-    expect((await run(['list', '--runner', 'imac2'])).result.stdout).toBe(`${FAKE_HOME}/repos/alpha`);
+    expect(readNames((await run(['list', '--visibility', 'public'])).result.stdout)).toStrictEqual(['gamma']);
+    expect(readNames((await run(['list', '--runner', 'imac2'])).result.stdout)).toStrictEqual(['alpha']);
     expect((await run(['list', '--visibility', 'public', '--runner', 'imac2'])).result.stdout).toBe('');
   });
 
@@ -98,11 +122,13 @@ describe('list', () => {
 
   it('lists only the entries whose clone is present by default, and the others under --clone', async () => {
     const clones = { alpha: CURRENT_CLONES.alpha, gamma: CURRENT_CLONES.gamma };
-    expect((await run(['list'], { clones })).result.stdout).toBe(`${FAKE_HOME}/repos/alpha\n${FAKE_HOME}/repos/gamma`);
-    expect((await run(['list', '--clone', 'absent'], { clones })).result.stdout).toBe(`${FAKE_HOME}/repos/beta`);
-    expect((await run(['list', '--clone', 'all'], { clones })).result.stdout).toBe(
-      `${FAKE_HOME}/repos/alpha\n${FAKE_HOME}/repos/beta\n${FAKE_HOME}/repos/gamma`,
-    );
+    expect(readNames((await run(['list'], { clones })).result.stdout)).toStrictEqual(['alpha', 'gamma']);
+    expect(readNames((await run(['list', '--clone', 'absent'], { clones })).result.stdout)).toStrictEqual(['beta']);
+    expect(readNames((await run(['list', '--clone', 'all'], { clones })).result.stdout)).toStrictEqual([
+      'alpha',
+      'beta',
+      'gamma',
+    ]);
     const { result } = await run(['list', '--clone', 'absent', '--json'], { clones });
     expect(JSON.parse(result.stdout)).toMatchObject({ repos: [{ name: 'beta' }] });
   });
@@ -118,9 +144,9 @@ describe('list', () => {
     const { result } = await run(['list'], { registry });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('thor-repo: registry entry has no path');
-    expect((await run(['list', '--tag', 'live', '--clone', 'all'], { registry })).result.stdout).toBe(
-      `${FAKE_HOME}/repos/tagged`,
-    );
+    expect(
+      readNames((await run(['list', '--tag', 'live', '--clone', 'all'], { registry })).result.stdout),
+    ).toStrictEqual(['tagged']);
   });
 
   it('reads a missing default registry as empty', async () => {
@@ -149,9 +175,7 @@ describe('list with a local tier', () => {
   it('lists the local entries merged over the base', async () => {
     const clones = { ...CURRENT_CLONES, delta: CURRENT_CLONES.beta };
     const { result } = await run(['list', '--tag', 'live', '--clone', 'all'], { clones, localRegistry: LOCAL });
-    expect(result.stdout).toBe(
-      [`${FAKE_HOME}/repos/alpha`, `${FAKE_HOME}/mnt/beta`, `${FAKE_HOME}/repos/delta`].join('\n'),
-    );
+    expect(readColumn(result.stdout, 'PATH')).toStrictEqual(['~/repos/alpha', '~/mnt/beta', '~/repos/delta']);
     expect(result.status).toBe(0);
   });
 
@@ -167,3 +191,19 @@ describe('list with a local tier', () => {
     });
   });
 });
+
+// region | Helpers
+
+/** Returns the cells of a column of a printed table, below its header, splitting each row at runs of spaces. */
+function readColumn(table: string, header: string): string[] {
+  const [headerRow = '', ...rows] = table.split('\n');
+  const index = headerRow.split(/ {2,}/).indexOf(header);
+  return rows.map((row) => row.split(/ {2,}/)[index] ?? '');
+}
+
+/** Returns the names of the repos in a printed table. */
+function readNames(table: string): string[] {
+  return readColumn(table, 'NAME');
+}
+
+// endregion | Helpers
