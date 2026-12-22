@@ -21,6 +21,7 @@ import { runMove } from './runMove.ts';
 import { runPortableCompile } from './runPortableCompile.ts';
 import { runScan } from './runScan.ts';
 import { runUnregistered } from './runUnregistered.ts';
+import { runView } from './runView.ts';
 import { buildVerbRun, type CloneAdapters, PROG, type RepoContext, type VerbRun } from './verb-run.ts';
 
 export const GIT_ADAPTERS: CloneAdapters = {
@@ -261,11 +262,29 @@ const unregistered = defineCommand({
     runVerb(context, flags, stdout, stderr, (run) => runUnregistered(run, flags.json)),
 });
 
+const view = defineCommand({
+  summary: 'Print the registry entry of one repo',
+  description:
+    "Prints the entry named <name>, merged across the base and the local registry, as one label: value line per field that it declares, with path and formerPaths expanded. --json prints the entry's fields as written, as one object of the shape that list --json prints under repos. Exits 1 when the registry does not contain an entry named <name>, or contains more than one.",
+  operands: [{ name: 'name', description: 'The name of the registry entry to print' }],
+  examples: [
+    { description: 'Print an entry', command: '{invocation} workshop' },
+    { description: 'Print an entry as JSON', command: '{invocation} workshop --json' },
+  ],
+  flags: {
+    file: FILE_FLAG,
+    localFile: LOCAL_FILE_FLAG,
+    json: { type: 'boolean', description: "Print the entry's fields as written, as JSON" },
+  },
+  run: ({ context, flags, operands, stderr, stdout }) =>
+    runVerb(context, flags, stdout, stderr, (run) => runView(run, operands.name, { isJson: flags.json })),
+});
+
 /** The `thor-repo` command tree. */
 export const REPO_COMMANDS = defineGroup({
   summary:
     'List, scan, register, or move the repos on this machine, as recorded in ~/.config/repos.yaml and in ~/.config/repos.local.yaml merged over it, and report the GitHub repos that they lack',
-  commands: { add, 'apply-moves': applyMoves, list, move, portable, scan, unregistered },
+  commands: { add, 'apply-moves': applyMoves, list, move, portable, scan, unregistered, view },
   epilog: `Stack names: ${STACK_NAMES.join(', ')}
 
 The registry's optional exempt map names, by owner/name, each GitHub repo that stays out of the registry on purpose, with its reason, which unregistered leaves out of its report. A local exempt map is merged over the base's by repo, regardless of case.

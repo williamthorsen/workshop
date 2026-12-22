@@ -38,6 +38,7 @@ describe('REPO_COMMANDS', () => {
         'portable',
         'scan',
         'unregistered',
+        'view',
       ]);
     });
   });
@@ -58,6 +59,8 @@ describe('REPO_COMMANDS', () => {
       [['move', 'alpha']],
       [['move', 'alpha', '~/x', 'extra']],
       [['apply-moves', 'alpha']],
+      [['view']],
+      [['view', 'alpha', 'extra']],
     ])('rejects %j as a usage error', async (argv) => {
       const result = await runCaptured(argv);
       expect(result.stderr).toMatch(/^thor-repo: /);
