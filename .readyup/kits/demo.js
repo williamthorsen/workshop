@@ -1,6 +1,6 @@
 /** @noformat -- @generated. Do not edit. Compiled by rdy. */
 /* eslint-disable */
-export const __readyupVersion = "0.47.3";
+export const __readyupVersion = "0.47.4";
 
 
 // .readyup/kits/demo.ts

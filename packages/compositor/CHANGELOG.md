@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.5 — 2026-12-22
+
+### ♻️ Refactoring
+
+- Replaces numeric escapes such as `\u{1B}` in string literals with constants named for their Unicode characters, such as `ESC` and `BOX_HEAVY_HORIZONTAL`, and adds ReadyUp's `test-utils/glyphs.ts`, from which its tests import theirs. (#1114)
+
 ## 0.6.4 — 2026-11-22
 
 ### 📦 Dependencies

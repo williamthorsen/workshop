@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.2.8",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "♻️ Refactoring",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Replaces numeric escapes such as `\\u{1B}` in string literals with constants named for their Unicode characters, such as `ESC` and `BOX_HEAVY_HORIZONTAL`, and adds ReadyUp's `test-utils/glyphs.ts`, from which its tests import theirs. (#1114)",
+            "hash": "7c1c4d9b926ee6eba6dfc73933dfb85938b22bcb",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.2.7",
     "date": "2026-11-22",
     "sections": [

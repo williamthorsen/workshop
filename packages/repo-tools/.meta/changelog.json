@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.14.0",
+    "date": "2026-12-22",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `thor-repo view <name>` command, which prints the named entry, merged across the base and the local registry, as one `label: value` line per declared field with `path` and `formerPaths` expanded, prints the fields as written under `--json`, and exits 1 unless exactly one entry in the registry has that name. (#1116)",
+            "hash": "a1e961feb7939325d77e007c8a2fc0f27f3bd139",
+            "entry": 1
+          },
+          {
+            "description": "Changes `thor-repo list` to print a table with the columns NAME, PATH, VISIBILITY, RUNNER, STACK, and TAGS, showing each path as written in the registry and `-` for a missing value, in place of one absolute path per line. (#1116)",
+            "breaking": true,
+            "migration": "Replace a read of the default `thor-repo list` output with `thor-repo list --json` and take each path from `.repos[].path`, expanding its leading `~`, which `--json` leaves as written.",
+            "hash": "a1e961feb7939325d77e007c8a2fc0f27f3bd139",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.13.0",
     "date": "2026-12-13",
     "sections": [

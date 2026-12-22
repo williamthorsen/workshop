@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.14.0 — 2026-12-22
+
+### 🎉 Features
+
+- Adds the `thor-repo view <name>` command, which prints the named entry, merged across the base and the local registry, as one `label: value` line per declared field with `path` and `formerPaths` expanded, prints the fields as written under `--json`, and exits 1 unless exactly one entry in the registry has that name. (#1116)
+- 🚨 **Breaking:** Changes `thor-repo list` to print a table with the columns NAME, PATH, VISIBILITY, RUNNER, STACK, and TAGS, showing each path as written in the registry and `-` for a missing value, in place of one absolute path per line. (#1116)
+
 ## 0.13.0 — 2026-12-13
 
 ### 🎉 Features
