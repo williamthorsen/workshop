@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
+import { BOX_LIGHT_HORIZONTAL, EM_DASH, MIDDLE_DOT, VARIATION_SELECTOR_16 } from '../../test-utils/glyphs.ts';
 import { RETIRED_GLYPHS } from '../../test-utils/retiredGlyphs.ts';
 import { reportRdy } from '../reportRdy.ts';
 import { indexNaming, lineNaming, makeReport } from '../test-utils/human-report-fixtures.ts';
@@ -31,7 +32,7 @@ describe(reportRdy, () => {
       expect(lineNaming(output, 'target')).toBe(`${token} target`);
     });
 
-    it.each([...RETIRED_GLYPHS, '\u{FE0F}'])('renders no %s anywhere in the report', (retired) => {
+    it.each([...RETIRED_GLYPHS, VARIATION_SELECTOR_16])('renders no %s anywhere in the report', (retired) => {
       const output = reportRdy(
         makeReport({
           results: [
@@ -54,7 +55,7 @@ describe(reportRdy, () => {
         makeReport({ results: [makePassedResult({ name: 'target', detail: 'up to date' })] }),
       ).body;
 
-      expect(lineNaming(output, 'target')).toBe(`${PASSED} target \u{00B7} up to date`);
+      expect(lineNaming(output, 'target')).toBe(`${PASSED} target ${MIDDLE_DOT} up to date`);
     });
 
     it('separates a skip reason with a middle dot', () => {
@@ -62,7 +63,7 @@ describe(reportRdy, () => {
         makeReport({ results: [makeSkippedResult({ name: 'target', skipReason: 'n/a', detail: 'no lockfile' })] }),
       ).body;
 
-      expect(lineNaming(output, 'target')).toBe(`${SKIPPED_OPTIONAL} target \u{00B7} no lockfile`);
+      expect(lineNaming(output, 'target')).toBe(`${SKIPPED_OPTIONAL} target ${MIDDLE_DOT} no lockfile`);
     });
 
     it('brackets progress', () => {
@@ -142,7 +143,7 @@ describe(reportRdy, () => {
         }),
       ).body;
 
-      expect(lineNaming(output, 'target')).toBe(`${PASSED} target \u{00B7} all good [100%]`);
+      expect(lineNaming(output, 'target')).toBe(`${PASSED} target ${MIDDLE_DOT} all good [100%]`);
     });
 
     it('brackets a failed check id ahead of its progress', () => {
@@ -191,7 +192,7 @@ describe(reportRdy, () => {
         }),
       ).body;
 
-      expect(lineNaming(output, 'target')).toBe(`${SKIPPED_OPTIONAL} target \u{00B7} no lockfile`);
+      expect(lineNaming(output, 'target')).toBe(`${SKIPPED_OPTIONAL} target ${MIDDLE_DOT} no lockfile`);
     });
 
     it('retires the em-dash separator', () => {
@@ -199,7 +200,7 @@ describe(reportRdy, () => {
         makeReport({ results: [makePassedResult({ name: 'target', detail: 'up to date' })] }),
       ).body;
 
-      expect(output).not.toContain('\u{2014}');
+      expect(output).not.toContain(EM_DASH);
     });
   });
 
@@ -283,7 +284,7 @@ describe(reportRdy, () => {
       expect(output.split('\n').slice(0, 2)).toStrictEqual([`${FAILED_ERROR} parent`, `   ${FAILED_ERROR} child`]);
     });
 
-    it('indents a nested failure reason to that check\u{2019}s own name column', () => {
+    it('indents a nested failure reason to that check’s own name column', () => {
       const output = reportRdy(
         makeReport({
           results: [
@@ -358,7 +359,7 @@ describe(reportRdy, () => {
     it('renders no bare rule between the tree and the count line', () => {
       const output = reportRdy(makeReport({ results: [makePassedResult({ name: 'target' })] })).body;
 
-      expect(output).not.toContain('\u{2500}\u{2500}\n');
+      expect(output).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL}\n`);
     });
 
     it('closes the block with the count line, after the fix recap', () => {

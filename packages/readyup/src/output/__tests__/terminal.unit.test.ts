@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
 import type { WriteResult } from '../../portable/writeFileWithCheck.ts';
+import { BOX_LIGHT_HORIZONTAL, MIDDLE_DOT, VARIATION_SELECTOR_16, WARNING_SIGN } from '../../test-utils/glyphs.ts';
 import { printStep, reportWriteResult } from '../terminal.ts';
 
 const SKIPPED = richFormatter.tokens.skippedOptional.text;
@@ -19,7 +20,7 @@ describe(printStep, () => {
 
     printStep('Scaffolding config');
 
-    expect(silent.info).toHaveBeenCalledWith('\n\u{2500}\u{2500} Scaffolding config');
+    expect(silent.info).toHaveBeenCalledWith(`\n${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Scaffolding config`);
   });
 
   it('omits the arrow-prefixed step grammar', () => {
@@ -33,10 +34,10 @@ describe(printStep, () => {
 
 describe(reportWriteResult, () => {
   describe.each([
-    ['created', { outcome: 'created' as const }, `${WRITTEN} ${PATH} \u{00B7} created`],
-    ['overwrote', { outcome: 'overwritten' as const }, `${WRITTEN} ${PATH} \u{00B7} overwrote`],
-    ['up to date', { outcome: 'up-to-date' as const }, `${SKIPPED} ${PATH} \u{00B7} up to date`],
-    ['already exists', { outcome: 'skipped' as const }, `${SKIPPED} ${PATH} \u{00B7} already exists`],
+    ['created', { outcome: 'created' as const }, `${WRITTEN} ${PATH} ${MIDDLE_DOT} created`],
+    ['overwrote', { outcome: 'overwritten' as const }, `${WRITTEN} ${PATH} ${MIDDLE_DOT} overwrote`],
+    ['up to date', { outcome: 'up-to-date' as const }, `${SKIPPED} ${PATH} ${MIDDLE_DOT} up to date`],
+    ['already exists', { outcome: 'skipped' as const }, `${SKIPPED} ${PATH} ${MIDDLE_DOT} already exists`],
   ])('%s', (_case, overrides, expected) => {
     it('renders the ratified token with the outcome as inline detail', () => {
       using silent = silenceConsole(['error', 'info']);
@@ -64,7 +65,7 @@ describe(reportWriteResult, () => {
 
       reportWriteResult(makeResult(overrides), true);
 
-      expect(silent.info).toHaveBeenCalledWith(`${WRITTEN} ${PATH} \u{00B7} ${expected}`);
+      expect(silent.info).toHaveBeenCalledWith(`${WRITTEN} ${PATH} ${MIDDLE_DOT} ${expected}`);
     });
   });
 
@@ -84,7 +85,7 @@ describe(reportWriteResult, () => {
 
       reportWriteResult(result, false);
 
-      expect(silent.info).not.toHaveBeenCalledWith(expect.stringContaining(`${PATH} \u{00B7}`));
+      expect(silent.info).not.toHaveBeenCalledWith(expect.stringContaining(`${PATH} ${MIDDLE_DOT}`));
     });
   });
 
@@ -114,7 +115,7 @@ describe(reportWriteResult, () => {
     });
   });
 
-  it.each(['\u{26A0}', '\u{FE0F}'])('renders no %s for any outcome', (retired) => {
+  it.each([WARNING_SIGN, VARIATION_SELECTOR_16])('renders no %s for any outcome', (retired) => {
     using silent = silenceConsole(['error', 'info']);
 
     const outcomes: WriteResult[] = [

@@ -2,6 +2,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { kitLoadError } from '../../errors/RdyError.ts';
 import type { KitProvenance } from '../../kits/KitProvenance.ts';
+import {
+  BOX_HEAVY_HORIZONTAL,
+  BOX_LIGHT_HORIZONTAL,
+  CLIPBOARD,
+  FILE_FOLDER,
+  GLOBE_WITH_MERIDIANS,
+  NOTEBOOK,
+  PACKAGE,
+} from '../../test-utils/glyphs.ts';
 import { runHumanMode } from '../runHumanMode.ts';
 import { createRunFakes, type RunFakes } from '../test-utils/createRunFakes.ts';
 import { buildSingleKitEntry, makeKit } from '../test-utils/kit-fixtures.ts';
@@ -32,8 +41,8 @@ describe(runHumanMode, () => {
 
     const { stdout: allOutput } = await runHuman(buildSingleKitEntry(), {}, fakes);
 
-    expect(allOutput).toContain('\u{2501}\u{2501} \u{1F4CB} deploy');
-    expect(allOutput).toContain('\u{2501}\u{2501} \u{1F4CB} infra');
+    expect(allOutput).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${CLIPBOARD} deploy`);
+    expect(allOutput).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${CLIPBOARD} infra`);
   });
 
   // One blank separates blocks of the same kit, and the summary that tallies them is separated the same way.
@@ -45,7 +54,7 @@ describe(runHumanMode, () => {
     const { stdout: allOutput } = await runHuman(buildSingleKitEntry(), {}, fakes);
 
     expect(allOutput).not.toContain(WIDER_GAP);
-    expect(allOutput).toContain(`${BLOCK_GAP}\u{2501}\u{2501} \u{1F4CB} infra`);
+    expect(allOutput).toContain(`${BLOCK_GAP}${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${CLIPBOARD} infra`);
     expect(allOutput).toContain(`${BLOCK_GAP}combined summary`);
   });
 
@@ -58,8 +67,8 @@ describe(runHumanMode, () => {
 
     const { stdout: allOutput } = await runHuman(buildSingleKitEntry(['deploy']), {}, fakes);
 
-    expect(allOutput).not.toContain('\u{2501}\u{2501}');
-    expect(allOutput).not.toContain('\u{2500}\u{2500} ');
+    expect(allOutput).not.toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL}`);
+    expect(allOutput).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} `);
     expect(allOutput.startsWith('\n')).toBe(false);
   });
 
@@ -79,8 +88,8 @@ describe(runHumanMode, () => {
       fakes,
     );
 
-    expect(allOutput).toContain('\u{2501}\u{2501} \u{1F4D3} kit1');
-    expect(allOutput).toContain('\u{2501}\u{2501} \u{1F4D3} kit2');
+    expect(allOutput).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${NOTEBOOK} kit1`);
+    expect(allOutput).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${NOTEBOOK} kit2`);
   });
 
   describe('provenance in the block heading', () => {
@@ -101,7 +110,7 @@ describe(runHumanMode, () => {
 
     it('names a remote kit by the source from which it was fetched', async () => {
       await expect(captureBlockHeading({ kind: 'remote', label: 'github:org/repo@main' })).resolves.toContain(
-        '\u{1F310} github:org/repo@main / \u{1F4D3} deploy',
+        `${GLOBE_WITH_MERIDIANS} github:org/repo@main / ${NOTEBOOK} deploy`,
       );
     });
 
@@ -115,13 +124,13 @@ describe(runHumanMode, () => {
         source: 'github:org/repo',
       });
 
-      await expect(heading).resolves.toContain('\u{1F310} github:org/repo@main / \u{1F4D3} deploy');
+      await expect(heading).resolves.toContain(`${GLOBE_WITH_MERIDIANS} github:org/repo@main / ${NOTEBOOK} deploy`);
     });
 
     it('names a kit resolved from another directory by that directory', async () => {
       await expect(
         captureBlockHeading({ kind: 'directory', label: '../sibling-repo/.readyup/kits' }),
-      ).resolves.toContain('\u{1F4C1} ../sibling-repo/.readyup/kits / \u{1F4D3} deploy');
+      ).resolves.toContain(`${FILE_FOLDER} ../sibling-repo/.readyup/kits / ${NOTEBOOK} deploy`);
     });
 
     // The label is what `path.dirname` yields for a bare filename, and the only form emitted by the producer
@@ -129,14 +138,14 @@ describe(runHumanMode, () => {
     it('names no directory for a kit resolved from the working directory', async () => {
       const allOutput = await captureBlockHeading({ kind: 'directory', label: '.' });
 
-      expect(allOutput).not.toContain('\u{1F4C1}');
-      expect(allOutput).not.toContain('\u{1F4D3} deploy');
+      expect(allOutput).not.toContain(FILE_FOLDER);
+      expect(allOutput).not.toContain(`${NOTEBOOK} deploy`);
     });
 
     it('names a package kit by its package and version', async () => {
       await expect(
         captureBlockHeading({ kind: 'package', packageName: '@acme/kits', version: '2.1.0', source: 'npm:@acme/kits' }),
-      ).resolves.toContain('\u{1F4E6} @acme/kits@2.1.0 / \u{1F4D3} deploy');
+      ).resolves.toContain(`${PACKAGE} @acme/kits@2.1.0 / ${NOTEBOOK} deploy`);
     });
 
     it('names a package kit by its package alone when it declares no version', async () => {
@@ -147,7 +156,7 @@ describe(runHumanMode, () => {
         source: 'npm:@acme/kits',
       });
 
-      expect(allOutput).toContain('\u{1F4E6} @acme/kits / \u{1F4D3} deploy');
+      expect(allOutput).toContain(`${PACKAGE} @acme/kits / ${NOTEBOOK} deploy`);
       expect(allOutput).not.toContain('@acme/kits@');
     });
   });
@@ -170,8 +179,8 @@ describe(runHumanMode, () => {
       fakes,
     );
 
-    expect(allOutput.startsWith('\u{2501}\u{2501} \u{1F4D3} kit1')).toBe(true);
-    expect(allOutput).toContain(`${BLOCK_GAP}\u{2501}\u{2501} \u{1F4D3} kit2`);
+    expect(allOutput.startsWith(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${NOTEBOOK} kit1`)).toBe(true);
+    expect(allOutput).toContain(`${BLOCK_GAP}${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${NOTEBOOK} kit2`);
     expect(allOutput).not.toContain(WIDER_GAP);
   });
 

@@ -24,7 +24,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/eslint-plugin": "1.6.28",
-    "@williamthorsen/eslint-config-typescript": "23.2.1",
+    "@williamthorsen/eslint-config-typescript": "23.3.0",
     "@williamthorsen/nmr": "catalog:",
     "@williamthorsen/release-kit": "18.7.5",
     "@williamthorsen/strict-lint": "16.1.0",

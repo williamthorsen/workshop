@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it as baseIt, vi } from 'vitest';
 import { ReportSchema } from '../../schemas/reportSchema.ts';
 import { type ConfiguredSource, parseConfiguredSource } from '../../sources/parseConfiguredSource.ts';
 import { createUncachedRemoteContext } from '../../test-utils/createUncachedRemoteContext.ts';
+import { BOX_HEAVY_HORIZONTAL, CHECK_MARK_BUTTON, NOTEBOOK, PACKAGE } from '../../test-utils/glyphs.ts';
 import type { ResolvedKitEntry } from '../ResolvedKitEntry.ts';
 import { resolveKitSources } from '../resolveKitSources.ts';
 import { runCommand } from '../runCommand.ts';
@@ -198,7 +199,7 @@ describe('--sources run path wiring', () => {
 
     const { stdout } = await run({ kitEntries: entries, isJson: false });
 
-    expect(stdout).toContain('\u{1F4E6} @acme/kits@2.1.0 / \u{1F4D3} default');
+    expect(stdout).toContain(`${PACKAGE} @acme/kits@2.1.0 / ${NOTEBOOK} default`);
   });
 
   // The defect reported by #238: Every package kit here runs one checklist, so the run tallied nothing at all.
@@ -240,7 +241,7 @@ describe('--sources run path wiring', () => {
 
     expect(headings).toStrictEqual(['@acme/kits@2.1.0 / default', 'plain-kit@1.0.0 / default']);
     for (const heading of headings) {
-      expect(stdout).toContain(`\u{2705} ${heading}`);
+      expect(stdout).toContain(`${CHECK_MARK_BUTTON} ${heading}`);
     }
   });
 
@@ -260,7 +261,7 @@ describe('--sources run path wiring', () => {
     });
 
     const { stdout } = await run({ kitEntries: entries, isJson: false });
-    const table = stdout.split('\u{2501}\u{2501} Summary\n', 2)[1] ?? '';
+    const table = stdout.split(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} Summary\n`, 2)[1] ?? '';
 
     expect(table).toContain('@acme/kits@2.1.0 / default');
     expect(table).toContain('plain-kit@1.0.0 / default');

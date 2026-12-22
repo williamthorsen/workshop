@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
 import type { SourceGroup } from '../../sources/collectSourceGroups.ts';
+import { MIDDLE_DOT } from '../../test-utils/glyphs.ts';
 import { formatConsumerView, formatManifestView, formatOwnerView, formatSourcesView } from '../formatList.ts';
 import { formatRecursiveSourcesView, formatRecursiveView } from '../recursive-views.ts';
 import { buildGroup, buildKit, buildProjectSources } from '../test-utils/source-group-fixtures.ts';
@@ -30,7 +31,7 @@ const RECORDED_KIT_LINES = [
 ];
 
 describe('check names', () => {
-  it('nests each checklist\u{2019}s check names beneath it under shouldShowChecks', () => {
+  it('nests each checklist’s check names beneath it under shouldShowChecks', () => {
     const lines = formatOwnerView({ internalKits: [], compiledKits: [RECORDED_KIT], shouldShowChecks: true }).split(
       '\n',
     );
@@ -53,7 +54,7 @@ describe('check names', () => {
     });
 
     expect(result).toContain(
-      `${COMPILED} legacy \u{00B7} Older kit (checks not recorded; recompile to record them)\n   ${CHECKLIST} setup`,
+      `${COMPILED} legacy ${MIDDLE_DOT} Older kit (checks not recorded; recompile to record them)\n   ${CHECKLIST} setup`,
     );
   });
 
@@ -64,7 +65,7 @@ describe('check names', () => {
       shouldShowChecks: true,
     });
 
-    expect(result).toContain(`${COMPILED} legacy \u{00B7} (checks not recorded; recompile to record them)`);
+    expect(result).toContain(`${COMPILED} legacy ${MIDDLE_DOT} (checks not recorded; recompile to record them)`);
   });
 
   it('does not note a kit that records no checklists', () => {

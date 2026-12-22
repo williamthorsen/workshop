@@ -1,5 +1,7 @@
 import type { JsonPathSpec } from '../json-projection/extractJsonPaths.ts';
 
+const NUL = '\u{0}';
+
 /**
  * One file read by a compile, as recorded while the compile ran.
  *
@@ -20,5 +22,5 @@ export type CompiledInput =
  * content from it.
  */
 export function identifyInput(kind: CompiledInput['kind'], filePath: string): string {
-  return `${kind}\u{0}${filePath}`;
+  return `${kind}${NUL}${filePath}`;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
+import { BOX_LIGHT_HORIZONTAL } from '../../test-utils/glyphs.ts';
 import { formatConsumerView, formatEmpty, formatOwnerView } from '../formatList.ts';
 
 const COMPILED = richFormatter.tokens.kit.text;
@@ -17,8 +18,8 @@ describe(formatOwnerView, () => {
       compiledKits: [],
     });
 
-    expect(result).toContain('\u{2500}\u{2500} Uncompiled');
-    expect(result).not.toContain('\u{2500}\u{2500} Compiled');
+    expect(result).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
+    expect(result).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
     expect(result).toContain('deploy');
   });
 
@@ -51,7 +52,9 @@ describe(formatOwnerView, () => {
       compiledKits: [],
     });
 
-    expect(result.indexOf('\u{2500}\u{2500} Uncompiled')).toBeLessThan(result.indexOf('\u{2500}\u{2500} Internal'));
+    expect(result.indexOf(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`)).toBeLessThan(
+      result.indexOf(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Internal`),
+    );
     expect(findSectionCommand(result, 'Uncompiled')).not.toContain('--internal');
     expect(findSectionCommand(result, 'Internal')).toContain('--internal');
   });
@@ -62,9 +65,9 @@ describe(formatOwnerView, () => {
       compiledKits: [{ name: 'deploy' }],
     });
 
-    expect(result).not.toContain('\u{2500}\u{2500} Uncompiled');
-    expect(result).not.toContain('\u{2500}\u{2500} Internal');
-    expect(result).toContain('\u{2500}\u{2500} Compiled');
+    expect(result).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
+    expect(result).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Internal`);
+    expect(result).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
     expect(result).toContain('deploy');
   });
 
@@ -76,7 +79,7 @@ describe(formatOwnerView, () => {
     });
     const lines = result.split('\n');
 
-    expect(lines[0]).toBe('\u{2500}\u{2500} Uncompiled');
+    expect(lines[0]).toBe(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
     expect(lines[1]).toBe('   To run: rdy run --jit <kit>[:<checklist>,...]');
     expect(lines[2]).toBe(`${INTERNAL} deploy`);
   });
@@ -89,7 +92,7 @@ describe(formatOwnerView, () => {
       compiledKits: [{ name: 'monitor' }],
     }).split('\n');
     const titleIndexes = lines
-      .map((line, index) => (line.startsWith('\u{2500}\u{2500} ') ? index : -1))
+      .map((line, index) => (line.startsWith(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} `) ? index : -1))
       .filter((index) => index !== -1);
 
     expect(titleIndexes).toStrictEqual([0, 4]);
@@ -191,7 +194,7 @@ describe(formatOwnerView, () => {
     );
   });
 
-  it('nests each compiled kit\u{2019}s checklists beneath it, in the order given', () => {
+  it('nests each compiled kit’s checklists beneath it, in the order given', () => {
     const lines = formatOwnerView({
       internalKits: [],
       compiledKits: [{ name: 'deploy', checklists: ['release', 'build'] }, { name: 'monitor' }],
@@ -205,7 +208,7 @@ describe(formatOwnerView, () => {
     ]);
   });
 
-  it('nests a package kit\u{2019}s checklists beneath its label', () => {
+  it('nests a package kit’s checklists beneath its label', () => {
     const lines = formatOwnerView({
       internalKits: [],
       compiledKits: [],
@@ -247,8 +250,8 @@ describe(formatOwnerView, () => {
       compiledKits: [{ name: 'deploy' }],
     });
 
-    expect(result).toContain('\u{2500}\u{2500} Uncompiled');
-    expect(result).toContain('\u{2500}\u{2500} Compiled');
+    expect(result).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
+    expect(result).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
   });
 });
 
@@ -296,7 +299,7 @@ describe(formatConsumerView, () => {
     expect(result).not.toContain('[<kit>[:<checklist>,...]]');
   });
 
-  it('nests each kit\u{2019}s checklists beneath it', () => {
+  it('nests each kit’s checklists beneath it', () => {
     const result = formatConsumerView({
       compiledKits: [{ name: 'deploy', checklists: ['build', 'release'] }],
       fromArg: '.',
@@ -378,7 +381,7 @@ describe(formatEmpty, () => {
  */
 function findSectionCommand(output: string, title: string): string | undefined {
   const lines = output.split('\n');
-  const titleIndex = lines.indexOf(`\u{2500}\u{2500} ${title}`);
+  const titleIndex = lines.indexOf(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} ${title}`);
   return titleIndex === -1 ? undefined : lines[titleIndex + 1];
 }
 

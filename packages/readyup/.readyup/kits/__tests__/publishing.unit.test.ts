@@ -21,6 +21,8 @@ import {
   writeReadme,
 } from '../test-utils/project-fixture.ts';
 
+const GRINNING_FACE = '\u{1F600}';
+
 /** Bundle reaching for a package that only the publishing project has installed. */
 const LEAKY_BUNDLE = 'import picomatch from "picomatch";\nexport default { checklists: [] };\n';
 
@@ -222,7 +224,7 @@ describe('publishing kit', () => {
         using _cwd = pointCwdAt(temp.dir, { chdir: true });
 
         writePublishablePackage(temp.dir);
-        writeReadme(temp.dir, '\u{1F600}'.repeat(README_CODE_POINT_LIMIT - 1));
+        writeReadme(temp.dir, GRINNING_FACE.repeat(README_CODE_POINT_LIMIT - 1));
 
         const results = await runPackaging();
 

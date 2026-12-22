@@ -4,6 +4,7 @@ import { makeFixture } from '@williamthorsen/toolbelt.vitest';
 import { describe, expect, it as baseIt, onTestFinished, vi } from 'vitest';
 
 import { plainFormatter, richFormatter } from '../../layout/formatter.ts';
+import { ESC } from '../../test-utils/glyphs.ts';
 import { hashBytes } from '../../verify/targetHash.ts';
 import { STYLE_ENV_VAR } from '../route.ts';
 import { routeCli } from '../test-utils/routeCli.ts';
@@ -93,7 +94,7 @@ describe('route.ts', () => {
       expect(stdout).toContain(`${PLAIN_PASS}  passing`);
     });
 
-    it('leaves --help showing the top-level help rather than the run subcommand\u{2019}s', async () => {
+    it('leaves --help showing the top-level help rather than the run subcommand’s', async () => {
       const { stdout } = await route(['--style', 'plain', '--help']);
 
       expect(stdout).toContain('rdy <command> [options]');
@@ -219,7 +220,7 @@ describe('route.ts', () => {
 
   describe('colour', () => {
     /** Matches the start of an SGR escape sequence. */
-    const ESCAPE = '\u{1B}[';
+    const ESCAPE = `${ESC}[`;
 
     const RUN = ['run', 'passing', '--style', 'rich'];
 

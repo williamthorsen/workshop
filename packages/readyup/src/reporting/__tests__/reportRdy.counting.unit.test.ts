@@ -189,7 +189,7 @@ describe(selectVisibleResults, () => {
     expect(visible.map((r) => r.name)).toStrictEqual(['later']);
   });
 
-  it('leaves the caller\u{2019}s list unmodified', () => {
+  it('leaves the caller’s list unmodified', () => {
     const results = [
       makePassedResult({ name: 'parent', severity: 'recommend', depth: 0 }),
       makeFailedResult({ name: 'child', severity: 'error', depth: 1 }),

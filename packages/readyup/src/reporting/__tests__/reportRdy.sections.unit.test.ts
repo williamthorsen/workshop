@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
+import { BOX_LIGHT_HORIZONTAL } from '../../test-utils/glyphs.ts';
 import { renderReportSections, reportRdy } from '../reportRdy.ts';
 import { makeReport } from '../test-utils/human-report-fixtures.ts';
 import { makeFailedResult, makePassedResult, makeSkippedResult } from '../test-utils/result-fixtures.ts';
@@ -34,7 +35,11 @@ describe(renderReportSections, () => {
   it('keeps the fix recap apart from the results', () => {
     const { results, fixes } = renderReportSections(report);
 
-    expect(fixes).toStrictEqual(['\u{2500}\u{2500} Fixes', `${FAILED_ERROR} broken`, `   ${FIX} Run the build`]);
+    expect(fixes).toStrictEqual([
+      `${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Fixes`,
+      `${FAILED_ERROR} broken`,
+      `   ${FIX} Run the build`,
+    ]);
     expect(results.flatMap(({ lines }) => lines).join('\n')).not.toContain(FIX);
   });
 

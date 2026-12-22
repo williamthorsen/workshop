@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { parseTrustListing, stripTerminalControls } from '../parseTrustListing.ts';
 
+const BEL = '\u{7}';
+const ESC = '\u{1B}';
+// The braces are npm's own text, which lint reports as a mistyped interpolation inside a template literal.
+const OPEN_URL_NOTICE = 'Open the URL {to} continue';
+
 const GITHUB_ENTRY = {
   id: 'trust-1',
   type: 'github',
@@ -16,7 +21,7 @@ describe(parseTrustListing, () => {
     const transcript = [
       '^D\b\b',
       toRecorded({ title: 'Authenticate your account at', url: 'https://www.npmjs.com/auth/cli/abc' }),
-      '\u{1B}[33mnpm\u{1B}[39m \u{1B}[94mnotice\u{1B}[39m Open the URL {to} continue\r\n',
+      `${ESC}[33mnpm${ESC}[39m ${ESC}[94mnotice${ESC}[39m ${OPEN_URL_NOTICE}\r\n`,
       '123456\r\n',
       toRecorded(GITHUB_ENTRY),
       toRecorded({ ...GITHUB_ENTRY, id: 'trust-2', repository: 'owner/other', environment: undefined }),
@@ -76,7 +81,7 @@ describe(parseTrustListing, () => {
 
 describe(stripTerminalControls, () => {
   it('removes escape sequences and carriage returns, keeping newlines', () => {
-    expect(stripTerminalControls('\u{1B}]0;title\u{7}a\u{1B}[1;31mb\u{1B}[0m\r\nc\b')).toBe('ab\nc');
+    expect(stripTerminalControls(`${ESC}]0;title${BEL}a${ESC}[1;31mb${ESC}[0m\r\nc\b`)).toBe('ab\nc');
   });
 });
 

@@ -48,7 +48,7 @@ describe('JSON payload schemas', () => {
       expect(ListOutputSchema.parse(recursiveListPayload).schemaVersion).toBe(2);
     });
 
-    it('keeps a kit\u{2019}s project apart from the package that published it', () => {
+    it('keeps a kit’s project apart from the package that published it', () => {
       const parsed = ListOutputSchema.parse(recursiveListPayload);
 
       expect(parsed.kits[1]?.project).toBe('packages/ui');

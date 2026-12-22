@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { BOX_HEAVY_HORIZONTAL, BOX_LIGHT_HORIZONTAL, EM_DASH, ESC, MIDDLE_DOT } from '../../test-utils/glyphs.ts';
 import { plainFormatter, richColorFormatter, richFormatter, TOKEN_NAMES, type TokenName } from '../formatter.ts';
 import { createLayoutEngine, resolveWorstToken, type SummaryRow } from '../layoutEngine.ts';
 import { stripEscapes } from '../test-utils/stripEscapes.ts';
@@ -25,7 +26,7 @@ describe('formatCheckLine', () => {
   it('separates an inline detail with a middle dot', () => {
     const line = engine.formatCheckLine({ token: 'passed', name: 'lockfile', detail: 'up to date' });
 
-    expect(line).toBe(`${PASSED} lockfile \u{00B7} up to date`);
+    expect(line).toBe(`${PASSED} lockfile ${MIDDLE_DOT} up to date`);
   });
 
   it('brackets progress rather than using a second separator for it', () => {
@@ -53,14 +54,14 @@ describe('formatCheckLine', () => {
       progress: '70%',
     });
 
-    expect(line).toBe(`${FAILED_ERROR} suite \u{00B7} three specs failed [70%]`);
+    expect(line).toBe(`${FAILED_ERROR} suite ${MIDDLE_DOT} three specs failed [70%]`);
     expect(line.match(/\u{00B7}/gu)).toHaveLength(1);
   });
 
   it('omits the em dash replaced by the middle dot', () => {
     const line = engine.formatCheckLine({ token: 'passed', name: 'lockfile', detail: 'up to date' });
 
-    expect(line).not.toContain('\u{2014}');
+    expect(line).not.toContain(EM_DASH);
   });
 
   describe('duration', () => {
@@ -93,7 +94,7 @@ describe('formatCheckLine', () => {
         durationMs: 250,
       });
 
-      expect(line).toBe(`${PASSED} suite \u{00B7} all green [100%] (250ms)`);
+      expect(line).toBe(`${PASSED} suite ${MIDDLE_DOT} all green [100%] (250ms)`);
     });
   });
 
@@ -162,11 +163,11 @@ describe('formatReasonBlock', () => {
 
 describe('formatHeading', () => {
   it('renders a kit heading behind the heavier rule', () => {
-    expect(engine.formatHeading('deploy', 'kit')).toBe('\u{2501}\u{2501} deploy');
+    expect(engine.formatHeading('deploy', 'kit')).toBe(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} deploy`);
   });
 
   it('weights a section heading lighter than a kit heading', () => {
-    expect(engine.formatHeading('build', 'section')).toBe('\u{2500}\u{2500} build');
+    expect(engine.formatHeading('build', 'section')).toBe(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} build`);
   });
 
   // Separation belongs to whoever emits the sequence, so two adjacent headings cannot each contribute one.
@@ -183,7 +184,7 @@ describe('formatHeading', () => {
 
   it('renders detail behind the separator', () => {
     expect(engine.formatHeading('deploy', 'kit', 'not configured')).toBe(
-      '\u{2501}\u{2501} deploy \u{00B7} not configured',
+      `${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} deploy ${MIDDLE_DOT} not configured`,
     );
   });
 
@@ -195,7 +196,7 @@ describe('formatHeading', () => {
   });
 
   it('renders no separator without detail', () => {
-    expect(engine.formatHeading('deploy', 'kit')).toBe('\u{2501}\u{2501} deploy');
+    expect(engine.formatHeading('deploy', 'kit')).toBe(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} deploy`);
   });
 });
 
@@ -210,11 +211,15 @@ describe('formatBreadcrumb', () => {
       'kit',
     );
 
-    expect(rendered).toBe('\u{2501}\u{2501} 📦 @acme/release-kit@2.1.0 / 📓 npm-auto-publish / 📋 repo');
+    expect(rendered).toBe(
+      `${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} 📦 @acme/release-kit@2.1.0 / 📓 npm-auto-publish / 📋 repo`,
+    );
   });
 
   it('renders a lone segment without a separator', () => {
-    expect(engine.formatBreadcrumb([{ role: 'checklist', text: 'repo' }], 'kit')).toBe('\u{2501}\u{2501} 📋 repo');
+    expect(engine.formatBreadcrumb([{ role: 'checklist', text: 'repo' }], 'kit')).toBe(
+      `${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} 📋 repo`,
+    );
   });
 
   // The spacing is the only segment boundary offered by a glyphless style, and segment texts contain slashes
@@ -239,7 +244,9 @@ describe('formatBreadcrumb', () => {
       'not configured',
     );
 
-    expect(rendered).toBe('\u{2501}\u{2501} 📦 @acme/kits@3.1.0 \u{00B7} not configured');
+    expect(rendered).toBe(
+      `${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} 📦 @acme/kits@3.1.0 ${MIDDLE_DOT} not configured`,
+    );
   });
 });
 
@@ -338,7 +345,7 @@ describe('in colour', () => {
     const line = colorEngine.formatCountLine(makeCounts({ errors: 1, passed: 2, worstSeverity: 'error' }), 300);
 
     expect(line).toBe(
-      `${FAILED_ERROR} Total: \u{1B}[1m\u{1B}[31m1 error\u{1B}[39m\u{1B}[22m, \u{1B}[1m\u{1B}[32m2 passed\u{1B}[39m\u{1B}[22m (300ms)`,
+      `${FAILED_ERROR} Total: ${ESC}[1m${ESC}[31m1 error${ESC}[39m${ESC}[22m, ${ESC}[1m${ESC}[32m2 passed${ESC}[39m${ESC}[22m (300ms)`,
     );
   });
 
@@ -347,7 +354,9 @@ describe('in colour', () => {
   });
 
   it('dims the rule of a section heading and leaves its name unpainted', () => {
-    expect(colorEngine.formatHeading('Fixes', 'section')).toBe('\u{1B}[2m\u{2500}\u{2500}\u{1B}[22m Fixes');
+    expect(colorEngine.formatHeading('Fixes', 'section')).toBe(
+      `${ESC}[2m${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL}${ESC}[22m Fixes`,
+    );
   });
 
   it('leaves a kit heading unpainted', () => {

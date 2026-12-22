@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { ESC } from '../../test-utils/glyphs.ts';
 import { getColor, getLayout, setColor, setStyle } from '../engine.ts';
 import { makeCounts } from '../test-utils/summary-fixtures.ts';
 
 /** Matches the start of an SGR escape sequence. */
-const ESCAPE = '\u{1B}[';
+const ESCAPE = `${ESC}[`;
 
 const COUNTS = makeCounts({ passed: 1 });
 

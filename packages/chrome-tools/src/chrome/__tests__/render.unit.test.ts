@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { describeProfileCount, formatCommandLine, stringifyJson } from '../render.ts';
 
+const SOH = '\u{1}';
+
 describe(stringifyJson, () => {
   it('escapes control characters as the bash renderer did', () => {
-    expect(stringifyJson({ value: 'a\nb\rc\td\be\ff\u{1}"\\' })).toBe(
+    expect(stringifyJson({ value: `a\nb\rc\td\be\ff${SOH}"\\` })).toBe(
       String.raw`{"value":"a\nb\rc\td\u0008e\u000cf\u0001\"\\"}`,
     );
   });

@@ -43,6 +43,7 @@ vi.mock(import('../../remote/resolveGitHubToken.ts'), () => ({
 vi.stubGlobal('fetch', mockFetch);
 
 import { RdyError } from '../../errors/RdyError.ts';
+import { MIDDLE_DOT } from '../../test-utils/glyphs.ts';
 import { mockResponse } from '../../test-utils/mockResponse.ts';
 import { listCommand } from '../listCommand.ts';
 
@@ -150,7 +151,7 @@ describe(listCommand, () => {
     expect(stdout).toContain(
       'Manifest: https://raw.githubusercontent.com/williamthorsen/workshop/main/.readyup/manifest.json',
     );
-    expect(stdout).toContain('default \u{00B7} General project health checks');
+    expect(stdout).toContain(`default ${MIDDLE_DOT} General project health checks`);
     expect(stdout).toContain('deploy');
   });
 
@@ -412,7 +413,7 @@ describe(listCommand, () => {
     expect(stdout).toContain(
       'Manifest: https://api.bitbucket.org/2.0/repositories/tutorials/markdowndemo/src/main/.readyup/manifest.json',
     );
-    expect(stdout).toContain('default \u{00B7} General project health checks');
+    expect(stdout).toContain(`default ${MIDDLE_DOT} General project health checks`);
     expect(stdout).toContain('deploy');
   });
 

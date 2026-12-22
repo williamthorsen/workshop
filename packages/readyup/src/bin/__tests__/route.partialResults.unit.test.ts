@@ -3,6 +3,7 @@ import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { makeFixture } from '@williamthorsen/toolbelt.vitest';
 import { describe, expect, it as baseIt } from 'vitest';
 
+import { BOX_HEAVY_HORIZONTAL, NOTEBOOK } from '../../test-utils/glyphs.ts';
 import { routeCli } from '../test-utils/routeCli.ts';
 
 /** A kit whose single check passes. */
@@ -86,8 +87,8 @@ describe('partial results when a kit fails after dispatch', () => {
     it('heads every requested kit on stdout, including one that never ran', async () => {
       const { stdout } = await routeCli(['passing', 'absent', '--style', 'rich']);
 
-      expect(stdout).toContain('\u{2501}\u{2501} \u{1F4D3} passing');
-      expect(stdout).toContain('\u{2501}\u{2501} \u{1F4D3} absent');
+      expect(stdout).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${NOTEBOOK} passing`);
+      expect(stdout).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${NOTEBOOK} absent`);
     });
 
     it('keeps the failure off stdout, where a failed check would appear', async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RdyResult } from '../../kits/types.ts';
 import { richFormatter } from '../../layout/formatter.ts';
+import { MIDDLE_DOT } from '../../test-utils/glyphs.ts';
 import { reportRdy } from '../reportRdy.ts';
 import { lineNaming, makeReport } from '../test-utils/human-report-fixtures.ts';
 import { makeFailedResult, makePassedResult, makeSkippedResult } from '../test-utils/result-fixtures.ts';
@@ -183,7 +184,7 @@ describe(reportRdy, () => {
         }),
       ).body;
 
-      expect(lineNaming(output, 'quiet-optional')).toBe(`${SKIPPED_OPTIONAL} quiet-optional \u{00B7} no target`);
+      expect(lineNaming(output, 'quiet-optional')).toBe(`${SKIPPED_OPTIONAL} quiet-optional ${MIDDLE_DOT} no target`);
       expect(lineNaming(output, 'quiet-blocked')).toBe(`${BLOCKED} quiet-blocked`);
     });
 

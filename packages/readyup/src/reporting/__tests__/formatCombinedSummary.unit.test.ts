@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SummaryCounts } from '../../kits/types.ts';
 import { richFormatter } from '../../layout/formatter.ts';
 import type { SummaryRow } from '../../layout/layoutEngine.ts';
+import { BOX_HEAVY_HORIZONTAL } from '../../test-utils/glyphs.ts';
 import { formatCombinedSummary } from '../formatCombinedSummary.ts';
 
 const PASSED = richFormatter.tokens.passed.text;
@@ -22,7 +23,7 @@ describe(formatCombinedSummary, () => {
   it('heads the table as a block of the run rather than a full-width banner', () => {
     const lines = renderLines([makeRow()]);
 
-    expect(lines[0]).toBe('\u{2501}\u{2501} Summary');
+    expect(lines[0]).toBe(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} Summary`);
   });
 
   it('encloses the rows in two equal rules', () => {

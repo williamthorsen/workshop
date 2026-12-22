@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CountKey, SummaryCounts } from '../../kits/types.ts';
+import {
+  BLACK_LARGE_SQUARE,
+  ESC,
+  LARGE_BLUE_CIRCLE,
+  LARGE_BROWN_CIRCLE,
+  LARGE_BROWN_SQUARE,
+  LARGE_ORANGE_CIRCLE,
+  LARGE_ORANGE_DIAMOND,
+  LARGE_RED_CIRCLE,
+  LARGE_RED_SQUARE,
+  MEDIUM_BLACK_CIRCLE,
+  MEDIUM_WHITE_CIRCLE,
+  SMALL_BLUE_DIAMOND,
+  WHITE_LARGE_SQUARE,
+} from '../../test-utils/glyphs.ts';
 import { RETIRED_GLYPHS } from '../../test-utils/retiredGlyphs.ts';
 import { plainFormatter, richColorFormatter, richFormatter, TOKEN_NAMES, type TokenName } from '../formatter.ts';
 import { createLayoutEngine } from '../layoutEngine.ts';
@@ -24,9 +39,15 @@ const ROLE_TOKENS = [
  * are told apart by colour alone.
  */
 const SHAPE_FAMILIES = {
-  circle: ['\u{26AA}', '\u{26AB}', '\u{1F534}', '\u{1F535}', ...listCharacters('\u{1F7E0}', '\u{1F7E4}')],
-  diamond: listCharacters('\u{1F536}', '\u{1F539}'),
-  square: ['\u{2B1B}', '\u{2B1C}', ...listCharacters('\u{1F7E5}', '\u{1F7EB}')],
+  circle: [
+    MEDIUM_WHITE_CIRCLE,
+    MEDIUM_BLACK_CIRCLE,
+    LARGE_RED_CIRCLE,
+    LARGE_BLUE_CIRCLE,
+    ...listCharacters(LARGE_ORANGE_CIRCLE, LARGE_BROWN_CIRCLE),
+  ],
+  diamond: listCharacters(LARGE_ORANGE_DIAMOND, SMALL_BLUE_DIAMOND),
+  square: [BLACK_LARGE_SQUARE, WHITE_LARGE_SQUARE, ...listCharacters(LARGE_RED_SQUARE, LARGE_BROWN_SQUARE)],
 };
 
 const STATUS_TOKENS: readonly TokenName[] = TOKEN_NAMES.filter((name) => !new Set<string>(ROLE_TOKENS).has(name));
@@ -167,7 +188,7 @@ describe('richColorFormatter', () => {
   });
 
   it('dims a rule', () => {
-    expect(richColorFormatter.paint.rule('──')).toBe('\u{1B}[2m──\u{1B}[22m');
+    expect(richColorFormatter.paint.rule('──')).toBe(`${ESC}[2m──${ESC}[22m`);
   });
 
   it.each<[CountKey, number]>([
@@ -178,7 +199,7 @@ describe('richColorFormatter', () => {
     ['recommendations', 90],
     ['warnings', 33],
   ])('paints a %s tally bold in SGR colour %i', (key, color) => {
-    expect(richColorFormatter.paint.tally(key, '2 x')).toBe(`\u{1B}[1m\u{1B}[${color}m2 x\u{1B}[39m\u{1B}[22m`);
+    expect(richColorFormatter.paint.tally(key, '2 x')).toBe(`${ESC}[1m${ESC}[${color}m2 x${ESC}[39m${ESC}[22m`);
   });
 });
 

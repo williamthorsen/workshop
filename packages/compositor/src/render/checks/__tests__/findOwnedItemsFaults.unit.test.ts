@@ -38,7 +38,7 @@ describe(findOwnedItemsFaults, () => {
     ]);
   });
 
-  it('reports two declarations disagreeing about their host\u{2019}s format, a file having one', () => {
+  it('reports two declarations disagreeing about their host’s format, a file having one', () => {
     const mixed: RenderTarget = {
       ...CLAUDE_TARGET,
       ownedItems: [

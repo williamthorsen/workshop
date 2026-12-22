@@ -138,7 +138,7 @@ describe(formatJsonReport, () => {
       expect(parsed).toHaveProperty('counts.warnings', 0);
     });
 
-    it('names the readyup that compiled a kit on that kit\u{2019}s entry', () => {
+    it('names the readyup that compiled a kit on that kit’s entry', () => {
       const kits = [{ name: 'deploy', compiledWith: '0.19.2', entries: [{ name: 'preflight', report: makeReport() }] }];
 
       const parsed: unknown = JSON.parse(formatReport(kits));
@@ -187,7 +187,7 @@ describe(formatJsonReport, () => {
       });
     });
 
-    it('prunes each kit detail tree with that kit\u{2019}s own reporting threshold', () => {
+    it('prunes each kit detail tree with that kit’s own reporting threshold', () => {
       const parsed: unknown = JSON.parse(formatReport(mixedThresholdKits()));
 
       // The warn-severity failure clears `recommend` but not `error`, so it survives in the kit that

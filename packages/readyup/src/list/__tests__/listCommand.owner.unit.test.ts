@@ -43,6 +43,7 @@ vi.mock(import('../../manifest/readManifest.ts'), async (importOriginal) => {
 import { ManifestNotFoundError } from '../../manifest/readManifest.ts';
 import { ListOutputSchema } from '../../schemas/listOutputSchema.ts';
 import type { SourceKit } from '../../sources/expandConfiguredSources.ts';
+import { BOX_LIGHT_HORIZONTAL, CLIPBOARD, GLOBE_WITH_MERIDIANS, NOTEBOOK, TEST_TUBE } from '../../test-utils/glyphs.ts';
 import { listCommand } from '../listCommand.ts';
 import { list, listRaising } from '../test-utils/list-runners.ts';
 
@@ -95,11 +96,11 @@ describe(listCommand, () => {
 
       expect(exitCode).toBe(0);
       expect(stdout).toContain('Configured sources');
-      expect(stdout).toContain('@acme/kits@2.1.0 / \u{1F4D3} drift');
+      expect(stdout).toContain(`@acme/kits@2.1.0 / ${NOTEBOOK} drift`);
       expect(stdout).not.toContain('No kits found');
     });
 
-    it('nests the checklists recorded by a package kit\u{2019}s manifest beneath it', async () => {
+    it('nests the checklists recorded by a package kit’s manifest beneath it', async () => {
       configureOnePackage();
       mockExpandConfiguredSource.mockResolvedValue([
         buildPackageKit({ kitName: 'drift', checklists: ['lockfile', 'ranges'] }),
@@ -107,7 +108,9 @@ describe(listCommand, () => {
 
       const { stdout } = await list([]);
 
-      expect(stdout).toContain('@acme/kits@2.1.0 / \u{1F4D3} drift\n   \u{1F4CB} lockfile\n   \u{1F4CB} ranges');
+      expect(stdout).toContain(
+        `@acme/kits@2.1.0 / ${NOTEBOOK} drift\n   ${CLIPBOARD} lockfile\n   ${CLIPBOARD} ranges`,
+      );
     });
 
     it('names installed packages that publish kits omitted by the config', async () => {
@@ -145,7 +148,7 @@ describe(listCommand, () => {
       });
     });
 
-    it('lists a configured repository\u{2019}s kits under its spelling, with no path', async () => {
+    it('lists a configured repository’s kits under its spelling, with no path', async () => {
       configureOnePackage();
       mockExpandConfiguredSource.mockResolvedValue([
         buildPackageKit({
@@ -167,7 +170,7 @@ describe(listCommand, () => {
       const human = await list([]);
       const json = await list(['--json']);
 
-      expect(human.stdout).toContain('\u{1F310} github:acme/.github / \u{1F4D3} callers');
+      expect(human.stdout).toContain(`${GLOBE_WITH_MERIDIANS} github:acme/.github / ${NOTEBOOK} callers`);
       const [row] = ListOutputSchema.parse(JSON.parse(json.stdout)).kits;
       expect(row).toStrictEqual({
         name: 'callers',
@@ -205,8 +208,8 @@ describe(listCommand, () => {
         expect.stringContaining('.readyup/kits'),
         expect.objectContaining({ include: undefined, exclude: [] }),
       );
-      expect(stdout).toContain('\u{2500}\u{2500} Uncompiled');
-      expect(stdout).toContain('\u{2500}\u{2500} Compiled');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
     });
 
     it('omits the Internal section under a config that declares no internal bucket', async () => {
@@ -214,7 +217,7 @@ describe(listCommand, () => {
 
       const { stdout } = await list([]);
 
-      expect(stdout).not.toContain('\u{2500}\u{2500} Internal');
+      expect(stdout).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Internal`);
       expect(mockEnumerateKits).not.toHaveBeenCalled();
     });
 
@@ -226,10 +229,10 @@ describe(listCommand, () => {
 
       const { stdout } = await list([]);
 
-      expect(stdout).toContain('\u{1F4D3} deploy\n   \u{1F4CB} build\n   \u{1F4CB} release');
+      expect(stdout).toContain(`${NOTEBOOK} deploy\n   ${CLIPBOARD} build\n   ${CLIPBOARD} release`);
     });
 
-    it('nests each checklist\u{2019}s recorded check names beneath it under --checks', async () => {
+    it('nests each checklist’s recorded check names beneath it under --checks', async () => {
       mockReadManifest.mockReturnValue({
         version: 1,
         kits: [
@@ -243,7 +246,7 @@ describe(listCommand, () => {
 
       const { stdout } = await list(['--checks']);
 
-      expect(stdout).toContain('\u{1F4D3} deploy\n   \u{1F4CB} build\n      \u{1F9EA} Lockfile is current');
+      expect(stdout).toContain(`${NOTEBOOK} deploy\n   ${CLIPBOARD} build\n      ${TEST_TUBE} Lockfile is current`);
     });
 
     it('uses infix-based extension for internal kits when configured', async () => {
@@ -268,8 +271,8 @@ describe(listCommand, () => {
       const { exitCode, stdout } = await list([]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain('\u{2500}\u{2500} Uncompiled');
-      expect(stdout).not.toContain('\u{2500}\u{2500} Compiled');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
+      expect(stdout).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
     });
 
     it('names the kits of a relocated output directory rather than giving their paths', async () => {
@@ -287,7 +290,9 @@ describe(listCommand, () => {
       const { exitCode, stdout } = await list([]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain('\u{2500}\u{2500} Compiled\n   To run: rdy run <kit>[:<checklist>,...]');
+      expect(stdout).toContain(
+        `${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled\n   To run: rdy run <kit>[:<checklist>,...]`,
+      );
       expect(stdout).not.toContain('--file');
     });
 
@@ -406,8 +411,8 @@ describe(listCommand, () => {
       const { exitCode, stdout, stderr } = await list([]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain('\u{2500}\u{2500} Uncompiled');
-      expect(stdout).not.toContain('\u{2500}\u{2500} Compiled');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
+      expect(stdout).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
       expect(stderr).toBe('');
     });
 
@@ -450,7 +455,7 @@ describe(listCommand, () => {
 
       const { stdout, stderr } = await list([]);
 
-      expect(stdout).toContain('\u{2500}\u{2500} Compiled');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
       expect(stdout).toContain('deploy');
       expect(stderr).toBe('Warning: Manifest file contains invalid JSON: .readyup/manifest.json\n');
     });
@@ -470,7 +475,7 @@ describe(listCommand, () => {
       const { stdout } = await list([]);
 
       expect(stdout).toContain(
-        '\u{2500}\u{2500} Internal\n   To run: rdy run --jit --internal [<kit>[:<checklist>,...]]',
+        `${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Internal\n   To run: rdy run --jit --internal [<kit>[:<checklist>,...]]`,
       );
     });
 
@@ -479,7 +484,9 @@ describe(listCommand, () => {
 
       const { stdout } = await list([]);
 
-      expect(stdout).toContain('\u{2500}\u{2500} Uncompiled\n   To run: rdy run --jit [<kit>[:<checklist>,...]]');
+      expect(stdout).toContain(
+        `${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled\n   To run: rdy run --jit [<kit>[:<checklist>,...]]`,
+      );
     });
 
     it('writes warning to stderr when manifest read fails with non-missing-file error and sources exist', async () => {
@@ -491,8 +498,8 @@ describe(listCommand, () => {
       const { exitCode, stdout, stderr } = await list([]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain('\u{2500}\u{2500} Uncompiled');
-      expect(stdout).not.toContain('\u{2500}\u{2500} Compiled');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
+      expect(stdout).not.toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
       expect(stderr).toContain('Warning:');
       expect(stderr).toContain('invalid JSON');
     });
