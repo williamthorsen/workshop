@@ -5,6 +5,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
 import { VerifyOutputSchema } from '../../schemas/verifyOutputSchema.ts';
+import {
+  BOX_LIGHT_HORIZONTAL,
+  EM_DASH,
+  HEAVY_MINUS_SIGN,
+  MIDDLE_DOT,
+  QUESTION_MARK_ORNAMENT,
+  VARIATION_SELECTOR_16,
+  WARNING_SIGN,
+} from '../../test-utils/glyphs.ts';
 import type { DriftStatus } from '../checkDrift.ts';
 import { createVerifyFakes, type VerifyFakes } from '../test-utils/createVerifyFakes.ts';
 import { buildConfig, verify, verifyRaising } from '../test-utils/verify-harness.ts';
@@ -88,7 +97,7 @@ describe(verifyCommand, () => {
     const { exitCode, stdout } = await verify([], fakes);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain(`${UNVERIFIED} alpha \u{00B7} unverified`);
+    expect(stdout).toContain(`${UNVERIFIED} alpha ${MIDDLE_DOT} unverified`);
   });
 
   it('returns 0 and reports no-kits message when the manifest is empty', async () => {
@@ -222,7 +231,7 @@ describe(verifyCommand, () => {
       { kind: 'unverified' },
     ];
 
-    it.each(['\u{26A0}', '\u{2753}', '\u{2796}', '\u{FE0F}', '\u{2014}'])(
+    it.each([WARNING_SIGN, QUESTION_MARK_ORNAMENT, HEAVY_MINUS_SIGN, VARIATION_SELECTOR_16, EM_DASH])(
       'renders no %s for any verdict',
       async (retired) => {
         const written: string[] = [];
@@ -245,7 +254,7 @@ describe(verifyCommand, () => {
 
       const { stdout } = await verify([], fakes);
 
-      expect(stdout).toContain('\u{2500}\u{2500} Verifying kits against ');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Verifying kits against `);
     });
 
     it('leaves a wholly verified kit with nothing beyond its token', async () => {

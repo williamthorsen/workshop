@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
+import { BOX_LIGHT_HORIZONTAL } from '../../test-utils/glyphs.ts';
 import { reportRdy } from '../reportRdy.ts';
 import { indexNaming, makeReport } from '../test-utils/human-report-fixtures.ts';
 import { makeFailedResult, makePassedResult } from '../test-utils/result-fixtures.ts';
@@ -18,7 +19,7 @@ describe(reportRdy, () => {
       const lines = output.split('\n');
       const heading = indexNaming(output, 'Fixes');
 
-      expect(lines[heading]).toBe('\u{2500}\u{2500} Fixes');
+      expect(lines[heading]).toBe(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Fixes`);
       expect(lines[heading + 1]).toBe(`${FAILED_ERROR} broken`);
       expect(lines[heading + 2]).toBe(`   ${FIX} Run pnpm install`);
     });
@@ -104,7 +105,7 @@ describe(reportRdy, () => {
         makeReport({ results: [makeFailedResult({ name: 'broken', fix: 'Fix it' })], passed: false }),
       ).body;
 
-      expect(output).toContain('\u{2500}\u{2500} Fixes');
+      expect(output).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Fixes`);
     });
   });
 
@@ -157,7 +158,7 @@ describe(reportRdy, () => {
       expect(output).not.toContain('Fixes');
     });
 
-    it('indents a nested fix to that check\u{2019}s own name column', () => {
+    it('indents a nested fix to that check’s own name column', () => {
       const output = reportRdy(
         makeReport({
           results: [

@@ -1,3 +1,5 @@
+import { BOX_HEAVY_HORIZONTAL } from '../../test-utils/glyphs.ts';
+
 /**
  * Returns the line beneath a package's heading in a rendered listing, which is the line that contains its command.
  *
@@ -7,6 +9,8 @@
  */
 export function findPackageCommand(output: string, label: string): string | undefined {
   const lines = output.split('\n');
-  const headingIndex = lines.findIndex((line) => line.startsWith('\u{2501}\u{2501} ') && line.includes(` ${label}`));
+  const headingIndex = lines.findIndex(
+    (line) => line.startsWith(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} `) && line.includes(` ${label}`),
+  );
   return headingIndex === -1 ? undefined : lines[headingIndex + 1];
 }

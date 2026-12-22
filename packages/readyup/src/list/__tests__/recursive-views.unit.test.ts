@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { setStyle } from '../../layout/engine.ts';
 import { richFormatter } from '../../layout/formatter.ts';
+import { BOX_HEAVY_HORIZONTAL, MIDDLE_DOT } from '../../test-utils/glyphs.ts';
 import {
   formatRecursiveSourcesView,
   formatRecursiveView,
@@ -27,8 +28,8 @@ describe(formatRecursiveView, () => {
       projects: [buildProject({ dir: '.', kits: ['demo'] }), buildProject({ dir: 'packages/ui', kits: ['deploy'] })],
     });
 
-    expect(result).toContain(`\u{2501}\u{2501} ${DIRECTORY} ./`);
-    expect(result).toContain(`\u{2501}\u{2501} ${DIRECTORY} packages/ui/`);
+    expect(result).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${DIRECTORY} ./`);
+    expect(result).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${DIRECTORY} packages/ui/`);
   });
 
   it('renders the sweep root with a hint naming no project', () => {
@@ -64,12 +65,12 @@ describe(formatRecursiveView, () => {
       ],
     });
 
-    expect(result).toContain(`${COMPILED} default \u{00B7} Publication readiness`);
+    expect(result).toContain(`${COMPILED} default ${MIDDLE_DOT} Publication readiness`);
     expect(result).toContain(`${COMPILED} deploy`);
-    expect(result).not.toContain('deploy \u{00B7}');
+    expect(result).not.toContain(`deploy ${MIDDLE_DOT}`);
   });
 
-  it('nests a kit\u{2019}s checklists beneath it', () => {
+  it('nests a kit’s checklists beneath it', () => {
     const result = formatRecursiveView({
       projects: [
         {
@@ -80,7 +81,7 @@ describe(formatRecursiveView, () => {
       ],
     });
 
-    expect(result).toContain(`${COMPILED} default \u{00B7} Publication readiness\n   ${CHECKLIST} packaging`);
+    expect(result).toContain(`${COMPILED} default ${MIDDLE_DOT} Publication readiness\n   ${CHECKLIST} packaging`);
   });
 
   it('renders a custom-outDir project by file path, against the sweep root', () => {
@@ -97,7 +98,9 @@ describe(formatRecursiveView, () => {
     expect(findProjectCommand(result, 'packages/tooling/')).toBe(
       '   To run: rdy run --file <file path> [--checklists <checklist>,...]',
     );
-    expect(result).toContain(`${COMPILED} packages/tooling/dist/kits/lint.js \u{00B7} Shared lint and format gate`);
+    expect(result).toContain(
+      `${COMPILED} packages/tooling/dist/kits/lint.js ${MIDDLE_DOT} Shared lint and format gate`,
+    );
   });
 
   it('omits a project with no compiled kits, its heading included', () => {
@@ -114,9 +117,9 @@ describe(formatRecursiveView, () => {
       projects: [buildProject({ dir: '.', kits: ['demo'] }), buildProject({ dir: 'packages/ui', kits: ['deploy'] })],
     }).split('\n');
 
-    expect(lines[0]).toBe(`\u{2501}\u{2501} ${DIRECTORY} ./`);
+    expect(lines[0]).toBe(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${DIRECTORY} ./`);
     expect(lines[3]).toBe('');
-    expect(lines[4]).toBe(`\u{2501}\u{2501} ${DIRECTORY} packages/ui/`);
+    expect(lines[4]).toBe(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${DIRECTORY} packages/ui/`);
   });
 
   it('renders projects in the order they are given', () => {
@@ -211,7 +214,7 @@ describe(formatRecursiveSourcesView, () => {
       ],
     });
 
-    expect(result).toContain(`${PACKAGE} @acme/kits@2.1.0 \u{00B7} not listed in the readyup config`);
+    expect(result).toContain(`${PACKAGE} @acme/kits@2.1.0 ${MIDDLE_DOT} not listed in the readyup config`);
     expect(result).toContain(`${PACKAGE} plain-kit@2.1.0\n`);
   });
 
@@ -234,10 +237,10 @@ describe(formatRecursiveSourcesView, () => {
       ],
     });
 
-    expect(result).toContain(`${COMPILED} drift \u{00B7} Dependency drift`);
+    expect(result).toContain(`${COMPILED} drift ${MIDDLE_DOT} Dependency drift`);
   });
 
-  it('nests a kit\u{2019}s checklists one level beneath the kit', () => {
+  it('nests a kit’s checklists one level beneath the kit', () => {
     const result = formatRecursiveSourcesView({
       projects: [
         buildProjectSources({

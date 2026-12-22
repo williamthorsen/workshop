@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it as baseIt, vi } from 'vitest';
 
 import { RdyError } from '../../errors/RdyError.ts';
 import { ListOutputSchema } from '../../schemas/listOutputSchema.ts';
+import { CLIPBOARD, NOTEBOOK } from '../../test-utils/glyphs.ts';
 import { listCommand } from '../listCommand.ts';
 
 const it = baseIt.extend(
@@ -109,7 +110,7 @@ describe('listCommand wiring', () => {
 
       const { stdout, stderr } = await list(['--from', 'dir:kits', '--json']);
 
-      expect(stderr).toContain('\u{1F4D3} deploy\n   \u{1F4CB} preflight\n   \u{1F4CB} release');
+      expect(stderr).toContain(`${NOTEBOOK} deploy\n   ${CLIPBOARD} preflight\n   ${CLIPBOARD} release`);
       expect(JSON.parse(stdout)).toStrictEqual({
         schemaVersion: 2,
         kits: [

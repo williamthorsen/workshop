@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { BOX_HEAVY_HORIZONTAL, ESC } from '../../test-utils/glyphs.ts';
 import { plainFormatter, richColorFormatter, richFormatter } from '../formatter.ts';
 import { createLayoutEngine } from '../layoutEngine.ts';
 import { stripEscapes } from '../test-utils/stripEscapes.ts';
@@ -41,7 +42,7 @@ describe('formatSummaryTable', () => {
   it('renders a heading, two rules, one row per checklist, and a total', () => {
     const lines = engine.formatSummaryTable(input);
 
-    expect(lines[0]).toBe('\u{2501}\u{2501} Summary');
+    expect(lines[0]).toBe(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} Summary`);
     expect(lines[2]).toMatch(/^\S build\s+410ms {2}2 passed$/u);
     expect(lines[3]).toMatch(/^\S integration {2}1400ms {2}1 error, 1 passed$/u);
     expect(lines.at(-1)).toBe(`${FAILED_ERROR} Total: 1 error, 3 passed (1810ms)`);
@@ -320,9 +321,9 @@ describe('formatSummaryTable', () => {
         expect(rule).toBe(richColorFormatter.paint.rule(stripEscapes(rule ?? '')));
         expect(stripEscapes(rule ?? '')).toMatch(/^─+$/u);
         expect(closing).toBe(rule);
-        expect(first).toContain('\u{1B}[32m2 passed');
-        expect(second).toContain('\u{1B}[90m1 recommendation');
-        expect(total).toContain('\u{1B}[32m9 passed');
+        expect(first).toContain(`${ESC}[32m2 passed`);
+        expect(second).toContain(`${ESC}[90m1 recommendation`);
+        expect(total).toContain(`${ESC}[32m9 passed`);
       });
     });
   });

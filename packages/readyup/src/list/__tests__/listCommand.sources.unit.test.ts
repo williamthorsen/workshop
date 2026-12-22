@@ -18,6 +18,14 @@ vi.mock(import('../../config/loadConfig.ts'), async (importOriginal) => {
 import { RdyError } from '../../errors/RdyError.ts';
 import { ListOutputSchema } from '../../schemas/listOutputSchema.ts';
 import { parseConfiguredSource } from '../../sources/parseConfiguredSource.ts';
+import {
+  BOX_HEAVY_HORIZONTAL,
+  CLIPBOARD,
+  GLOBE_WITH_MERIDIANS,
+  MIDDLE_DOT,
+  NOTEBOOK,
+  PACKAGE,
+} from '../../test-utils/glyphs.ts';
 import { mockResponse } from '../../test-utils/mockResponse.ts';
 import { listCommand } from '../listCommand.ts';
 import { findPackageCommand } from '../test-utils/findPackageCommand.ts';
@@ -70,8 +78,8 @@ describe('list --sources', () => {
 
       expect(exitCode).toBe(0);
       expect(headings(stdout)).toStrictEqual([
-        '@acme/kits@2.1.0 \u{00B7} not listed in the readyup config',
-        'plain-kit@0.4.0 \u{00B7} not listed in the readyup config',
+        `@acme/kits@2.1.0 ${MIDDLE_DOT} not listed in the readyup config`,
+        `plain-kit@0.4.0 ${MIDDLE_DOT} not listed in the readyup config`,
       ]);
     });
 
@@ -82,20 +90,20 @@ describe('list --sources', () => {
       const { stdout } = await list(['--sources']);
 
       expect(headings(stdout)).toContain('hidden-kit@3.0.0');
-      expect(stdout).toContain('\u{1F4D3} audit');
+      expect(stdout).toContain(`${NOTEBOOK} audit`);
     });
 
     it('shows the kits of a package omitted by the config, not only its name', async () => {
       const { stdout } = await list(['--sources']);
 
-      expect(stdout).toContain('\u{1F4D3} default \u{00B7} Dependency drift');
-      expect(stdout).toContain('\u{1F4D3} drift');
+      expect(stdout).toContain(`${NOTEBOOK} default ${MIDDLE_DOT} Dependency drift`);
+      expect(stdout).toContain(`${NOTEBOOK} drift`);
     });
 
     it('nests the checklists recorded by a publisher beneath their kit', async () => {
       const { stdout } = await list(['--sources']);
 
-      expect(stdout).toContain('Dependency drift\n   \u{1F4CB} lockfile\n   \u{1F4CB} ranges\n\u{1F4D3} drift');
+      expect(stdout).toContain(`Dependency drift\n   ${CLIPBOARD} lockfile\n   ${CLIPBOARD} ranges\n${NOTEBOOK} drift`);
     });
 
     // The hint tells the reader whether a `--sources` run would include the package.
@@ -117,11 +125,11 @@ describe('list --sources', () => {
 
       expect(headings(stdout)).toStrictEqual([
         '@acme/kits@2.1.0',
-        'plain-kit@0.4.0 \u{00B7} not listed in the readyup config',
+        `plain-kit@0.4.0 ${MIDDLE_DOT} not listed in the readyup config`,
       ]);
     });
 
-    it('omits the project\u{2019}s own kits, which belong to the plain listing', async () => {
+    it('omits the project’s own kits, which belong to the plain listing', async () => {
       const { stdout } = await list(['--sources']);
 
       expect(stdout).not.toContain('Internal');
@@ -153,8 +161,10 @@ describe('list --sources', () => {
 
       const { stdout } = await list(['--sources']);
 
-      expect(stdout).toContain('\u{2501}\u{2501} \u{1F310} github:acme/.github\n   To run: rdy run --sources <kit>');
-      expect(stdout).toContain('callers \u{00B7} Callers of the reusable workflow');
+      expect(stdout).toContain(
+        `${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${GLOBE_WITH_MERIDIANS} github:acme/.github\n   To run: rdy run --sources <kit>`,
+      );
+      expect(stdout).toContain(`callers ${MIDDLE_DOT} Callers of the reusable workflow`);
     });
 
     it('emits a row with its source and no path, since the kit is not on this machine', async () => {
@@ -279,8 +289,8 @@ function findKit(payload: unknown, name: string): unknown {
 function headings(output: string): string[] {
   return output
     .split('\n')
-    .filter((line) => line.startsWith('\u{2501}\u{2501} '))
-    .map((line) => line.replace('\u{2501}\u{2501} \u{1F4E6}', '').trim());
+    .filter((line) => line.startsWith(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} `))
+    .map((line) => line.replace(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${PACKAGE}`, '').trim());
 }
 
 /** Runs the command over the given arguments, returning its exit code alongside everything it wrote. */

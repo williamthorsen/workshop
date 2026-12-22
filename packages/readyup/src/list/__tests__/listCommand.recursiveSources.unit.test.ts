@@ -17,6 +17,7 @@ vi.mock(import('../../config/loadConfig.ts'), async (importOriginal) => {
 import { DEFAULT_CONFIG } from '../../config/loadConfig.ts';
 import { ListOutputSchema } from '../../schemas/listOutputSchema.ts';
 import { parseConfiguredSource } from '../../sources/parseConfiguredSource.ts';
+import { FILE_FOLDER, MIDDLE_DOT, NOTEBOOK, PACKAGE } from '../../test-utils/glyphs.ts';
 import { listCommand } from '../listCommand.ts';
 
 const it = baseIt.extend(
@@ -68,19 +69,19 @@ describe('list --recursive --sources', () => {
 
       expect(exitCode).toBe(0);
       expect(stdout.trimEnd().split('\n')).toStrictEqual([
-        '\u{1F4C1} ./',
-        '   \u{1F4E6} @acme/kits@2.1.0',
+        `${FILE_FOLDER} ./`,
+        `   ${PACKAGE} @acme/kits@2.1.0`,
         '      To run: rdy run --sources <kit>',
-        '      \u{1F4D3} drift \u{00B7} Dependency drift',
+        `      ${NOTEBOOK} drift ${MIDDLE_DOT} Dependency drift`,
         '',
-        '   \u{1F4E6} plain-kit@0.4.0 \u{00B7} not listed in the readyup config',
+        `   ${PACKAGE} plain-kit@0.4.0 ${MIDDLE_DOT} not listed in the readyup config`,
         '      To run: rdy run --from npm:plain-kit <kit>[:<checklist>,...]',
-        '      \u{1F4D3} smoke',
+        `      ${NOTEBOOK} smoke`,
         '',
-        '\u{1F4C1} packages/app/',
-        '   \u{1F4E6} plain-kit@0.9.0 \u{00B7} not listed in the readyup config',
+        `${FILE_FOLDER} packages/app/`,
+        `   ${PACKAGE} plain-kit@0.9.0 ${MIDDLE_DOT} not listed in the readyup config`,
         '      To run: cd packages/app && rdy run --from npm:plain-kit <kit>[:<checklist>,...]',
-        '      \u{1F4D3} smoke',
+        `      ${NOTEBOOK} smoke`,
       ]);
     });
 
@@ -88,7 +89,7 @@ describe('list --recursive --sources', () => {
     it('reports a workspace with no readyup footprint of its own', async () => {
       const { stdout } = await list();
 
-      expect(stdout).toContain('\u{1F4C1} packages/app/');
+      expect(stdout).toContain(`${FILE_FOLDER} packages/app/`);
     });
 
     // Each workspace resolves its own copy, so the version reported is the one installed beside it.
@@ -112,8 +113,8 @@ describe('list --recursive --sources', () => {
 
       const { stdout } = await list();
 
-      expect(stdout).toContain('   \u{1F4E6} plain-kit@0.9.0\n      To run: cd packages/app && rdy run --sources');
-      expect(stdout).toContain('plain-kit@0.4.0 \u{00B7} not listed in the readyup config');
+      expect(stdout).toContain(`   ${PACKAGE} plain-kit@0.9.0\n      To run: cd packages/app && rdy run --sources`);
+      expect(stdout).toContain(`plain-kit@0.4.0 ${MIDDLE_DOT} not listed in the readyup config`);
     });
 
     it('warns of a project whose config cannot be evaluated, and reads it with default settings', async () => {
@@ -126,7 +127,7 @@ describe('list --recursive --sources', () => {
       const { exitCode, stdout, stderr } = await list();
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain('\u{1F4C1} packages/app/');
+      expect(stdout).toContain(`${FILE_FOLDER} packages/app/`);
       expect(stderr).toBe('Warning: bad config. Reading packages/app with default settings.\n');
     });
 

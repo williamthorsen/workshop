@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { type FakeThorChrome, makeFakeThorChrome } from '../test-utils/fake-thor-chrome.ts';
 import { runThorChrome } from '../thor-chrome.ts';
 
+const ESC = '\u{1B}';
+
 // Noon UTC falls on the same date in every zone from UTC-11 to UTC+11
 const LAST_USED = new Date('2026-01-02T12:00:00Z');
 
@@ -215,7 +217,7 @@ describe('list', () => {
     fake.deps.isStdoutTerminal = true;
     makeFrozenProfile(fake, 'thrive', { origin: 'named' });
     await run(fake, ['list']);
-    expect(fake.captured.stdout()).toBe('  \u{1B}[33m🟠\u{1B}[0m thrive: state unknown, last used 2026-01-02\n');
+    expect(fake.captured.stdout()).toBe(`  ${ESC}[33m🟠${ESC}[0m thrive: state unknown, last used 2026-01-02\n`);
   });
 });
 

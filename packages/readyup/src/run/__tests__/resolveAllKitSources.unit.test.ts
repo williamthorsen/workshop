@@ -41,7 +41,7 @@ describe(resolveAllKitSources, () => {
     vi.unstubAllGlobals();
   });
 
-  describe('the project\u{2019}s compiled kits', () => {
+  describe('the project’s compiled kits', () => {
     it('resolves every kit that the manifest records, from its recorded path', async ({ temp }) => {
       temp.writeJson('.readyup/manifest.json', {
         version: 1,

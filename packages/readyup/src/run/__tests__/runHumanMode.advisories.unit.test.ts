@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kitLoadError } from '../../errors/RdyError.ts';
 import type { RaisedWarning } from '../../schemas/common.ts';
 import { createUncachedRemoteContext } from '../../test-utils/createUncachedRemoteContext.ts';
+import { BACKHAND_INDEX_POINTING_RIGHT } from '../../test-utils/glyphs.ts';
 import type { UnrunSource } from '../KitSelection.ts';
 import type { ResolvedKitEntry } from '../ResolvedKitEntry.ts';
 import { runHumanMode } from '../runHumanMode.ts';
@@ -118,7 +119,9 @@ describe(runHumanMode, () => {
 
       const { stderr } = await runHuman([{ name: 'deploy', source: { url: GITHUB_URL }, checklists: [] }], {}, fakes);
 
-      expect(stderr).toBe(`rdy: Failed to fetch remote kit from ${GITHUB_URL}\n\u{1F449} Hint: ${GITHUB_HINT}\n`);
+      expect(stderr).toBe(
+        `rdy: Failed to fetch remote kit from ${GITHUB_URL}\n${BACKHAND_INDEX_POINTING_RIGHT} Hint: ${GITHUB_HINT}\n`,
+      );
     });
   });
 });

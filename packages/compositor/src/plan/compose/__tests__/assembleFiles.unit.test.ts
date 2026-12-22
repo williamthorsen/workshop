@@ -34,7 +34,7 @@ describe(assembleFiles, () => {
     ]);
   });
 
-  it('plans an owned-items host beside the files the target\u{2019}s deployments write', async () => {
+  it('plans an owned-items host beside the files the target’s deployments write', async () => {
     const { assembly } = await assemble({ buildTargets: buildOwningTarget });
 
     expect(assembly.files.map(({ path, status }) => [path, status])).toStrictEqual([

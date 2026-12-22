@@ -3,6 +3,26 @@ import ansiStyles, { type CSPair } from 'ansi-styles';
 
 import type { CountKey } from '../kits/types.ts';
 
+const BACKHAND_INDEX_POINTING_RIGHT = '\u{1F449}';
+const BOX_HEAVY_HORIZONTAL = '\u{2501}';
+const BOX_LIGHT_HORIZONTAL = '\u{2500}';
+const CHECK_MARK_BUTTON = '\u{2705}';
+const CLIPBOARD = '\u{1F4CB}';
+const CROSS_MARK = '\u{274C}';
+const FILE_FOLDER = '\u{1F4C1}';
+const FLOPPY_DISK = '\u{1F4BE}';
+const GLOBE_WITH_MERIDIANS = '\u{1F310}';
+const LARGE_ORANGE_DIAMOND = '\u{1F536}';
+const LIGHT_BULB = '\u{1F4A1}';
+const MEDIUM_WHITE_CIRCLE = '\u{26AA}';
+const MIDDLE_DOT = '\u{00B7}';
+const NOTEBOOK = '\u{1F4D3}';
+const NO_ENTRY = '\u{1F6AB}';
+const PACKAGE = '\u{1F4E6}';
+const PAGE_FACING_UP = '\u{1F4C4}';
+const TEST_TUBE = '\u{1F9EA}';
+const WRENCH = '\u{1F527}';
+
 /**
  * Every token given a glyph by a formatter.
  *
@@ -62,21 +82,21 @@ export interface Paint {
  * heading's segment or a listed row, and the engine still reserves the column for a glyph of zero width.
  */
 const GLYPHS = defineGlyphSet<TokenName>({
-  blockedPrecondition: { plain: 'BLOCK', rich: '\u{1F6AB}' },
-  check: { plain: '', rich: '\u{1F9EA}' },
-  checklist: { plain: '', rich: '\u{1F4CB}' },
-  failedError: { plain: 'FAIL', rich: '\u{274C}' },
-  failedRecommend: { plain: 'RECO', rich: '\u{1F4A1}' },
-  failedWarn: { plain: 'WARN', rich: '\u{1F536}' },
-  fix: { plain: 'FIX', rich: '\u{1F527}' },
-  kit: { plain: '', rich: '\u{1F4D3}' },
-  kitSource: { plain: '', rich: '\u{1F4C4}' },
-  passed: { plain: 'PASS', rich: '\u{2705}' },
-  skippedOptional: { plain: 'SKIP', rich: '\u{26AA}' },
-  sourceDirectory: { plain: '', rich: '\u{1F4C1}' },
-  sourcePackage: { plain: '', rich: '\u{1F4E6}' },
-  sourceRemote: { plain: '', rich: '\u{1F310}' },
-  written: { plain: 'WRITE', rich: '\u{1F4BE}' },
+  blockedPrecondition: { plain: 'BLOCK', rich: NO_ENTRY },
+  check: { plain: '', rich: TEST_TUBE },
+  checklist: { plain: '', rich: CLIPBOARD },
+  failedError: { plain: 'FAIL', rich: CROSS_MARK },
+  failedRecommend: { plain: 'RECO', rich: LIGHT_BULB },
+  failedWarn: { plain: 'WARN', rich: LARGE_ORANGE_DIAMOND },
+  fix: { plain: 'FIX', rich: WRENCH },
+  kit: { plain: '', rich: NOTEBOOK },
+  kitSource: { plain: '', rich: PAGE_FACING_UP },
+  passed: { plain: 'PASS', rich: CHECK_MARK_BUTTON },
+  skippedOptional: { plain: 'SKIP', rich: MEDIUM_WHITE_CIRCLE },
+  sourceDirectory: { plain: '', rich: FILE_FOLDER },
+  sourcePackage: { plain: '', rich: PACKAGE },
+  sourceRemote: { plain: '', rich: GLOBE_WITH_MERIDIANS },
+  written: { plain: 'WRITE', rich: FLOPPY_DISK },
 });
 
 /** Paint that leaves text as it is. */
@@ -102,12 +122,12 @@ export const plainFormatter: Formatter = {
 
 /** A formatter whose tokens are emoji. */
 export const richFormatter: Formatter = {
-  detailSeparator: '\u{00B7}',
-  hintPrefix: '\u{1F449} Hint:',
+  detailSeparator: MIDDLE_DOT,
+  hintPrefix: `${BACKHAND_INDEX_POINTING_RIGHT} Hint:`,
   paint: UNPAINTED,
   rules: {
-    kit: '\u{2501}',
-    section: '\u{2500}',
+    kit: BOX_HEAVY_HORIZONTAL,
+    section: BOX_LIGHT_HORIZONTAL,
   },
   tokens: GLYPHS.rich,
 };

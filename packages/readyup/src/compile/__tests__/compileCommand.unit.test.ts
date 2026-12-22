@@ -15,6 +15,7 @@ vi.mock(import('../compileConfig.ts'), () => ({
 
 import { MissingChecklistsError } from '../../kits/MissingChecklistsError.ts';
 import { richFormatter } from '../../layout/formatter.ts';
+import { BOX_LIGHT_HORIZONTAL, MIDDLE_DOT, RIGHTWARDS_ARROW } from '../../test-utils/glyphs.ts';
 import { compileCommand } from '../compileCommand.ts';
 import type { CompileResult } from '../compileConfig.ts';
 import { buildCompileResult, COMPILED, simulateCompileConfig } from '../test-utils/compile-result-fixtures.ts';
@@ -49,7 +50,7 @@ describe(compileCommand, () => {
     expect(exitCode).toBe(0);
     expect(mockCompileConfig).toHaveBeenCalledWith('input.ts', undefined);
     expect(tree.exists('input.js')).toBe(true);
-    expect(stdout).toContain('\u{2500}\u{2500} Compiling kit\n');
+    expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiling kit\n`);
   });
 
   it('shows compiled indicator for a changed single file', async () => {
@@ -59,7 +60,7 @@ describe(compileCommand, () => {
     const { stdout } = await compile(['input.ts']);
 
     expect(stdout).toContain(`${ICON_COMPILED} input.ts -> ${GLYPH_OUTPUT} `);
-    expect(stdout).not.toContain('\u{2192}');
+    expect(stdout).not.toContain(RIGHTWARDS_ARROW);
   });
 
   it('names a single file outside the working directory by its absolute path', async () => {
@@ -203,7 +204,7 @@ describe(compileCommand, () => {
     // Header + 2 status lines
     expect(stdoutChunks).toHaveLength(3);
     expect(stdout).toContain(`${ICON_COMPILED} a.ts -> ${GLYPH_OUTPUT} a.js`);
-    expect(stdout).toContain(`${ICON_NO_CHANGES} b.ts \u{00B7} no changes`);
+    expect(stdout).toContain(`${ICON_NO_CHANGES} b.ts ${MIDDLE_DOT} no changes`);
   });
 
   it('uses compile.include glob to filter files during batch compile', async () => {

@@ -14,6 +14,14 @@ vi.mock(import('node:fs'), async (importOriginal) => {
 import { RdyError } from '../../errors/RdyError.ts';
 import { setStyle } from '../../layout/engine.ts';
 import { ListOutputSchema } from '../../schemas/listOutputSchema.ts';
+import {
+  BOX_HEAVY_HORIZONTAL,
+  BOX_LIGHT_HORIZONTAL,
+  CLIPBOARD,
+  FILE_FOLDER,
+  MIDDLE_DOT,
+  NOTEBOOK,
+} from '../../test-utils/glyphs.ts';
 import { useFailingDirectoryRead } from '../../test-utils/useFailingDirectoryRead.ts';
 import { listCommand } from '../listCommand.ts';
 
@@ -113,12 +121,12 @@ describe('list --recursive', () => {
       const { exitCode, stdout } = await list(['--recursive']);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain('\u{2501}\u{2501} \u{1F4C1} ./');
-      expect(stdout).toContain('\u{2501}\u{2501} \u{1F4C1} packages/readyup/');
+      expect(stdout).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${FILE_FOLDER} ./`);
+      expect(stdout).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${FILE_FOLDER} packages/readyup/`);
       expect(stdout.indexOf('./')).toBeLessThan(stdout.indexOf('packages/readyup/'));
     });
 
-    it('names a command that runs each project\u{2019}s kits from the sweep root', async () => {
+    it('names a command that runs each project’s kits from the sweep root', async () => {
       const { stdout } = await list(['--recursive']);
 
       expect(stdout).toContain('rdy run <kit>[:<checklist>,...]');
@@ -128,22 +136,26 @@ describe('list --recursive', () => {
     it('reports the descriptions recorded by the manifest, and renders a bare name without one', async () => {
       const { stdout } = await list(['--recursive']);
 
-      expect(stdout).toContain('\u{1F4D3} default \u{00B7} Authoring hygiene for a project that defines readyup kits');
-      expect(stdout).toContain('\u{1F4D3} demo');
-      expect(stdout).not.toContain('demo \u{00B7}');
+      expect(stdout).toContain(
+        `${NOTEBOOK} default ${MIDDLE_DOT} Authoring hygiene for a project that defines readyup kits`,
+      );
+      expect(stdout).toContain(`${NOTEBOOK} demo`);
+      expect(stdout).not.toContain(`demo ${MIDDLE_DOT}`);
     });
 
     it('nests the checklists recorded by the manifest beneath their kit', async () => {
       const { stdout } = await list(['--recursive']);
 
-      expect(stdout).toContain('readyup kits\n   \u{1F4CB} setup\n   \u{1F4CB} freshness\n\u{1F4D3} publishing');
+      expect(stdout).toContain(
+        `readyup kits\n   ${CLIPBOARD} setup\n   ${CLIPBOARD} freshness\n${NOTEBOOK} publishing`,
+      );
     });
 
     it('names the kits of a project on a relocated output directory by file path', async () => {
       const { stdout } = await list(['--recursive']);
 
       expect(stdout).toContain('rdy run --file <file path> [--checklists <checklist>,...]');
-      expect(stdout).toContain('\u{1F4D3} packages/tooling/dist/kits/lint.js');
+      expect(stdout).toContain(`${NOTEBOOK} packages/tooling/dist/kits/lint.js`);
     });
 
     it('omits a project with nothing compiled to show', async () => {
@@ -160,7 +172,7 @@ describe('list --recursive', () => {
       const { stdout } = await list(['--recursive']);
 
       expect(stdout).toContain('== packages/readyup/');
-      expect(stdout).not.toContain('\u{1F4C1}');
+      expect(stdout).not.toContain(FILE_FOLDER);
     });
   });
 
@@ -299,8 +311,8 @@ describe('list --recursive', () => {
   it('leaves a plain listing showing sections rather than project blocks', async () => {
     const { stdout } = await list([]);
 
-    expect(stdout).toContain('\u{2500}\u{2500} Compiled');
-    expect(stdout).not.toContain('\u{1F4C1}');
+    expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
+    expect(stdout).not.toContain(FILE_FOLDER);
   });
 
   // region | Helpers

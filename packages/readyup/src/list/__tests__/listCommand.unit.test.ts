@@ -42,6 +42,7 @@ vi.mock(import('../../manifest/readManifest.ts'), async (importOriginal) => {
 
 import { configError } from '../../errors/RdyError.ts';
 import { ManifestNotFoundError } from '../../manifest/readManifest.ts';
+import { BOX_LIGHT_HORIZONTAL } from '../../test-utils/glyphs.ts';
 import { listCommand } from '../listCommand.ts';
 import { list, listRaising } from '../test-utils/list-runners.ts';
 
@@ -90,7 +91,7 @@ describe(listCommand, () => {
 
       expect(exitCode).toBe(0);
       expect(mockReadManifest).toHaveBeenCalledWith(expect.stringContaining('.readyup/manifest.json'));
-      expect(stdout).toContain('\u{2500}\u{2500} Compiled');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Compiled`);
       expect(stdout).toContain('deploy');
     });
 
@@ -126,7 +127,7 @@ describe(listCommand, () => {
 
       expect(exitCode).toBe(0);
       expect(mockLoadConfig).not.toHaveBeenCalled();
-      expect(stdout).toContain('\u{2500}\u{2500} Manifest:');
+      expect(stdout).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Manifest:`);
       expect(stdout).toContain('default');
       expect(stdout).toContain('Health checks');
       expect(stdout).toContain('deploy');
@@ -201,7 +202,7 @@ describe(listCommand, () => {
       });
     });
 
-    it('includes each row\u{2019}s recorded check names under --checks', async () => {
+    it('includes each row’s recorded check names under --checks', async () => {
       mockReadManifest.mockReturnValue({
         version: 1,
         kits: [{ name: 'deploy', checklists: ['build'], checklistChecks: [{ checklist: 'build', checks: ['A'] }] }],
@@ -252,7 +253,7 @@ describe(listCommand, () => {
       const { stdoutChunks, stderr } = await list(['--json']);
 
       expect(stdoutChunks).toHaveLength(1);
-      expect(stderr).toContain('\u{2500}\u{2500} Uncompiled');
+      expect(stderr).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Uncompiled`);
     });
 
     it('reports an empty kit list rather than the empty-owner prose', async () => {

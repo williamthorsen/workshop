@@ -39,7 +39,7 @@ describe(createRemoteFetchContext, () => {
     expect(createRemoteFetchContext({ shouldReload: false }).cache).toBeUndefined();
   });
 
-  it('resolves a provider\u{2019}s credential once however often its header is requested', () => {
+  it('resolves a provider’s credential once however often its header is requested', () => {
     mockResolveGitHubToken.mockReturnValue('gh-secret');
     const context = createRemoteFetchContext({ shouldReload: false });
 
@@ -61,7 +61,7 @@ describe(createRemoteFetchContext, () => {
     expect(mockResolveGitHubToken).toHaveBeenCalledTimes(1);
   });
 
-  it('resolves each provider\u{2019}s credential separately', () => {
+  it('resolves each provider’s credential separately', () => {
     mockResolveGitHubToken.mockReturnValue('gh-secret');
     mockResolveBitbucketToken.mockReturnValue('bb-secret');
     const context = createRemoteFetchContext({ shouldReload: false });

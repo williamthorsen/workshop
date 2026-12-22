@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { richFormatter } from '../../layout/formatter.ts';
+import { BOX_HEAVY_HORIZONTAL, BOX_LIGHT_HORIZONTAL, MIDDLE_DOT } from '../../test-utils/glyphs.ts';
 import { formatManifestView, formatSourcesView } from '../formatList.ts';
 import { findPackageCommand } from '../test-utils/findPackageCommand.ts';
 import { buildGroup, buildKit } from '../test-utils/source-group-fixtures.ts';
@@ -16,7 +17,7 @@ describe(formatManifestView, () => {
       manifestPath: '.readyup/manifest.json',
     });
 
-    expect(result).toContain('\u{2500}\u{2500} Manifest: .readyup/manifest.json');
+    expect(result).toContain(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Manifest: .readyup/manifest.json`);
     expect(result).toContain(`${COMPILED} deploy`);
     expect(result).toContain(`${COMPILED} monitor`);
   });
@@ -27,7 +28,7 @@ describe(formatManifestView, () => {
       manifestPath: '.readyup/manifest.json',
     }).split('\n');
 
-    expect(lines[0]).toBe('\u{2500}\u{2500} Manifest: .readyup/manifest.json');
+    expect(lines[0]).toBe(`${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Manifest: .readyup/manifest.json`);
     expect(lines[1]).toBe(`${COMPILED} deploy`);
   });
 
@@ -58,7 +59,7 @@ describe(formatManifestView, () => {
       manifestPath: '.readyup/manifest.json',
     });
 
-    expect(result).toContain(`${COMPILED} default \u{00B7} General project health checks`);
+    expect(result).toContain(`${COMPILED} default ${MIDDLE_DOT} General project health checks`);
   });
 
   it('omits description suffix when description is absent', () => {
@@ -87,7 +88,7 @@ describe(formatManifestView, () => {
       manifestPath: '.readyup/manifest.json',
     });
 
-    expect(result).toContain(`${COMPILED} default (readyup v0.20.0) \u{00B7} General project health checks`);
+    expect(result).toContain(`${COMPILED} default (readyup v0.20.0) ${MIDDLE_DOT} General project health checks`);
   });
 
   it('renders version-only parenthetical when description is absent', () => {
@@ -107,7 +108,7 @@ describe(formatManifestView, () => {
       manifestPath: '.readyup/manifest.json',
     });
 
-    expect(result).toContain(`${COMPILED} legacy \u{00B7} Older kit`);
+    expect(result).toContain(`${COMPILED} legacy ${MIDDLE_DOT} Older kit`);
     expect(result).not.toContain('readyup v');
   });
 
@@ -118,7 +119,7 @@ describe(formatManifestView, () => {
     }).split('\n');
 
     expect(lines.slice(1)).toStrictEqual([
-      `${COMPILED} default (readyup v0.20.0) \u{00B7} Health`,
+      `${COMPILED} default (readyup v0.20.0) ${MIDDLE_DOT} Health`,
       `   ${CHECKLIST} setup`,
       `   ${CHECKLIST} freshness`,
     ]);
@@ -130,7 +131,10 @@ describe(formatManifestView, () => {
       manifestPath: '.readyup/manifest.json',
     }).split('\n');
 
-    expect(lines).toStrictEqual(['\u{2500}\u{2500} Manifest: .readyup/manifest.json', `${COMPILED} deploy`]);
+    expect(lines).toStrictEqual([
+      `${BOX_LIGHT_HORIZONTAL}${BOX_LIGHT_HORIZONTAL} Manifest: .readyup/manifest.json`,
+      `${COMPILED} deploy`,
+    ]);
   });
 
   it('omits both segments when both version and description are absent', () => {
@@ -151,7 +155,7 @@ describe(formatSourcesView, () => {
       groups: [buildGroup({ packageName: '@acme/kits', version: '2.1.0', kits: ['drift'] })],
     });
 
-    expect(result).toContain(`\u{2501}\u{2501} ${PACKAGE} @acme/kits@2.1.0`);
+    expect(result).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${PACKAGE} @acme/kits@2.1.0`);
   });
 
   // Built inline rather than through the helper, whose default would fill the version back in.
@@ -169,7 +173,7 @@ describe(formatSourcesView, () => {
       ],
     });
 
-    expect(result).toContain(`\u{2501}\u{2501} ${PACKAGE} plain-kit\n`);
+    expect(result).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${PACKAGE} plain-kit\n`);
   });
 
   it('hints a configured package with the run that includes it', () => {
@@ -205,8 +209,10 @@ describe(formatSourcesView, () => {
       ],
     });
 
-    expect(result).toContain(`\u{2501}\u{2501} ${PACKAGE} @acme/kits@2.1.0 \u{00B7} not listed in the readyup config`);
-    expect(result).toContain(`\u{2501}\u{2501} ${PACKAGE} plain-kit@2.1.0\n`);
+    expect(result).toContain(
+      `${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${PACKAGE} @acme/kits@2.1.0 ${MIDDLE_DOT} not listed in the readyup config`,
+    );
+    expect(result).toContain(`${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${PACKAGE} plain-kit@2.1.0\n`);
   });
 
   it('renders a description as inline detail, and a kit without one as the bare name', () => {
@@ -223,12 +229,12 @@ describe(formatSourcesView, () => {
       ],
     });
 
-    expect(result).toContain(`${COMPILED} drift \u{00B7} Dependency drift`);
+    expect(result).toContain(`${COMPILED} drift ${MIDDLE_DOT} Dependency drift`);
     expect(result).toContain(`${COMPILED} preflight`);
-    expect(result).not.toContain('preflight \u{00B7}');
+    expect(result).not.toContain(`preflight ${MIDDLE_DOT}`);
   });
 
-  it('nests a kit\u{2019}s checklists beneath it', () => {
+  it('nests a kit’s checklists beneath it', () => {
     const result = formatSourcesView({
       groups: [
         {
@@ -243,7 +249,7 @@ describe(formatSourcesView, () => {
     });
 
     expect(result).toContain(
-      `${COMPILED} drift \u{00B7} Dependency drift\n   ${CHECKLIST} lockfile\n   ${CHECKLIST} ranges`,
+      `${COMPILED} drift ${MIDDLE_DOT} Dependency drift\n   ${CHECKLIST} lockfile\n   ${CHECKLIST} ranges`,
     );
   });
 
@@ -255,7 +261,9 @@ describe(formatSourcesView, () => {
       ],
     });
 
-    expect(result).toContain(`${COMPILED} drift\n\n\u{2501}\u{2501} ${PACKAGE} plain-kit@2.1.0`);
+    expect(result).toContain(
+      `${COMPILED} drift\n\n${BOX_HEAVY_HORIZONTAL}${BOX_HEAVY_HORIZONTAL} ${PACKAGE} plain-kit@2.1.0`,
+    );
   });
 
   it('reports the empty-sources message when nothing publishes kits', () => {

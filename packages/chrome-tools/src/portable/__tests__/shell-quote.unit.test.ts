@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { quoteBashArgument } from '../shell-quote.ts';
 
+const BEL = '\u{7}';
+const DEL = '\u{7F}';
+const ESC = '\u{1B}';
+const FF = '\u{C}';
+const SOH = '\u{1}';
+const VT = '\u{B}';
+
 describe(quoteBashArgument, () => {
   it('leaves a word that bash prints unescaped bare, including non-ASCII text', () => {
     expect(quoteBashArgument('--user-data-dir=/a/b.c@d%e+f-g#h~')).toBe('--user-data-dir=/a/b.c@d%e+f-g#h~');
@@ -23,7 +30,7 @@ describe(quoteBashArgument, () => {
   });
 
   it('ANSI-C quotes a word containing a control character', () => {
-    expect(quoteBashArgument("a b\u{1}\u{7F}\u{1B}\u{7}\u{B}\u{C}\r'c\\d$e")).toBe(
+    expect(quoteBashArgument(`a b${SOH}${DEL}${ESC}${BEL}${VT}${FF}\r'c\\d$e`)).toBe(
       String.raw`$'a b\001\177\E\a\v\f\r\'c\\d$e'`,
     );
     expect(quoteBashArgument('a\nb\tc\bd')).toBe(String.raw`$'a\nb\tc\bd'`);

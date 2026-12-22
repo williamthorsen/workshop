@@ -8,6 +8,8 @@ import {
   type StatusGlyphName,
 } from '@williamthorsen/toolbelt.terminal/candidate';
 
+const ESC = '\u{1B}';
+
 /** The name by which a command reports itself and the streams that it writes to. */
 export interface CommandOutput {
   name: string;
@@ -35,13 +37,13 @@ export const OUTPUT_STYLE_VARIABLE = 'THOR_CHROME_OUTPUT_STYLE';
 export const PLAIN_PALETTE: Palette = { blue: '', bold: '', cyan: '', green: '', normal: '', red: '', yellow: '' };
 
 const ANSI_PALETTE: Palette = {
-  blue: '\u{1B}[34m',
-  bold: '\u{1B}[1m',
-  cyan: '\u{1B}[36m',
-  green: '\u{1B}[32m',
-  normal: '\u{1B}[0m',
-  red: '\u{1B}[31m',
-  yellow: '\u{1B}[33m',
+  blue: `${ESC}[34m`,
+  bold: `${ESC}[1m`,
+  cyan: `${ESC}[36m`,
+  green: `${ESC}[32m`,
+  normal: `${ESC}[0m`,
+  red: `${ESC}[31m`,
+  yellow: `${ESC}[33m`,
 };
 
 /**
