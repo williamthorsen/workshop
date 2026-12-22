@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import process from 'node:process';
 
 import type { ChildOutcome, ProducerOutcome } from './run.ts';
@@ -17,8 +17,6 @@ export function runChild(
   variables: Readonly<Record<string, string>>,
 ): Promise<ChildOutcome> {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { env: { ...process.env, ...variables }, stdio: 'inherit' });
-
     function forward(signal: NodeJS.Signals): void {
       child.kill(signal);
     }
@@ -26,8 +24,18 @@ export function runChild(
       for (const signal of FORWARDED_SIGNALS) process.off(signal, forward);
       process.off('SIGINT', ignoreSignal);
     }
+    // Install the handlers before the spawn: A signal that arrives after the spawn and before the handlers would
+    // end this process and orphan the child. A listener runs only after this block returns, when `child` is set.
     for (const signal of FORWARDED_SIGNALS) process.on(signal, forward);
     process.on('SIGINT', ignoreSignal);
+
+    let child: ChildProcess;
+    try {
+      child = spawn(command, args, { env: { ...process.env, ...variables }, stdio: 'inherit' });
+    } catch (error) {
+      release();
+      throw error;
+    }
 
     child.once('error', (error: NodeJS.ErrnoException) => {
       release();
