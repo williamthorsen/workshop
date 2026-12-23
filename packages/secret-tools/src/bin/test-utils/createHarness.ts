@@ -91,6 +91,9 @@ export function createHarness(options: HarnessOptions = {}): Harness {
             return 'added';
           },
           listSecrets: () => [...vaultRecords],
+          pushToConsumers: () => {
+            throw new Error('The harness does not push; open a store over a fake op to test a push.');
+          },
           removeConsumer: (query, address) => {
             state.consumerCalls.push({ action: 'remove', address, query });
             const key = buildKey(query, selection);

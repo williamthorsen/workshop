@@ -82,6 +82,23 @@ export function removeConsumerField(item: Record<string, unknown>, address: stri
   return { ...item, fields: readFields(item).filter((field) => !isConsumerField(field, address)) };
 }
 
+/**
+ * Sets the push record of the consumer whose label is exactly the address, returning a new item. An item without
+ * that consumer is returned unchanged, so that a consumer removed while it was pushed is not recorded again.
+ */
+export function setPushRecord(
+  item: Record<string, unknown>,
+  address: string,
+  record: { at: Date; fingerprint: string },
+): Record<string, unknown> {
+  const value = formatPushRecord(record);
+
+  return {
+    ...item,
+    fields: readFields(item).map((field) => (isConsumerField(field, address) ? { ...field, value } : field)),
+  };
+}
+
 // region | Helpers
 
 /** The section whose fields are the consumers, each labelled with its address. */
