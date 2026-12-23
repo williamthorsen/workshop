@@ -1,6 +1,7 @@
 import { type Command, createCli, UsageError, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 import type { WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import { describeOpFailure } from '../onepassword/describeOpFailure.ts';
 import {
   findTokenSource,
   resolveToken,
@@ -58,13 +59,6 @@ vault cannot be reached, which includes a vault to which the service account has
 /** Opens the default keychain, which holds the token whatever backend the config selects. */
 function openKeychain(effects: RunEffects): WritableSecretStore {
   return effects.createStore({ backend: 'keychain', keychain: undefined });
-}
-
-/** Returns the first line of what `op` wrote to stderr that is not blank, or a fixed text when it wrote nothing. */
-function readFirstLine(stderr: string): string {
-  const line = stderr.split('\n').find((candidate) => candidate.trim() !== '');
-
-  return line === undefined ? '`op` exited non-zero and reported nothing.' : line.trim();
 }
 
 /** Removes the stored token, reporting through the exit code whether one was there. */
@@ -132,7 +126,7 @@ function runStatus(effects: RunEffects, configPath: string | undefined, stdout: 
 
     return EXIT_OK;
   }
-  stdout.write(`The vault "${vault}" is unreachable: ${readFirstLine(result.stderr)}\n`);
+  stdout.write(`The vault "${vault}" is unreachable: ${describeOpFailure(result)}\n`);
 
   return EXIT_BACKEND;
 }

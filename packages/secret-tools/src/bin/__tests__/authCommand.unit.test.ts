@@ -146,7 +146,7 @@ describe('thor-secret auth', () => {
         env: { OP_SERVICE_ACCOUNT_TOKEN: 'ops_env' },
         op: {
           status: 1,
-          stderr: '\n[ERROR] 2026/12/23 "work" isn\'t a vault in this account.\nSecond line.\n',
+          stderr: '\n[ERROR] 2026/12/23 05:00:56 "work" isn\'t a vault in this account.\nSecond line.\n',
           stdout: '',
         },
       });
@@ -157,7 +157,7 @@ describe('thor-secret auth', () => {
         exitCode: 3,
         stderr: '',
         stdout:
-          'The token would come from the OP_SERVICE_ACCOUNT_TOKEN environment variable.\nThe vault "work" is unreachable: [ERROR] 2026/12/23 "work" isn\'t a vault in this account.\n',
+          'The token would come from the OP_SERVICE_ACCOUNT_TOKEN environment variable.\nThe vault "work" is unreachable: "work" isn\'t a vault in this account.\n',
       });
       expect(harness.state.opCalls[0]?.options).toStrictEqual({ token: 'ops_env' });
     });
@@ -172,7 +172,7 @@ describe('thor-secret auth', () => {
       const result = await run(['auth', 'status'], harness.effects);
 
       expect(result.exitCode).toBe(3);
-      expect(result.stdout).toContain('The vault "work" is unreachable: `op` exited non-zero and reported nothing.');
+      expect(result.stdout).toContain('The vault "work" is unreachable: `op` exited 1 and reported nothing.');
     });
 
     it('never prints the token', async () => {

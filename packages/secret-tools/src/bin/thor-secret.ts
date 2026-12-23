@@ -5,10 +5,12 @@ import process from 'node:process';
 
 import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@williamthorsen/toolbelt.cli/candidate';
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
-import { createKeychainStore, promptSecret, SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
+import { createKeychainStore, promptSecret } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { readUserConfig } from '../config/readUserConfig.ts';
+import { createOnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import { runOp } from '../onepassword/runOp.ts';
+import { resolveToken } from '../onepassword/service-account-token.ts';
 import { runChild, runProducer } from './childProcess.ts';
 import { PROGRAM_NAME } from './reportFailures.ts';
 import { run } from './run.ts';
@@ -19,7 +21,13 @@ ignoreBrokenPipes();
 
 const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
   createStore: (selection) => {
-    if (selection.backend === '1password') throw new SecretStoreError('The 1password backend is not implemented.');
+    if (selection.backend === '1password') {
+      return createOnePasswordStore({
+        resolveToken: () => resolveToken(process.env, () => createKeychainStore()),
+        runOp,
+        vault: selection.vault,
+      });
+    }
 
     return selection.keychain === undefined
       ? createKeychainStore()

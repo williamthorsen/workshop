@@ -164,6 +164,9 @@ Exit codes:
 trailing newline is dropped, since \`echo\` adds one. Either way it is passed to the backend's program on stdin, so
 it never enters an argument vector that any local process could read.
 
+On the 1password backend, a secret stored under a new service and account becomes a new API Credential item,
+and one stored over an existing item replaces the item's credential and keeps its other fields.
+
 The rest describes the keychain backend. The stored secret is read back and compared before this command reports success. Replacing an item that
 another program created can therefore raise a keychain access prompt, since verifying the write reads the
 secret.
