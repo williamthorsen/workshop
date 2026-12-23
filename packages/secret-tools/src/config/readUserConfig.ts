@@ -24,7 +24,7 @@ export function readUserConfig({ configPath, homeDir }: UserConfigInput): UserCo
 
   if (!existsSync(resolvedPath)) {
     return configPath === undefined
-      ? { ok: true, config: { backend: 'keychain', vault: undefined } }
+      ? { ok: true, config: { backend: 'keychain', vault: undefined }, path: resolvedPath }
       : fail('not found');
   }
 
@@ -51,7 +51,7 @@ export function readUserConfig({ configPath, homeDir }: UserConfigInput): UserCo
     return fail('backend is 1password, which requires 1password.vault');
   }
 
-  return { ok: true, config: { backend, vault: vault.value } };
+  return { ok: true, config: { backend, vault: vault.value }, path: resolvedPath };
 }
 
 /** The user config file, relative to the home directory. */
@@ -71,8 +71,8 @@ export interface UserConfigInput {
   readonly homeDir: string;
 }
 
-/** The user config, or what is wrong with its file, in a message that names the file. */
-export type UserConfigResult = { ok: true; config: UserConfig } | { ok: false; message: string };
+/** The user config with the absolute path of its file, or what is wrong with the file, in a message that names it. */
+export type UserConfigResult = { ok: true; config: UserConfig; path: string } | { ok: false; message: string };
 
 // region | Helpers
 

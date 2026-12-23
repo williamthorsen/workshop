@@ -10,6 +10,7 @@ describe(readUserConfig, () => {
     expect(readUserConfig({ configPath: undefined, homeDir: home.dir })).toStrictEqual({
       ok: true,
       config: { backend: 'keychain', vault: undefined },
+      path: home.resolve(USER_CONFIG_PATH),
     });
   });
 
@@ -17,18 +18,18 @@ describe(readUserConfig, () => {
     ['an empty file', ''],
     ['an empty 1password section', '1password:\n'],
   ])('selects the keychain for %s', (_label, content) => {
-    expect(readDefault(content)).toStrictEqual({ ok: true, config: { backend: 'keychain', vault: undefined } });
+    expect(readDefault(content)).toMatchObject({ ok: true, config: { backend: 'keychain', vault: undefined } });
   });
 
   it('reads the backend and the vault', () => {
-    expect(readDefault('backend: 1password\n1password:\n  vault: thor-secret\n')).toStrictEqual({
+    expect(readDefault('backend: 1password\n1password:\n  vault: thor-secret\n')).toMatchObject({
       ok: true,
       config: { backend: '1password', vault: 'thor-secret' },
     });
   });
 
   it('reads a vault beside the keychain backend, which --backend can then select', () => {
-    expect(readDefault('backend: keychain\n1password:\n  vault: thor-secret\n')).toStrictEqual({
+    expect(readDefault('backend: keychain\n1password:\n  vault: thor-secret\n')).toMatchObject({
       ok: true,
       config: { backend: 'keychain', vault: 'thor-secret' },
     });
@@ -43,6 +44,7 @@ describe(readUserConfig, () => {
     expect(readUserConfig({ configPath: home.resolve('other.yaml'), homeDir: home.dir })).toStrictEqual({
       ok: true,
       config: { backend: '1password', vault: 'elsewhere' },
+      path: home.resolve('other.yaml'),
     });
   });
 
