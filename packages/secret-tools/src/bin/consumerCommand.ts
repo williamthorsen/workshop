@@ -15,8 +15,9 @@ const { defineCommand } = createCli<RunEffects>();
  */
 export const consumerCommand: Command<RunEffects> = defineCommand({
   summary: "Add or remove a place to which a secret's value is copied",
-  description: `Record a consumer of a secret, a place to which its value is copied, or remove one. \`list\` shows each
-consumer with its last push and whether it is behind the current value. Requires the 1password backend.`,
+  description: `Record a consumer of a secret, a place to which its value is copied, or remove one. \`push\` copies the
+value to every consumer, and \`list\` shows each consumer with its last push and whether it is behind the current
+value. Requires the 1password backend.`,
   epilog: `Actions:
   add     Record the consumer; one already recorded is kept with its last push
   remove  Remove the consumer, exiting 1 if the secret does not have it
