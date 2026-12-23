@@ -15,9 +15,11 @@ export function createFakePage(options: FakePageOptions): FakePage {
     shownValue,
     timeoutMilliseconds,
     valueAfterReload = '',
+    valueBeforeClick = '',
   } = options;
   const scripts = buildPageScripts(options);
   const calls: FakePageCall[] = [];
+  let clicked = false;
   let reloaded = false;
 
   /** Records the call, throwing a page failure when the test asks for one at this call. */
@@ -38,6 +40,7 @@ export function createFakePage(options: FakePageOptions): FakePage {
         }
         if (expression === scripts.click) {
           record('click');
+          clicked = clickable;
           return Promise.resolve(clickable);
         }
         if (expression === scripts.waitForValue(timeoutMilliseconds)) {
@@ -46,7 +49,8 @@ export function createFakePage(options: FakePageOptions): FakePage {
         }
         if (expression === scripts.isValueGone) {
           record('gone');
-          return Promise.resolve(reloaded ? valueAfterReload === '' : shownValue === undefined);
+          const shown = reloaded ? valueAfterReload : clicked ? (shownValue ?? '') : valueBeforeClick;
+          return Promise.resolve(shown === '');
         }
       } catch (error) {
         return Promise.reject(error instanceof Error ? error : new Error(String(error)));
@@ -90,4 +94,6 @@ export interface FakePageOptions extends PageScriptOptions {
   readonly timeoutMilliseconds: number;
   /** What the value element shows after the reload; by default, nothing. */
   readonly valueAfterReload?: string;
+  /** What an element that the value selector matches shows before the click; by default, nothing. */
+  readonly valueBeforeClick?: string;
 }

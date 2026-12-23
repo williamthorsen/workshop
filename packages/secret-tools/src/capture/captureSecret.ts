@@ -6,8 +6,9 @@ import { DevToolsError, type DevToolsErrorKind, type DevToolsPage } from '../por
 import { buildPageScripts } from './buildPageScripts.ts';
 
 /**
- * Completes a token's creation in a page that an agent prepared and stores the value: checks the store, clicks the one
- * element that the click selector names, waits for the value, stores it, and reloads the page. The page is reloaded
+ * Completes a token's creation in a page that an agent prepared and stores the value: checks the store, confirms that
+ * the value selector does not yet match any text, clicks the one element that the click selector names, waits for the
+ * value, stores it, and reloads the page. The page is reloaded
  * only after the store succeeds, so that a value that could not be stored is still on screen to copy by hand. A
  * failure is returned rather than thrown, with what completed before it; an error that is neither a store's nor the
  * page's propagates.
@@ -54,6 +55,17 @@ export async function captureSecret({
         return {
           ...result,
           failure: { reason: `The click selector matches ${matches}, and one is expected.`, step },
+        };
+      }
+
+      if ((await page.evaluate(scripts.isValueGone)) !== true) {
+        return {
+          ...result,
+          failure: {
+            reason:
+              'The value selector already matches an element that shows text, so the new token could not be told apart from it.',
+            step,
+          },
         };
       }
 

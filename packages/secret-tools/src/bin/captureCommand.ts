@@ -33,7 +33,8 @@ screen, to copy by hand.
 
 --page selects the page whose URL starts with the prefix; without it, the browser must have exactly one page.
 --click-selector must match exactly one element. --value-selector names the element that shows the token once it
-exists: Its value is read when it has one, such as an input's, and its text otherwise. --timeout is how long to wait
+exists: Its value is read when it has one, such as an input's, and its text otherwise. Before the click, it must not
+match any element that shows text, or the new token could not be told apart from that text. --timeout is how long to wait
 for the value after the click. --expires, --issuer, --renewal-url, and --scope record metadata as \`set\` does and
 require the 1password backend.
 
@@ -42,8 +43,8 @@ fingerprint, and the failed step with its reason.
 
 Exit codes:
   0  The token was stored and the page reloaded
-  1  The element to click was not found, the value did not appear after the click, or the value was stored and the
-     page could not be reloaded
+  1  The element to click was not found, the value selector already matched text before the click, the value did
+     not appear after the click, or the value was stored and the page could not be reloaded
   2  Usage or validation error, including a browser that has no page, or several, that --page selects
   3  The store or the browser could not be reached before the click, or the store failed after it`,
   examples: [

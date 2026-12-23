@@ -132,7 +132,7 @@ async function startIssuerPage(value: string | undefined): Promise<FakeDevTools>
       if (expression.includes('const deadline')) {
         return clicked && value !== undefined ? { value: { found: true, value } } : { value: { found: false } };
       }
-      if (expression === scripts.isValueGone) return { value: fake.methods.includes('Page.reload') };
+      if (expression === scripts.isValueGone) return { value: !clicked || fake.methods.includes('Page.reload') };
 
       return { exception: 'unexpected expression' };
     },

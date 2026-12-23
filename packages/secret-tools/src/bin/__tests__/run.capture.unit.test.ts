@@ -30,7 +30,7 @@ describe('capture', () => {
     expect(result.stderr).toBe('');
     expect(harness.secrets.get('default||atlassian-api-token')).toBe(VALUE);
     expect(harness.state.devToolsCalls).toStrictEqual([{ endpoint: ENDPOINT }]);
-    expect(calls).toStrictEqual(['count', 'click', 'wait', 'reload', 'gone', 'close']);
+    expect(calls).toStrictEqual(['count', 'gone', 'click', 'wait', 'reload', 'gone', 'close']);
   });
 
   it('opens the page that --page selects', async () => {

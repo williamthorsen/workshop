@@ -22,7 +22,7 @@ describe(captureSecret, () => {
       value: VALUE,
     });
     expect(writes).toStrictEqual([VALUE]);
-    expect(calls).toStrictEqual(['count', 'click', 'wait', 'reload', 'gone', 'close']);
+    expect(calls).toStrictEqual(['count', 'gone', 'click', 'wait', 'reload', 'gone', 'close']);
     expect(page.url).toBe('https://id.example.com/tokens');
   });
 
@@ -52,6 +52,19 @@ describe(captureSecret, () => {
     expect(calls).toStrictEqual(['count', 'close']);
   });
 
+  it('does not click when the value selector already matches an element that shows text', async () => {
+    const { calls, result, writes } = await capture({ shownValue: VALUE, valueBeforeClick: 'my-token-label' });
+
+    expect(result.failure).toStrictEqual({
+      reason:
+        'The value selector already matches an element that shows text, so the new token could not be told apart from it.',
+      step: 'find-click',
+    });
+    expect(result.clicked).toBe(false);
+    expect(writes).toStrictEqual([]);
+    expect(calls).toStrictEqual(['count', 'gone', 'close']);
+  });
+
   it('reports a page that cannot be opened', async () => {
     const result = await captureSecret({
       ...SELECTORS,
@@ -76,7 +89,7 @@ describe(captureSecret, () => {
       step: 'wait-value',
     });
     expect(writes).toStrictEqual([]);
-    expect(calls).toStrictEqual(['count', 'click', 'wait', 'close']);
+    expect(calls).toStrictEqual(['count', 'gone', 'click', 'wait', 'close']);
   });
 
   it('keeps the page when the store fails after the click', async () => {
