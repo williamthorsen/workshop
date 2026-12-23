@@ -50,6 +50,14 @@ export function parsePushRecord(value: unknown): PushRecord | undefined {
   return { fingerprint, pushedAt };
 }
 
+/** The last successful push to a consumer. */
+export interface PushRecord {
+  /** The fingerprint of the value pushed, as `fingerprintValue` computes it. */
+  readonly fingerprint: string;
+  /** The time of the push, as `YYYY-MM-DDTHH:MM:SSZ`. */
+  readonly pushedAt: string;
+}
+
 /**
  * Reads every field of an item's `consumers` section, by its label and in the item's order. A label is not validated
  * as an address, so that a field added or renamed in the 1Password app is listed rather than refused.
@@ -63,23 +71,15 @@ export function readConsumers(item: Record<string, unknown>): RecordedConsumer[]
     }));
 }
 
-/** Removes the consumer whose label is exactly the address, returning a new item; the section itself is kept. */
-export function removeConsumerField(item: Record<string, unknown>, address: string): Record<string, unknown> {
-  return { ...item, fields: readFields(item).filter((field) => !isConsumerField(field, address)) };
-}
-
-/** The last successful push to a consumer. */
-export interface PushRecord {
-  /** The fingerprint of the value pushed, as `fingerprintValue` computes it. */
-  readonly fingerprint: string;
-  /** The time of the push, as `YYYY-MM-DDTHH:MM:SSZ`. */
-  readonly pushedAt: string;
-}
-
 /** A consumer as an item records it, with its push record, which is `undefined` when it was never pushed. */
 export interface RecordedConsumer {
   readonly address: string;
   readonly record: PushRecord | undefined;
+}
+
+/** Removes the consumer whose label is exactly the address, returning a new item; the section itself is kept. */
+export function removeConsumerField(item: Record<string, unknown>, address: string): Record<string, unknown> {
+  return { ...item, fields: readFields(item).filter((field) => !isConsumerField(field, address)) };
 }
 
 // region | Helpers
