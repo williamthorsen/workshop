@@ -5,7 +5,8 @@ import type { ConsumerCliResult, ConsumerProgram, RunConsumerCli } from '../runC
  * repository's secret, `vercel env ls --json` prints a project's entries in the shape that `vercel` prints them, and
  * `vercel env add` replaces the one entry for Production and Preview, advancing its `updatedAt`, as `--force` does.
  * `vercel api /v9/projects/<project>` prints the project's production deployment, and `vercel redeploy` replaces it
- * with a new one, unless the project is rolled back. It records every call, and it throws on a command that it does not know, which is a defect of the caller.
+ * with a new one, unless the project is rolled back. It records every call, and it throws on a command that it does not
+ * know, which is a defect of the caller.
  */
 export function createFakeConsumerClis({
   failures = {},

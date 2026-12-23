@@ -42,7 +42,10 @@ export interface TakeEffectOptions {
 /** How long one `vercel redeploy` may run, which includes the build. */
 const REDEPLOY_TIMEOUT_MILLISECONDS = 15 * 60 * 1000;
 
-/** The waits between reads of the production deployment after a redeploy, since Vercel assigns its domains shortly after the build. */
+/**
+ * The waits between reads of the production deployment after a redeploy, since Vercel assigns its domains shortly
+ * after the build.
+ */
 const SERVING_WAITS_MILLISECONDS = [1000, 2000, 4000, 8000, 8000];
 
 /** Describes a run of `vercel` that did not exit 0 by the last line of its stderr, or returns `undefined`. */
