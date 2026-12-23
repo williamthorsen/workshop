@@ -26,6 +26,7 @@ import { runsScript } from '../expiry-check/runsScript.ts';
 import { createOnePasswordStore, type OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import { runOp } from '../onepassword/runOp.ts';
 import { resolveToken } from '../onepassword/service-account-token.ts';
+import { openDevToolsPage } from '../portable/openDevToolsPage.ts';
 import { runChild, runProducer } from './childProcess.ts';
 import type { ResolvedAgentProgram } from './expiryCheckCommand.ts';
 import { PROGRAM_NAME } from './reportFailures.ts';
@@ -62,6 +63,7 @@ const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
   homeDir,
   isStdinTty: () => process.stdin.isTTY,
   now: () => new Date(),
+  openDevToolsPage,
   openOnePasswordStore,
   postNotification: (notice) => postNotification(notice),
   promptSecret: () => promptSecret(process.stdin, process.stderr),

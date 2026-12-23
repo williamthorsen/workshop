@@ -1,5 +1,5 @@
-import { DevToolsError, type DevToolsPage } from '../../portable/openDevToolsPage.ts';
-import { buildPageScripts, type PageScriptOptions } from '../buildPageScripts.ts';
+import { buildPageScripts, type PageScriptOptions } from '../capture/buildPageScripts.ts';
+import { DevToolsError, type DevToolsPage } from '../portable/openDevToolsPage.ts';
 
 /**
  * Builds an in-memory page that answers the scripts of `buildPageScripts` for the selectors that it is given, and

@@ -2,8 +2,8 @@ import { SecretStoreError, UnstorableSecretError } from '@williamthorsen/toolbel
 import { describe, expect, it } from 'vitest';
 
 import { DevToolsError } from '../../portable/openDevToolsPage.ts';
+import { createFakePage, type FakePageOptions } from '../../test-utils/createFakePage.ts';
 import { captureSecret, type CaptureStore } from '../captureSecret.ts';
-import { createFakePage, type FakePageOptions } from '../test-utils/createFakePage.ts';
 
 const SELECTORS = { clickSelector: '[data-testid="submitLabel"]', valueSelector: '[data-testid="apiTokenField"]' };
 const TIMEOUT_MILLISECONDS = 1000;

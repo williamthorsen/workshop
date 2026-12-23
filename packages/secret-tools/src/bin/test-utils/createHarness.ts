@@ -13,6 +13,7 @@ import type { ExpiryNotice } from '../../expiry-check/buildExpiryNotice.ts';
 import type { OnePasswordStore, SecretRecord } from '../../onepassword/createOnePasswordStore.ts';
 import type { OpOptions, OpResult } from '../../onepassword/runOp.ts';
 import type { SecretMetadata } from '../../onepassword/secretMetadata.ts';
+import type { DevToolsPage, DevToolsPageOptions } from '../../portable/openDevToolsPage.ts';
 import type { ResolvedAgentProgram } from '../expiryCheckCommand.ts';
 import type { StoreSelection } from '../resolveStoreSelection.ts';
 import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
@@ -33,6 +34,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     consumers: initialConsumers = {},
     env = {},
     op = { status: 0, stderr: '', stdout: '' },
+    page,
     consumerClis = () => {
       throw new Error('The harness does not define the consumer CLIs.');
     },
@@ -54,6 +56,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     childCalls: [],
     configPaths: [],
     consumerCalls: [],
+    devToolsCalls: [],
     installedPrograms: installedProgram === undefined ? [] : [installedProgram],
     installedSpecs: [],
     metadataWrites: [],
@@ -123,6 +126,12 @@ export function createHarness(options: HarnessOptions = {}): Harness {
       homeDir: HARNESS_HOME,
       isStdinTty: () => tty,
       now: () => now,
+      openDevToolsPage: (options) => {
+        state.devToolsCalls.push(options);
+        if (page === undefined) throw new Error('The harness does not define a page.');
+
+        return page instanceof Error ? Promise.reject(page) : Promise.resolve(page);
+      },
       openOnePasswordStore: (vault): OnePasswordStore => {
         state.openedVaults.push(vault);
         if (failure !== undefined) throw new SecretStoreError(failure);
@@ -225,6 +234,8 @@ export interface Harness {
     checkWrites: Date[];
     childCalls: ChildCall[];
     configPaths: (string | undefined)[];
+    /** The options of each `openDevToolsPage`, in order. */
+    devToolsCalls: DevToolsPageOptions[];
     /** Every `addConsumer` and `removeConsumer` on the 1Password store, in order. */
     consumerCalls: { action: 'add' | 'remove'; address: string; query: SecretQuery }[];
     /** The program arguments of each plist installed, the last of which is the installed agent's. */
@@ -285,6 +296,8 @@ export interface HarnessOptions {
   now?: Date;
   /** Makes `postNotification` reject with this message. */
   notifyFailure?: string;
+  /** The page that `openDevToolsPage` opens; an error makes it reject with the error. */
+  page?: DevToolsPage | Error;
   /** How every run of `op` ends; an error makes the run throw it. */
   op?: Error | OpResult;
   /** Each producer's outcome by command; an error makes the producer reject with it. */

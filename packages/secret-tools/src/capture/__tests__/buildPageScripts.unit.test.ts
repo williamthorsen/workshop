@@ -42,7 +42,7 @@ describe(buildPageScripts, () => {
     const field = createElement({ textContent: 'label', value: 'ATATT-value' });
     const { page } = createPage({ [VALUE]: [field] });
 
-    await expect(evaluateIn(page, buildScripts().waitForValue(0))).resolves.toEqual({
+    await expect(evaluateAsyncIn(page, buildScripts().waitForValue(0))).resolves.toStrictEqual({
       found: true,
       value: 'ATATT-value',
     });
@@ -50,7 +50,7 @@ describe(buildPageScripts, () => {
     const text = createElement({ textContent: '  ghp_value \n' });
     const { page: textPage } = createPage({ [VALUE]: [text] });
 
-    await expect(evaluateIn(textPage, buildScripts().waitForValue(0))).resolves.toEqual({
+    await expect(evaluateAsyncIn(textPage, buildScripts().waitForValue(0))).resolves.toStrictEqual({
       found: true,
       value: 'ghp_value',
     });
@@ -63,7 +63,7 @@ describe(buildPageScripts, () => {
       field.value = 'late-value';
     }, 20);
 
-    await expect(evaluateIn(page, buildScripts(5).waitForValue(1000))).resolves.toEqual({
+    await expect(evaluateAsyncIn(page, buildScripts(5).waitForValue(1000))).resolves.toStrictEqual({
       found: true,
       value: 'late-value',
     });
@@ -72,7 +72,7 @@ describe(buildPageScripts, () => {
   it('gives up once the time is up', async () => {
     const { page } = createPage({ [VALUE]: [createElement({ value: '' })] });
 
-    await expect(evaluateIn(page, buildScripts(5).waitForValue(20))).resolves.toEqual({ found: false });
+    await expect(evaluateAsyncIn(page, buildScripts(5).waitForValue(20))).resolves.toStrictEqual({ found: false });
   });
 
   it('reports the value as gone when no element shows one', () => {
@@ -123,9 +123,16 @@ function createPage(elements: Record<string, FakeElement[]>) {
 }
 
 /**
- * Evaluates an expression in a context whose globals are the fake page's, as a browser evaluates it in the page. An
- * object that it returns belongs to that context, so the tests compare it with `toEqual`, which ignores its prototype.
+ * Evaluates an expression that returns a promise in the fake page's context, and copies the settled value into this
+ * context, whose prototypes `toStrictEqual` compares.
  */
+async function evaluateAsyncIn(page: Record<string, unknown>, expression: string): Promise<unknown> {
+  const settled: unknown = await evaluateIn(page, expression);
+
+  return structuredClone(settled);
+}
+
+/** Evaluates an expression in a context whose globals are the fake page's, as a browser evaluates it in the page. */
 function evaluateIn(page: Record<string, unknown>, expression: string): unknown {
   const value: unknown = vm.runInNewContext(expression, page);
 

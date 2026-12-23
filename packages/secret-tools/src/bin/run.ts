@@ -6,8 +6,10 @@ import type { RunConsumerCli } from '../consumers/runConsumerCli.ts';
 import type { ExpiryNotice } from '../expiry-check/buildExpiryNotice.ts';
 import type { OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import type { RunOp } from '../onepassword/runOp.ts';
+import type { DevToolsPage, DevToolsPageOptions } from '../portable/openDevToolsPage.ts';
 import { authCommand } from './authCommand.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
+import { captureCommand } from './captureCommand.ts';
 import { consumerCommand } from './consumerCommand.ts';
 import { type AgentEffects, expiryCheckCommand, type ResolvedAgentProgram } from './expiryCheckCommand.ts';
 import { listCommand } from './listCommand.ts';
@@ -55,6 +57,7 @@ Exit codes:
   3  The backend could not be reached`,
   commands: {
     auth: authCommand,
+    capture: captureCommand,
     consumer: consumerCommand,
     delete: defineCommand({
       summary: 'Remove a secret',
@@ -253,6 +256,8 @@ export interface RunEffects {
     args: readonly string[],
     variables: Readonly<Record<string, string>>,
   ) => Promise<ChildOutcome>;
+  /** Connects to one page of a browser through its DevTools endpoint, through which `capture` reads a token. */
+  readonly openDevToolsPage: (options: DevToolsPageOptions) => Promise<DevToolsPage>;
   /** Opens the 1Password store over the vault, with the metadata and listing that the keychain lacks. */
   readonly openOnePasswordStore: (vault: string) => OnePasswordStore;
   /** Runs `gh` or `vercel`, through which `push` copies a value to a consumer. */
