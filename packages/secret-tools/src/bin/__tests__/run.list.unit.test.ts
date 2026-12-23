@@ -12,8 +12,8 @@ const ONEPASSWORD_CONFIG: UserConfigResult = {
 };
 
 const RECORDS: SecretRecord[] = [
-  { metadata: { expiresOn: '2027-03-01' }, title: 'later' },
-  { metadata: { expiresOn: '2027-01-15', issuer: 'Example Inc.' }, title: 'soon:me' },
+  { consumers: [], metadata: { expiresOn: '2027-03-01' }, title: 'later' },
+  { consumers: [], metadata: { expiresOn: '2027-01-15', issuer: 'Example Inc.' }, title: 'soon:me' },
 ];
 
 describe('list', () => {

@@ -20,6 +20,7 @@ import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
 export function createHarness(options: HarnessOptions = {}): Harness {
   const {
     child = { exitCode: 0 },
+    consumers: initialConsumers = {},
     env = {},
     op = { status: 0, stderr: '', stdout: '' },
     config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
@@ -34,9 +35,11 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     vaultRecords = [],
   } = options;
   const secrets = new Map(Object.entries(stored));
+  const consumers = new Map(Object.entries(initialConsumers).map(([key, addresses]) => [key, [...addresses]]));
   const state: Harness['state'] = {
     childCalls: [],
     configPaths: [],
+    consumerCalls: [],
     metadataWrites: [],
     opCalls: [],
     openedVaults: [],
@@ -71,11 +74,37 @@ export function createHarness(options: HarnessOptions = {}): Harness {
       openOnePasswordStore: (vault): OnePasswordStore => {
         state.openedVaults.push(vault);
         if (failure !== undefined) throw new SecretStoreError(failure);
-        const store = createMapStore({ backend: '1password', vault });
+        const selection: StoreSelection = { backend: '1password', vault };
+        const store = createMapStore(selection);
 
         return {
           ...store,
+          addConsumer: (query, address) => {
+            state.consumerCalls.push({ action: 'add', address, query });
+            const key = buildKey(query, selection);
+            if (!secrets.has(key)) return 'missing';
+
+            const recorded = consumers.get(key) ?? [];
+            if (recorded.includes(address)) return 'present';
+
+            consumers.set(key, [...recorded, address]);
+            return 'added';
+          },
           listSecrets: () => [...vaultRecords],
+          removeConsumer: (query, address) => {
+            state.consumerCalls.push({ action: 'remove', address, query });
+            const key = buildKey(query, selection);
+            if (!secrets.has(key)) return 'missing';
+
+            const recorded = consumers.get(key) ?? [];
+            if (!recorded.includes(address)) return 'absent';
+
+            consumers.set(
+              key,
+              recorded.filter((consumer) => consumer !== address),
+            );
+            return 'removed';
+          },
           setSecret: (query, secret, metadata = {}) => {
             store.setSecret(query, secret);
             state.metadataWrites.push({ metadata, query });
@@ -115,6 +144,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
       },
     },
+    consumers,
     secrets,
     state,
   };
@@ -122,12 +152,16 @@ export function createHarness(options: HarnessOptions = {}): Harness {
 
 /** The effects that a test passes to `run`, with what they hold and record. */
 export interface Harness {
+  /** The consumers of each secret of the 1Password store, keyed as `secrets` is. */
+  consumers: Map<string, string[]>;
   effects: RunEffects;
   secrets: Map<string, string>;
   /** What the effects recorded, which is how a test sees that the command never prompted or never ran. */
   state: {
     childCalls: ChildCall[];
     configPaths: (string | undefined)[];
+    /** Every `addConsumer` and `removeConsumer` on the 1Password store, in order. */
+    consumerCalls: { action: 'add' | 'remove'; address: string; query: SecretQuery }[];
     /** The metadata that each `setSecret` on the 1Password store received. */
     metadataWrites: { metadata: SecretMetadata; query: SecretQuery }[];
     opCalls: { args: readonly string[]; options: OpOptions }[];
@@ -149,6 +183,8 @@ export const HARNESS_VERSION = '9.9.9';
 /** What a test sets up before it runs a command; every omitted option is the uneventful case. */
 export interface HarnessOptions {
   child?: ChildOutcome;
+  /** The consumers of each secret of the 1Password store, keyed as `stored` is. */
+  consumers?: Record<string, string[]>;
   /** What reading the user config returns; by default, the keychain backend without a vault. */
   config?: UserConfigResult;
   env?: NodeJS.ProcessEnv;
