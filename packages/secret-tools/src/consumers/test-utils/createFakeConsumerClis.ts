@@ -16,7 +16,7 @@ export function createFakeConsumerClis({
   const projects = new Map(
     Object.entries(vercelEntries).map(([key, entries]) => [key, entries.map((entry) => ({ ...entry }))]),
   );
-  let clock = 1_000;
+  let clock = 1000;
 
   /** Answers one call by the subcommand that its first two arguments name. */
   function answer(program: ConsumerProgram, args: readonly string[], stdin: string | undefined): ConsumerCliResult {

@@ -1,6 +1,6 @@
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { type ConsumerAddress, CONSUMER_TYPES, parseConsumerAddress } from './parseConsumerAddress.ts';
+import { CONSUMER_TYPES, type ConsumerAddress, parseConsumerAddress } from './parseConsumerAddress.ts';
 import type { ConsumerCliResult, ConsumerProgram, RunConsumerCli } from './runConsumerCli.ts';
 import {
   findLayoutProblem,

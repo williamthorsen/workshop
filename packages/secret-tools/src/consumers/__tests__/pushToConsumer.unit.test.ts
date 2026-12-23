@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { pushToConsumer, type PushOptions } from '../pushToConsumer.ts';
+import { type PushOptions, pushToConsumer } from '../pushToConsumer.ts';
 import {
   createFakeConsumerClis,
   type FakeConsumerClis,
