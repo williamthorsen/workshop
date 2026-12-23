@@ -12,7 +12,7 @@ export function buildSecretList(
   today: Date,
   expiringWithin?: number,
 ): SecretListResult {
-  const entries = records.map(({ metadata, title }): SecretListEntry => {
+  const entries = records.map(({ consumers, metadata, title }): SecretListEntry => {
     const separator = title.indexOf(':');
     const expiresOn = metadata.expiresOn ?? null;
 
@@ -25,7 +25,9 @@ export function buildSecretList(
       issuer: metadata.issuer ?? null,
       renewalUrl: metadata.renewalUrl ?? null,
       scope: metadata.scope ?? null,
-      consumers: [],
+      consumers: consumers
+        .map(({ address, behind, pushedAt }) => ({ address, pushedAt, behind }))
+        .toSorted((left, right) => left.address.localeCompare(right.address)),
     };
   });
   const kept =
@@ -36,14 +38,24 @@ export function buildSecretList(
   return { secrets: kept.toSorted(compareEntries) };
 }
 
+/** A consumer of a secret as `list` reports it. */
+export interface ListedConsumer {
+  /** The consumer's address, as its field's label records it. */
+  readonly address: string;
+  /** The time of the last push, as `YYYY-MM-DDTHH:MM:SSZ`, or `null` when the consumer was never pushed. */
+  readonly pushedAt: string | null;
+  /** Whether the consumer was never pushed, or was last pushed a value other than the current one. */
+  readonly behind: boolean;
+}
+
 /** Renders the result as JSON, for `list --json`. */
 export function renderSecretListJson(result: SecretListResult): string {
   return `${serializeReadout({ data: result, sensitive: [] })}\n`;
 }
 
 /**
- * Renders the result as a table of each secret's address, expiry, and days left, or as one line that names the vault
- * and the window when nothing is listed.
+ * Renders the result as a table of each secret's address, expiry, and days left, with a line under a secret's row
+ * for each of its consumers, or as one line that names the vault and the window when nothing is listed.
  */
 export function renderSecretListText(
   result: SecretListResult,
@@ -64,11 +76,22 @@ export function renderSecretListText(
     ]),
   ];
   const widths = [0, 1].map((column) => Math.max(...rows.map((row) => row[column]?.length ?? 0)));
+  const consumers = result.secrets.flatMap((secret) => secret.consumers);
+  const consumerWidths = {
+    address: Math.max(0, ...consumers.map(({ address }) => address.length)),
+    pushedAt: Math.max(0, ...consumers.map(({ pushedAt }) => (pushedAt ?? NEVER_PUSHED).length)),
+  };
+  const [header = '', ...secretRows] = rows.map(([address = '', expires = '', daysLeft = '']) =>
+    [address.padEnd(widths[0] ?? 0), expires.padEnd(widths[1] ?? 0), daysLeft].join('  '),
+  );
 
-  return rows
-    .map(([address = '', expires = '', daysLeft = '']) =>
-      [address.padEnd(widths[0] ?? 0), expires.padEnd(widths[1] ?? 0), daysLeft].join('  '),
-    )
+  return [
+    header,
+    ...result.secrets.flatMap(({ consumers: secretConsumers }, index) => [
+      secretRows[index] ?? '',
+      ...secretConsumers.map((consumer) => renderConsumerLine(consumer, consumerWidths)),
+    ]),
+  ]
     .join('\n')
     .concat('\n');
 }
@@ -86,8 +109,8 @@ export interface SecretListEntry {
   readonly issuer: string | null;
   readonly renewalUrl: string | null;
   readonly scope: string | null;
-  /** The places to which the value is copied, which a later version records; empty until then. */
-  readonly consumers: readonly never[];
+  /** The places to which the value is copied, in address order. */
+  readonly consumers: readonly ListedConsumer[];
 }
 
 /** The result of `list`, which the text and JSON renderers read. */
@@ -101,6 +124,9 @@ export interface SecretListResult {
 const EMPTY_CELL = '-';
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** What a consumer line shows in place of the time of a push that never happened. */
+const NEVER_PUSHED = 'never';
 
 /** Orders entries by days left, the entries without an expiry last, then by address. */
 function compareEntries(left: SecretListEntry, right: SecretListEntry): number {
@@ -120,6 +146,16 @@ function countDaysBetween(today: Date, date: string): number {
   const from = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
 
   return Math.round((Date.UTC(year, month - 1, day) - from) / MILLISECONDS_PER_DAY);
+}
+
+/** Renders a consumer's line, indented under its secret, with its address and time padded to the widest. */
+function renderConsumerLine(
+  { address, behind, pushedAt }: ListedConsumer,
+  widths: { address: number; pushedAt: number },
+): string {
+  const columns = [address.padEnd(widths.address), (pushedAt ?? NEVER_PUSHED).padEnd(widths.pushedAt)];
+
+  return `  ${[...columns, behind ? 'behind' : ''].join('  ')}`.trimEnd();
 }
 
 // endregion | Helpers

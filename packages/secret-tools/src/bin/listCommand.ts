@@ -11,9 +11,12 @@ const { defineCommand } = createCli<RunEffects>();
 export const listCommand: Command<RunEffects> = defineCommand({
   summary: 'List the secrets with their expiry, soonest first',
   description: `Print one row per secret in the vault with its expiry and the days left, soonest first, and the secrets
-without an expiry last. A secret's value is never printed. Requires the 1password backend.`,
+without an expiry last. Under each row, print one line per consumer with its last push, or \`never\`, and
+\`behind\` when it was never pushed or was last pushed a value other than the current one. A secret's value is never
+printed. Requires the 1password backend.`,
   epilog: `--json prints each secret with its service, account, expiry (expiresOn, as YYYY-MM-DD), days left
-(daysLeft, negative once expired), issuer, renewal URL, and scope, each null when unset, and its consumers.
+(daysLeft, negative once expired), issuer, renewal URL, and scope, each null when unset, and its consumers, each
+with its address, its last push (pushedAt, as YYYY-MM-DDTHH:MM:SSZ, null when never pushed), and behind.
 
 \`list\` reads every item of the vault, so it makes one request to 1Password to list the vault and two for each
 secret, which count against the service account's limits.`,

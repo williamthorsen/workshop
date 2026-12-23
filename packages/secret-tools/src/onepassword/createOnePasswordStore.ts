@@ -9,13 +9,14 @@ import {
 import { buildItemTitle } from './buildItemTitle.ts';
 import { describeOpFailure } from './describeOpFailure.ts';
 import type { OpResult, RunOp } from './runOp.ts';
+import { addConsumerField, fingerprintValue, readConsumers, removeConsumerField } from './secretConsumers.ts';
 import { applySecretMetadata, readSecretMetadata, type SecretMetadata } from './secretMetadata.ts';
 import { TOKEN_ENV_VARIABLE } from './service-account-token.ts';
 
 /**
  * Creates a secret store over one 1Password vault, which it reaches by running `op` as a service account. A secret is
  * one API Credential item whose title `buildItemTitle` builds, whose `credential` field holds the value, and whose
- * other fields hold the metadata that `applySecretMetadata` writes.
+ * other fields hold the metadata that `applySecretMetadata` writes and the consumers that `addConsumerField` writes.
  *
  * Every operation on one secret lists the vault and matches the title exactly, then acts on the item's ID, so that an
  * absent item and a duplicated title are told apart without reading `op`'s error text. A secret's value reaches `op`
@@ -95,7 +96,43 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
     return item;
   }
 
+  /**
+   * Edits an existing item: reads it with its credential, refuses an item that is not an API Credential item, and
+   * sends the whole edited item back, so that every field, section, and tag that the edit does not name survives it.
+   * An edit that returns `undefined` changes nothing, and nothing is sent.
+   */
+  function editItem(
+    id: string,
+    query: SecretQuery,
+    edit: (item: Record<string, unknown>) => Record<string, unknown> | undefined,
+  ): 'edited' | 'unchanged' {
+    const item = readItem(id, { reveal: true });
+    if (findCredentialField(item) === undefined) {
+      throw new SecretStoreError(
+        `1Password: The item "${buildItemTitle(query)}" in the vault "${vault}" is not an API Credential item, so it was not changed.`,
+      );
+    }
+    const edited = edit(item);
+    if (edited === undefined) return 'unchanged';
+
+    // The JSON contains the credential, so it reaches `op` on stdin.
+    runWithValue(['item', 'edit', id, '--vault', vault, '--format', 'json'], JSON.stringify(edited));
+
+    return 'edited';
+  }
+
   return {
+    addConsumer(query, address) {
+      const id = findItemId(query);
+      if (id === undefined) return 'missing';
+
+      const outcome = editItem(id, query, (item) =>
+        hasConsumer(item, address) ? undefined : addConsumerField(item, address),
+      );
+
+      return outcome === 'edited' ? 'added' : 'present';
+    },
+
     deleteSecret(query) {
       const id = findItemId(query);
       if (id === undefined) return false;
@@ -125,10 +162,22 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
     },
 
     listSecrets() {
-      return listItems().map(({ id, title }) => ({
-        metadata: readSecretMetadata(readItem(id, { reveal: false })),
-        title,
-      }));
+      return listItems().map(({ id, title }) => {
+        const item = readItem(id, { reveal: false });
+
+        return { consumers: readConsumerStates(item), metadata: readSecretMetadata(item), title };
+      });
+    },
+
+    removeConsumer(query, address) {
+      const id = findItemId(query);
+      if (id === undefined) return 'missing';
+
+      const outcome = editItem(id, query, (item) =>
+        hasConsumer(item, address) ? removeConsumerField(item, address) : undefined,
+      );
+
+      return outcome === 'edited' ? 'removed' : 'absent';
     },
 
     setSecret(query, secret, metadata = {}) {
@@ -142,26 +191,41 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
         return;
       }
 
-      const item = readItem(id, { reveal: true });
-      if (findCredentialField(item) === undefined) {
-        throw new SecretStoreError(
-          `1Password: The item "${buildItemTitle(query)}" in the vault "${vault}" is not an API Credential item, so it was not changed.`,
+      editItem(id, query, (item) => {
+        const fields = readFields(item).map((field) =>
+          isRecord(field) && field['id'] === CREDENTIAL_FIELD_ID ? { ...field, value: secret } : field,
         );
-      }
-      // Send the whole item back, so that every field, section, and tag that this edit does not name survives it.
-      const fields = readFields(item).map((field) =>
-        isRecord(field) && field['id'] === CREDENTIAL_FIELD_ID ? { ...field, value: secret } : field,
-      );
-      const edited = applySecretMetadata({ ...item, fields }, metadata);
-      runWithValue(['item', 'edit', id, '--vault', vault, '--format', 'json'], JSON.stringify(edited));
+
+        return applySecretMetadata({ ...item, fields }, metadata);
+      });
     },
   };
 }
 
-/** A secret store over a 1Password vault, which also records and lists each secret's metadata. */
+/** A consumer of a secret, as `listSecrets` reports it. */
+export interface ConsumerState {
+  /** The field's label, which `thor-secret` writes as the consumer's address. */
+  readonly address: string;
+  /** Whether the consumer was never pushed, or was last pushed a value other than the current one. */
+  readonly behind: boolean;
+  /** The time of the last push, as `YYYY-MM-DDTHH:MM:SSZ`, or `null` when the consumer was never pushed. */
+  readonly pushedAt: string | null;
+}
+
+/** A secret store over a 1Password vault, which also records and lists each secret's metadata and consumers. */
 export interface OnePasswordStore extends WritableSecretStore {
-  /** Returns each item in the vault with its metadata, never with its value. */
+  /**
+   * Adds a consumer to a secret, returning `present` when the secret already has it, which keeps its push record,
+   * and `missing` when the secret is not stored.
+   */
+  addConsumer(query: SecretQuery, address: string): 'added' | 'missing' | 'present';
+  /** Returns each item in the vault with its metadata and consumers, never with its value. */
   listSecrets(): SecretRecord[];
+  /**
+   * Removes the consumer whose address is exactly `address`, returning `absent` when the secret does not have it and
+   * `missing` when the secret is not stored.
+   */
+  removeConsumer(query: SecretQuery, address: string): 'absent' | 'missing' | 'removed';
   /** Stores a secret with the metadata that it is given, keeping every field of an existing item that it does not name. */
   setSecret(query: SecretQuery, secret: string, metadata?: SecretMetadata): void;
 }
@@ -177,6 +241,7 @@ export interface OnePasswordStoreOptions {
 
 /** One item of the vault, as `listSecrets` reports it. */
 export interface SecretRecord {
+  readonly consumers: readonly ConsumerState[];
   readonly metadata: SecretMetadata;
   readonly title: string;
 }
@@ -213,6 +278,11 @@ function findCredentialField(item: Record<string, unknown>): Record<string, unkn
   );
 }
 
+/** Returns whether an item has the consumer whose address is exactly `address`. */
+function hasConsumer(item: Record<string, unknown>, address: string): boolean {
+  return readConsumers(item).some((consumer) => consumer.address === address);
+}
+
 /** Parses what `op` printed under `--format json`. The output may hold a secret, so a failure does not quote it. */
 function parseJson(stdout: string): unknown {
   try {
@@ -220,6 +290,21 @@ function parseJson(stdout: string): unknown {
   } catch {
     throw new SecretStoreError('1Password: `op` printed output that is not JSON.');
   }
+}
+
+/**
+ * Reads an item's consumers with whether each is behind its current credential, by the fingerprint of its last push.
+ * A consumer of an item without a credential value is behind, since there is not a value to compare.
+ */
+function readConsumerStates(item: Record<string, unknown>): ConsumerState[] {
+  const credential = findCredentialField(item)?.['value'];
+  const current = typeof credential === 'string' && credential !== '' ? fingerprintValue(credential) : undefined;
+
+  return readConsumers(item).map(({ address, record }) => ({
+    address,
+    behind: record === undefined || record.fingerprint !== current,
+    pushedAt: record?.pushedAt ?? null,
+  }));
 }
 
 /** Returns an item's fields, or an empty list for an item without a list of them. */

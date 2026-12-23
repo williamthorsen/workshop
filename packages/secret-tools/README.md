@@ -2,7 +2,7 @@
 
 # @williamthorsen/secret-tools
 
-A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account.
+A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account. In a 1Password vault, it also records where each secret's value is copied, and reports which copies are behind the current value.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -85,9 +85,38 @@ thor-secret list --json
 
 `--expires` sets the item's own expiry field, and `--issuer`, `--renewal-url`, and `--scope` set fields of its Metadata section. `set` keeps the metadata that it does not name, and changes metadata only together with a value; to change a field alone, edit it in the 1Password app. `list` prints each secret's expiry and the days left, soonest first, and `--expiring <days>` keeps the secrets that expire within that many days, including the expired ones. `list --json` prints the same entries with the issuer, the renewal URL, and the scope. On the keychain backend, the metadata options and `list` are usage errors.
 
+### Consumers
+
+A consumer is a place to which a secret's value is copied. `consumer add` records one on the secret's item, and `list` shows each consumer under its secret with its last push and whether it is behind:
+
+```bash
+thor-secret consumer add npm-token github:williamthorsen/workshop/NPM_TOKEN
+thor-secret consumer add database-url vercel:my-team/web-app/DATABASE_URL
+thor-secret list
+```
+
+```text
+SECRET        EXPIRES  DAYS LEFT
+database-url  -        -
+  vercel:my-team/web-app/DATABASE_URL       never  behind
+npm-token     -        -
+  github:williamthorsen/workshop/NPM_TOKEN  never  behind
+```
+
+A consumer is addressed in one of two forms:
+
+- `github:<owner>/<repo>/<NAME>`: a repository's Actions secret. Environment and organization secrets are not consumers.
+- `vercel:<team>/<project>/<NAME>`: a project's sensitive environment variable, in Production and Preview.
+
+`consumer add` refuses any other address as a usage error, and keeps a consumer that is already recorded. `consumer remove` takes the address as `list` shows it, so it also removes a consumer that was added or renamed in the 1Password app, and exits 1 when the secret does not have the consumer. Neither action prompts for confirmation. On the keychain backend, `consumer` is a usage error.
+
+A consumer is behind when it was never pushed, or when the value last pushed to it differs from the current one. `list` compares a fingerprint of the value rather than a time, so a value edited in the 1Password app makes its consumers behind. `list --json` reports each consumer's `address`, `pushedAt`, and `behind`. `thor-secret` does not yet push a value to its consumers, so every consumer reads as never pushed.
+
 ### How a secret is stored
 
 The item's title is the address, `<service>` or `<service>:<account>`, so a service name cannot contain a colon on this backend. `set` on an existing item replaces its credential and keeps its other fields, sections, and tags. Two items with the same title are reported as a failure (exit 3) and not guessed between. A secret's value reaches `op` on stdin and never in an argument, and nothing about a secret is written to a file.
+
+Each consumer is a text field of the item's Consumers section, labelled with its address. The field's value records the last successful push as `<time> sha256:<fingerprint>`, such as `2026-12-23T12:00:00Z sha256:0123456789abcdef`: the time in UTC at second precision, and the first 16 hex characters of the SHA-256 of the value pushed. An empty value means that the consumer was never pushed, and a value of any other form reads as never pushed. The fingerprint is stored only on the item, which already holds the value, and `list` never prints it.
 
 ### What a check against a real account found
 
@@ -96,6 +125,7 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 - The service account read, created, edited, and deleted items in its vault, so the backend does not need a Business plan.
 - A shell without a terminal did not get a biometric prompt, with the desktop app's CLI integration turned on.
 - `op item get` prints a concealed field's value in its JSON whether or not `--reveal` is passed, so `list` discards each credential as it reads the item, and never prints or stores one.
+- `op item edit` accepted a new Consumers section and its fields in the item's JSON, and kept every other field. `op` prints a field whose value is empty without a `value` key, which `list` reads as never pushed.
 - `op service-account ratelimit` reported these [limits](https://developer.1password.com/docs/service-accounts/rate-limits/) for the account: 1,000 reads and 100 writes an hour for the token, and 1,000 requests a day for the whole account. Each read and each write counts as one request against the daily limit.
 
 | Command                                              | Reads    | Writes | Requests against the daily limit |
@@ -106,7 +136,9 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 | `set`, for a new secret                              | 2        | 1      | 3                                |
 | `set`, for an existing secret                        | 6        | 1      | 7                                |
 | `delete`                                             | 4        | 1      | 5                                |
+| `consumer add` or `consumer remove`, when it edits   | 6        | 1      | 7                                |
+| `consumer add` or `consumer remove`, otherwise       | 3        | 0      | 3                                |
 | `auth status`, when the config names a vault         | 1        | 0      | 1                                |
 | `list`, for a vault of _n_ secrets                   | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 
-The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The metadata options do not add a request to `set`. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
+The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The metadata options do not add a request to `set`. The two `consumer` rows are derived from the `op` commands that each action runs, which are those of `set` on an existing secret and of `get`; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.

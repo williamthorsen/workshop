@@ -200,7 +200,7 @@ describe(createOnePasswordStore, () => {
       store.setSecret(QUERY, SECRET, METADATA);
 
       expect(op.items[0]).toMatchObject({ sections: [{ id: 'metadata', label: 'Metadata' }] });
-      expect(store.listSecrets()).toStrictEqual([{ metadata: METADATA, title: TITLE }]);
+      expect(store.listSecrets()).toStrictEqual([{ consumers: [], metadata: METADATA, title: TITLE }]);
     });
 
     it('writes the expiry as the epoch of its local midnight, which op itself stores for a date', () => {
@@ -224,7 +224,7 @@ describe(createOnePasswordStore, () => {
       const fields = Array.isArray(item?.['fields']) ? item['fields'] : [];
       expect(fields).toStrictEqual(expect.arrayContaining(readFixtureFields(before).filter(isUnchangedByMetadata)));
       expect(item).toMatchObject({ sections: [{ label: 'Meta' }, { id: 'metadata' }], tags: ['probe-tag'] });
-      expect(store.listSecrets()).toStrictEqual([{ metadata: METADATA, title: TITLE }]);
+      expect(store.listSecrets()).toStrictEqual([{ consumers: [], metadata: METADATA, title: TITLE }]);
     });
 
     it('keeps every metadata value that the command does not name', () => {
@@ -234,6 +234,7 @@ describe(createOnePasswordStore, () => {
 
       expect(store.listSecrets()).toStrictEqual([
         {
+          consumers: [],
           metadata: {
             expiresOn: '2027-01-15',
             issuer: 'Example Inc.',
@@ -261,6 +262,7 @@ describe(createOnePasswordStore, () => {
 
       expect(store.listSecrets()).toStrictEqual([
         {
+          consumers: [],
           metadata: {
             expiresOn: '2027-01-15',
             issuer: 'Example Inc.',
@@ -269,7 +271,7 @@ describe(createOnePasswordStore, () => {
           },
           title: TITLE,
         },
-        { metadata: {}, title: 'other' },
+        { consumers: [], metadata: {}, title: 'other' },
       ]);
       expect(op.calls.map(({ args }) => args)).toStrictEqual([
         ['item', 'list', '--vault', 'work', '--format', 'json'],
@@ -298,7 +300,7 @@ describe(createOnePasswordStore, () => {
       const fields = readFixtureFields(item).map((field) => (field['id'] === 'expires' ? { ...field, value } : field));
       const { store } = createStore({ items: [{ ...item, fields }] });
 
-      expect(store.listSecrets()).toStrictEqual([{ metadata: {}, title: TITLE }]);
+      expect(store.listSecrets()).toStrictEqual([{ consumers: [], metadata: {}, title: TITLE }]);
     });
 
     it('returns an empty list for an empty vault', () => {

@@ -5,12 +5,15 @@ import { buildSecretList, renderSecretListJson, renderSecretListText } from '../
 
 const TODAY = new Date(2027, 0, 10, 23, 30);
 
+const GITHUB = 'github:owner/repo/TOKEN';
+const VERCEL = 'vercel:team/project/TOKEN';
+
 const RECORDS: SecretRecord[] = [
-  { metadata: {}, title: 'unexpiring' },
-  { metadata: { expiresOn: '2027-03-01', issuer: 'Example Inc.' }, title: 'later:me' },
-  { metadata: { expiresOn: '2027-01-08' }, title: 'expired' },
-  { metadata: { expiresOn: '2027-01-10' }, title: 'today' },
-  { metadata: { expiresOn: '2027-01-20' }, title: 'soon' },
+  { consumers: [], metadata: {}, title: 'unexpiring' },
+  { consumers: [], metadata: { expiresOn: '2027-03-01', issuer: 'Example Inc.' }, title: 'later:me' },
+  { consumers: [], metadata: { expiresOn: '2027-01-08' }, title: 'expired' },
+  { consumers: [], metadata: { expiresOn: '2027-01-10' }, title: 'today' },
+  { consumers: [], metadata: { expiresOn: '2027-01-20' }, title: 'soon' },
 ];
 
 describe(buildSecretList, () => {
@@ -28,8 +31,8 @@ describe(buildSecretList, () => {
 
   it('orders secrets with the same days left by address', () => {
     const records = [
-      { metadata: { expiresOn: '2027-01-20' }, title: 'b' },
-      { metadata: { expiresOn: '2027-01-20' }, title: 'a' },
+      { consumers: [], metadata: { expiresOn: '2027-01-20' }, title: 'b' },
+      { consumers: [], metadata: { expiresOn: '2027-01-20' }, title: 'a' },
     ];
 
     expect(buildSecretList(records, TODAY).secrets.map(({ address }) => address)).toStrictEqual(['a', 'b']);
@@ -56,8 +59,22 @@ describe(buildSecretList, () => {
     });
   });
 
+  it('lists each consumer in address order with its last push and whether it is behind', () => {
+    const consumers = [
+      { address: VERCEL, behind: true, pushedAt: null },
+      { address: GITHUB, behind: false, pushedAt: '2026-12-23T12:00:00Z' },
+    ];
+
+    const { secrets } = buildSecretList([{ consumers, metadata: {}, title: 'token' }], TODAY);
+
+    expect(secrets[0]?.consumers).toStrictEqual([
+      { address: GITHUB, pushedAt: '2026-12-23T12:00:00Z', behind: false },
+      { address: VERCEL, pushedAt: null, behind: true },
+    ]);
+  });
+
   it('splits a title at its first colon, since a service cannot contain one', () => {
-    const { secrets } = buildSecretList([{ metadata: {}, title: 'token:me:work' }], TODAY);
+    const { secrets } = buildSecretList([{ consumers: [], metadata: {}, title: 'token:me:work' }], TODAY);
 
     expect(secrets[0]).toMatchObject({ account: 'me:work', service: 'token' });
   });
@@ -72,7 +89,7 @@ describe(buildSecretList, () => {
   });
 
   it('counts calendar days across a change of daylight saving time', () => {
-    const { secrets } = buildSecretList([{ metadata: { expiresOn: '2027-04-01' }, title: 't' }], TODAY);
+    const { secrets } = buildSecretList([{ consumers: [], metadata: { expiresOn: '2027-04-01' }, title: 't' }], TODAY);
 
     expect(secrets[0]?.daysLeft).toBe(81);
   });
@@ -88,6 +105,34 @@ describe(renderSecretListText, () => {
         'expired     2027-01-08  -2',
         'later:me    2027-03-01  50',
         'unexpiring  -           -',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('prints a line per consumer under its secret, padded to the widest across every consumer', () => {
+    const records: SecretRecord[] = [
+      {
+        consumers: [
+          { address: GITHUB, behind: false, pushedAt: '2026-12-23T12:00:00Z' },
+          { address: 'vercel:t/p/TOKEN', behind: true, pushedAt: '2026-12-01T08:30:00Z' },
+        ],
+        metadata: { expiresOn: '2027-01-20' },
+        title: 'soon',
+      },
+      { consumers: [], metadata: {}, title: 'unexpiring' },
+      { consumers: [{ address: VERCEL, behind: true, pushedAt: null }], metadata: {}, title: 'unpushed' },
+    ];
+
+    expect(renderSecretListText(buildSecretList(records, TODAY), { expiringWithin: undefined, vault: 'work' })).toBe(
+      [
+        'SECRET      EXPIRES     DAYS LEFT',
+        'soon        2027-01-20  10',
+        `  ${GITHUB}    2026-12-23T12:00:00Z`,
+        '  vercel:t/p/TOKEN           2026-12-01T08:30:00Z  behind',
+        'unexpiring  -           -',
+        'unpushed    -           -',
+        `  ${VERCEL}  never                 behind`,
         '',
       ].join('\n'),
     );

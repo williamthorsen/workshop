@@ -79,14 +79,18 @@ export function createFakeOp({ failures = {}, items = [], vault = FAKE_VAULT }: 
 /**
  * Builds an API Credential item in the shape that `op item get` prints, with a note, a username, a custom section, and
  * a tag beside the credential, so that a test can assert that an edit keeps them. With `withMetadata`, the item also
- * has an expiry and the `metadata` section's issuer, renewal URL, and scope.
+ * has an expiry and the `metadata` section's issuer, renewal URL, and scope. Each of `consumers` becomes a field of
+ * a `consumers` section, with the label and the value as given, so that a test can build a label or a record that
+ * `thor-secret` would not write.
  */
 export function createFakeItem({
+  consumers = [],
   credential,
   id,
   title,
   withMetadata = false,
 }: {
+  consumers?: ReadonlyArray<{ address: string; record?: string }>;
   credential: string;
   id: string;
   title: string;
@@ -94,15 +98,26 @@ export function createFakeItem({
 }): FakeItem {
   const fixture = readFixture(withMetadata ? 'item-with-metadata.json' : 'item.json');
   const fields = Array.isArray(fixture['fields']) ? fixture['fields'] : [];
-
-  return {
+  const sections: unknown[] = Array.isArray(fixture['sections']) ? fixture['sections'] : [];
+  const item: FakeItem = {
     ...fixture,
     id,
     title,
-    fields: fields.map((field: unknown) =>
-      isRecord(field) && field['id'] === 'credential' ? { ...field, value: credential } : field,
-    ),
+    fields: [
+      ...fields.map((field: unknown) =>
+        isRecord(field) && field['id'] === 'credential' ? { ...field, value: credential } : field,
+      ),
+      ...consumers.map(({ address, record = '' }, index) => ({
+        id: `consumerfield${String(index).padStart(13, '0')}`,
+        section: CONSUMERS_SECTION,
+        type: 'STRING',
+        label: address,
+        value: record,
+      })),
+    ],
   };
+
+  return consumers.length === 0 ? item : { ...item, sections: [...sections, CONSUMERS_SECTION] };
 }
 
 /** The vault that the fake holds when a test does not name one. */
@@ -135,6 +150,9 @@ export interface FakeOpOptions {
 }
 
 // region | Helpers
+
+/** The section of the consumers, as `op item get` prints a section. */
+const CONSUMERS_SECTION = { id: 'consumers', label: 'Consumers' } as const;
 
 /** Renders a failure as `op` logs one: exit 1, with the tag and the timestamp before the message. */
 function fail(message: string): OpResult {

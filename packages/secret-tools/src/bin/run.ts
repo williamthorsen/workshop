@@ -5,6 +5,8 @@ import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfi
 import type { OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import type { RunOp } from '../onepassword/runOp.ts';
 import { authCommand } from './authCommand.ts';
+import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
+import { consumerCommand } from './consumerCommand.ts';
 import { listCommand } from './listCommand.ts';
 import { METADATA_FLAGS, type MetadataFlagValues, parseMetadataFlags } from './parseMetadataFlags.ts';
 import { EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
@@ -19,18 +21,6 @@ import { stripOneTrailingNewline } from './stripOneTrailingNewline.ts';
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
-const SERVICE_OPERAND = { name: 'service', description: 'The service that names the secret' } as const;
-
-const SECRET_FLAGS = {
-  account: {
-    type: 'string',
-    description: 'Account holding the secret (default: the empty account)',
-    short: 'a',
-    valueHint: 'name',
-  },
-  ...SELECTION_FLAGS,
-} as const;
-
 const ROOT = defineGroup({
   summary: 'Store and read secrets in the macOS keychain or a 1Password vault.',
   epilog: `A secret is named by a service and an optional account, so one service can hold a secret per account.
@@ -40,8 +30,8 @@ Backends:
              iCloud Keychain synchronization. Requires macOS.
   1password  A 1Password vault, which the 1Password CLI (\`op\`) reaches as a service account. A secret is one
              item whose title is <service>[:<account>], so a service name cannot contain a colon.
-             \`thor-secret auth set\` stores the service account's token. Metadata and \`list\` require
-             this backend.
+             \`thor-secret auth set\` stores the service account's token. Metadata, consumers, and \`list\`
+             require this backend.
 
 --backend selects the backend for one command. Without it, the user config selects the backend:
 ~/${USER_CONFIG_PATH}, or the file that --config names. A missing default file selects the keychain.
@@ -58,6 +48,7 @@ Exit codes:
   3  The backend could not be reached`,
   commands: {
     auth: authCommand,
+    consumer: consumerCommand,
     delete: defineCommand({
       summary: 'Remove a secret',
       description: 'Remove a secret, exiting 1 when none is stored.',
@@ -259,21 +250,6 @@ export interface RunResult {
 }
 
 // region | Helpers
-
-/**
- * Names the item on which a command acts. An empty service is refused rather than passed to the backend, and so is
- * a service with a colon on the 1Password backend, whose item title would then name two addresses.
- */
-function buildQuery(service: string, account: string | undefined, selection: StoreSelection): SecretQuery {
-  if (service === '') throw new UsageError('The service name is empty.');
-  if (selection.backend === '1password' && service.includes(':')) {
-    throw new UsageError(
-      `The service name "${service}" contains a colon. On the 1password backend the item's title is <service>[:<account>], so the title would not identify one service and account.`,
-    );
-  }
-
-  return { account, service };
-}
 
 /** Resolves the store that the flags select, names the item in it, and opens it. */
 function openStore(
