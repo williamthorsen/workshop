@@ -774,12 +774,18 @@ importers:
       '@williamthorsen/toolbelt.errors':
         specifier: 'catalog:'
         version: 0.12.0
+      '@williamthorsen/toolbelt.objects':
+        specifier: 'catalog:'
+        version: 5.0.0
       '@williamthorsen/toolbelt.packaging':
         specifier: 'catalog:'
         version: 0.10.1
       '@williamthorsen/toolbelt.secrets':
         specifier: 'catalog:'
         version: 0.8.1
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
     devDependencies:
       '@williamthorsen/toolbelt.testing':
         specifier: 'catalog:'

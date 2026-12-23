@@ -1,0 +1,104 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { describeError } from '@williamthorsen/toolbelt.errors';
+import { isRecord } from '@williamthorsen/toolbelt.objects';
+import { parse } from 'yaml';
+
+/** A store of secrets that `thor-secret` can act on. */
+export type Backend = (typeof BACKENDS)[number];
+
+/** Every backend, as the config and `--backend` name it. */
+export const BACKENDS = ['1password', 'keychain'] as const;
+
+/**
+ * Reads the user config, which is `~/.config/thor-secret/config.yaml` unless `configPath` names another file. A
+ * missing default file, an empty file, and a file without `backend` select the keychain. A named file must exist.
+ */
+export function readUserConfig({ configPath, homeDir }: UserConfigInput): UserConfigResult {
+  const resolvedPath = configPath === undefined ? path.join(homeDir, USER_CONFIG_PATH) : path.resolve(configPath);
+
+  function fail(problem: string): { ok: false; message: string } {
+    return { ok: false, message: `${resolvedPath}: ${problem}` };
+  }
+
+  if (!existsSync(resolvedPath)) {
+    return configPath === undefined
+      ? { ok: true, config: { backend: 'keychain', vault: undefined } }
+      : fail('not found');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = parse(readFileSync(resolvedPath, 'utf8'));
+  } catch (error) {
+    return fail(`cannot be read as YAML (${describeError(error)})`);
+  }
+
+  const document = parsed ?? {};
+  if (!isRecord(document)) return fail('must be a mapping');
+
+  const unknownKey = findUnknownKey(document, ['1password', 'backend']);
+  if (unknownKey !== undefined) return fail(`unknown key "${unknownKey}"; the keys are 1password and backend`);
+
+  const rawBackend = document['backend'] ?? 'keychain';
+  const backend = BACKENDS.find((candidate) => candidate === rawBackend);
+  if (backend === undefined) return fail(`backend must be ${BACKEND_CHOICES}`);
+
+  const vault = readVault(document['1password']);
+  if (!vault.ok) return fail(vault.problem);
+  if (backend === '1password' && vault.value === undefined) {
+    return fail('backend is 1password, which requires 1password.vault');
+  }
+
+  return { ok: true, config: { backend, vault: vault.value } };
+}
+
+/** The user config file, relative to the home directory. */
+export const USER_CONFIG_PATH = '.config/thor-secret/config.yaml';
+
+/** The user config, with the default backend applied. */
+export interface UserConfig {
+  readonly backend: Backend;
+  /** The 1Password vault that holds the secrets, which the 1Password backend requires. */
+  readonly vault: string | undefined;
+}
+
+/** What reading the user config takes from its caller. */
+export interface UserConfigInput {
+  /** The file to read in place of the default one. A relative path is resolved against the working directory. */
+  readonly configPath: string | undefined;
+  readonly homeDir: string;
+}
+
+/** The user config, or what is wrong with its file, in a message that names the file. */
+export type UserConfigResult = { ok: true; config: UserConfig } | { ok: false; message: string };
+
+// region | Helpers
+
+const BACKEND_CHOICES = BACKENDS.join(' or ');
+
+/** Returns the first key of `record` that `known` does not list. */
+function findUnknownKey(record: Record<string, unknown>, known: readonly string[]): string | undefined {
+  return Object.keys(record).find((key) => !known.includes(key));
+}
+
+/** Reads `1password.vault` from the `1password` section, which may be absent or empty. */
+function readVault(section: unknown): { ok: true; value: string | undefined } | { ok: false; problem: string } {
+  if (section === undefined || section === null) return { ok: true, value: undefined };
+  if (!isRecord(section)) return { ok: false, problem: '1password must be a mapping' };
+
+  const unknownKey = findUnknownKey(section, ['vault']);
+  if (unknownKey !== undefined)
+    return { ok: false, problem: `unknown key "1password.${unknownKey}"; the key is vault` };
+
+  const vault = section['vault'];
+  if (vault === undefined || vault === null) return { ok: true, value: undefined };
+  if (typeof vault !== 'string' || vault === '') {
+    return { ok: false, problem: '1password.vault must be a non-empty string' };
+  }
+
+  return { ok: true, value: vault };
+}
+
+// endregion | Helpers
