@@ -106,7 +106,7 @@ function readLeadDays(section: unknown): { ok: true; value: number } | { ok: fal
 
   const leadDays = section['lead-days'];
   if (leadDays === undefined || leadDays === null) return { ok: true, value: DEFAULT_LEAD_DAYS };
-  if (typeof leadDays !== 'number' || !Number.isInteger(leadDays) || leadDays < 1) {
+  if (typeof leadDays !== 'number' || !Number.isSafeInteger(leadDays) || leadDays < 1) {
     return { ok: false, problem: 'expiry-check.lead-days must be a whole number of days, 1 or more' };
   }
 
