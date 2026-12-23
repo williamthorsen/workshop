@@ -1,3 +1,4 @@
+import { describeError } from '@williamthorsen/toolbelt.errors';
 import { isRecord } from '@williamthorsen/toolbelt.objects';
 import {
   type SecretQuery,
@@ -6,10 +7,17 @@ import {
   type WritableSecretStore,
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import type { ConsumerPushOutcome } from '../consumers/pushToConsumer.ts';
 import { buildItemTitle } from './buildItemTitle.ts';
 import { describeOpFailure } from './describeOpFailure.ts';
 import type { OpResult, RunOp } from './runOp.ts';
-import { addConsumerField, fingerprintValue, readConsumers, removeConsumerField } from './secretConsumers.ts';
+import {
+  addConsumerField,
+  fingerprintValue,
+  readConsumers,
+  removeConsumerField,
+  setPushRecord,
+} from './secretConsumers.ts';
 import { applySecretMetadata, readSecretMetadata, type SecretMetadata } from './secretMetadata.ts';
 import { TOKEN_ENV_VARIABLE } from './service-account-token.ts';
 
@@ -169,6 +177,44 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       });
     },
 
+    pushToConsumers(query, push) {
+      const id = findItemId(query);
+      if (id === undefined) return 'missing';
+
+      const item = readItem(id, { reveal: true });
+      const value = findCredentialField(item)?.['value'];
+      if (typeof value !== 'string' || value === '') {
+        throw new SecretStoreError(
+          `1Password: The item "${buildItemTitle(query)}" in the vault "${vault}" does not have a credential.`,
+        );
+      }
+
+      const outcomes = push(
+        value,
+        readConsumers(item).map(({ address }) => address),
+      );
+      const pushed = outcomes.filter((outcome) => outcome.status === 'pushed');
+      if (pushed.length === 0) return { outcomes, recordFailure: undefined };
+
+      const fingerprint = fingerprintValue(value);
+      try {
+        editItem(id, query, (current) => {
+          let edited = current;
+          for (const { address, pushedAt } of pushed) {
+            edited = setPushRecord(edited, address, { at: new Date(pushedAt), fingerprint });
+          }
+
+          return edited;
+        });
+      } catch (error) {
+        if (!(error instanceof SecretStoreError)) throw error;
+
+        return { outcomes, recordFailure: describeError(error) };
+      }
+
+      return { outcomes, recordFailure: undefined };
+    },
+
     removeConsumer(query, address) {
       const id = findItemId(query);
       if (id === undefined) return 'missing';
@@ -222,6 +268,16 @@ export interface OnePasswordStore extends WritableSecretStore {
   /** Returns each item in the vault with its metadata and consumers, never with its value. */
   listSecrets(): SecretRecord[];
   /**
+   * Reads a secret's value and its consumers' addresses, in the item's order, and passes them to `push`, then
+   * records each pushed consumer's push with the fingerprint of that value in one edit. A failure of that edit is
+   * returned as `recordFailure`, since the pushes that it would record already happened. Returns `missing` when the
+   * secret is not stored.
+   */
+  pushToConsumers(
+    query: SecretQuery,
+    push: (value: string, addresses: readonly string[]) => readonly ConsumerPushOutcome[],
+  ): 'missing' | PushResult;
+  /**
    * Removes the consumer whose address is exactly `address`, returning `absent` when the secret does not have it and
    * `missing` when the secret is not stored.
    */
@@ -237,6 +293,12 @@ export interface OnePasswordStoreOptions {
   readonly runOp: RunOp;
   /** The name or the ID of the vault that holds the secrets. */
   readonly vault: string;
+}
+
+/** What `pushToConsumers` did: each consumer's outcome, and why recording the pushes failed, if it did. */
+export interface PushResult {
+  readonly outcomes: readonly ConsumerPushOutcome[];
+  readonly recordFailure: string | undefined;
 }
 
 /** One item of the vault, as `listSecrets` reports it. */

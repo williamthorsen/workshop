@@ -2,6 +2,7 @@ import { createCli, createTextBuffer, runCli, UsageError } from '@williamthorsen
 import type { SecretQuery, WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfig.ts';
+import type { RunConsumerCli } from '../consumers/runConsumerCli.ts';
 import type { OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import type { RunOp } from '../onepassword/runOp.ts';
 import { authCommand } from './authCommand.ts';
@@ -9,6 +10,7 @@ import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { consumerCommand } from './consumerCommand.ts';
 import { listCommand } from './listCommand.ts';
 import { METADATA_FLAGS, type MetadataFlagValues, parseMetadataFlags } from './parseMetadataFlags.ts';
+import { pushCommand } from './pushCommand.ts';
 import { EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
 import {
   resolveStoreSelection,
@@ -30,8 +32,8 @@ Backends:
              iCloud Keychain synchronization. Requires macOS.
   1password  A 1Password vault, which the 1Password CLI (\`op\`) reaches as a service account. A secret is one
              item whose title is <service>[:<account>], so a service name cannot contain a colon.
-             \`thor-secret auth set\` stores the service account's token. Metadata, consumers, and \`list\`
-             require this backend.
+             \`thor-secret auth set\` stores the service account's token. Metadata, consumers, \`list\`,
+             and \`push\` require this backend.
 
 --backend selects the backend for one command. Without it, the user config selects the backend:
 ~/${USER_CONFIG_PATH}, or the file that --config names. A missing default file selects the keychain.
@@ -93,6 +95,7 @@ read, so this does not raise a keychain access prompt.`,
         }),
     }),
     list: listCommand,
+    push: pushCommand,
     run: defineCommand({
       summary: 'Run a command with secrets in its environment',
       description: `Run a command with each secret set as an environment variable, then exit with the command's status. A
@@ -236,6 +239,8 @@ export interface RunEffects {
   ) => Promise<ChildOutcome>;
   /** Opens the 1Password store over the vault, with the metadata and listing that the keychain lacks. */
   readonly openOnePasswordStore: (vault: string) => OnePasswordStore;
+  /** Runs `gh` or `vercel`, through which `push` copies a value to a consumer. */
+  readonly runConsumerCli: RunConsumerCli;
   /** Runs the 1Password CLI as the service account whose token it is given. */
   readonly runOp: RunOp;
   /** Runs a shell command with stdin closed, capturing stdout and discarding stderr. */

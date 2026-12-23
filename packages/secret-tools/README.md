@@ -2,7 +2,7 @@
 
 # @williamthorsen/secret-tools
 
-A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account. In a 1Password vault, it also records where each secret's value is copied, and reports which copies are behind the current value.
+A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account. In a 1Password vault, it also records where each secret's value is copied, copies the value there, and reports which copies are behind the current value.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -110,7 +110,26 @@ A consumer is addressed in one of two forms:
 
 `consumer add` refuses any other address as a usage error, and keeps a consumer that is already recorded. `consumer remove` takes the address as `list` shows it, so it also removes a consumer that was added or renamed in the 1Password app, and exits 1 when the secret does not have the consumer. Neither action prompts for confirmation. On the keychain backend, `consumer` is a usage error.
 
-A consumer is behind when it was never pushed, or when the value last pushed to it differs from the current one. `list` compares a fingerprint of the value rather than a time, so a value edited in the 1Password app makes its consumers behind. `list --json` reports each consumer's `address`, `pushedAt`, and `behind`. `thor-secret` does not yet push a value to its consumers, so every consumer reads as never pushed.
+A consumer is behind when it was never pushed, or when the value last pushed to it differs from the current one. `list` compares a fingerprint of the value rather than a time, so a value edited in the 1Password app makes its consumers behind. `list --json` reports each consumer's `address`, `pushedAt`, and `behind`. [`push`](#pushing-to-consumers) copies the value to the consumers and records each push.
+
+### Pushing to consumers
+
+`push` copies a secret's value to every consumer that its item records, one at a time, and records each successful push, so that `list` no longer shows that consumer as behind:
+
+```bash
+thor-secret push npm-token --dry-run
+thor-secret push npm-token
+```
+
+```text
+pushed github:williamthorsen/workshop/NPM_TOKEN
+failed vercel:my-team/web-app/NPM_TOKEN: NPM_TOKEN in web-app has entries for [production] and [preview], which one write for Production and Preview cannot replace; remove them with vercel env rm NPM_TOKEN --environment production --project web-app --scope my-team and vercel env rm NPM_TOKEN --environment preview --project web-app --scope my-team, then run the command again
+pushed 1 of 2 consumers of npm-token; 1 failed
+```
+
+A GitHub consumer is written with `gh secret set`, and a Vercel consumer with `vercel env add --sensitive --force` for Production and Preview. Before a Vercel write, `push` checks that the variable has at most one entry for those environments, since `--force` replaces only one entry and a value in another would survive; afterwards it lists the entries again to confirm the write. `gh` and `vercel` must be on `PATH` and logged in, and each receives the value on stdin, never in an argument. A Vercel push does not redeploy, so a running deployment keeps the old value until the project is next deployed, while `list` already shows the consumer as current.
+
+A consumer that fails does not stop the others, and its line names the reason without the value. `push` exits 1 when any consumer failed, and 3 when the pushes succeeded but could not be recorded on the item. `--dry-run` runs the reads and the Vercel check and writes nothing, and `--json` prints each consumer's outcome. `push` does not prompt for confirmation. On the keychain backend, `push` is a usage error.
 
 ### How a secret is stored
 
@@ -138,7 +157,9 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 | `delete`                                             | 4        | 1      | 5                                |
 | `consumer add` or `consumer remove`, when it edits   | 6        | 1      | 7                                |
 | `consumer add` or `consumer remove`, otherwise       | 3        | 0      | 3                                |
+| `push`, when it pushes to a consumer                 | 8        | 1      | 9                                |
+| `push`, otherwise, or under `--dry-run`              | 3        | 0      | 3                                |
 | `auth status`, when the config names a vault         | 1        | 0      | 1                                |
 | `list`, for a vault of _n_ secrets                   | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 
-The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The metadata options do not add a request to `set`. The two `consumer` rows are derived from the `op` commands that each action runs, which are those of `set` on an existing secret and of `get`; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
+The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The metadata options do not add a request to `set`. The `consumer` and `push` rows are derived from the `op` commands that each command runs, counted as those of `set` on an existing secret and of `get` are; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.

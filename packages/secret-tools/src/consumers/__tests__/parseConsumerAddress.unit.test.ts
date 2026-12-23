@@ -5,11 +5,11 @@ import { formatConsumerForms, parseConsumerAddress } from '../parseConsumerAddre
 
 describe(parseConsumerAddress, () => {
   it.each([
-    ['github:williamthorsen/workshop/NPM_TOKEN', 'github'],
-    ['github:my-org/my.repo_2/_TOKEN', 'github'],
-    ['vercel:my-team/web-app/DATABASE_URL', 'vercel'],
-  ])('parses %s as a %s consumer', (address, type) => {
-    expect(parseConsumerAddress(address)).toStrictEqual({ address, type });
+    ['github:williamthorsen/workshop/NPM_TOKEN', 'github', 'williamthorsen', 'workshop', 'NPM_TOKEN'],
+    ['github:my-org/my.repo_2/_TOKEN', 'github', 'my-org', 'my.repo_2', '_TOKEN'],
+    ['vercel:my-team/web-app/DATABASE_URL', 'vercel', 'my-team', 'web-app', 'DATABASE_URL'],
+  ])('parses %s as a %s consumer with its segments', (address, type, owner, container, name) => {
+    expect(parseConsumerAddress(address)).toStrictEqual({ address, container, name, owner, type });
   });
 
   it.each([

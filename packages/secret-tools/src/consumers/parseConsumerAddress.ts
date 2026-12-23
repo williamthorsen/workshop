@@ -19,9 +19,15 @@ export const CONSUMER_TYPES = [
   },
 ] as const;
 
-/** A consumer's address with the type of place that it names. */
+/** A consumer's address with the type of place that it names and its three segments. */
 export interface ConsumerAddress {
   readonly address: string;
+  /** The repository on GitHub, or the project on Vercel. */
+  readonly container: string;
+  /** The name of the secret or the variable. */
+  readonly name: string;
+  /** The owner of the repository on GitHub, or the team on Vercel. */
+  readonly owner: string;
   readonly type: ConsumerType;
 }
 
@@ -36,18 +42,20 @@ export function formatConsumerForms(indent: string): string {
 }
 
 /**
- * Validates a consumer's address against the forms of `CONSUMER_TYPES`, returning it with its type. An address that
- * matches none of them is a usage error that names every form.
+ * Validates a consumer's address against the forms of `CONSUMER_TYPES`, returning it with its type and segments. An
+ * address that matches none of them is a usage error that names every form.
  */
 export function parseConsumerAddress(address: string): ConsumerAddress {
-  const consumerType = CONSUMER_TYPES.find(({ pattern }) => pattern.test(address));
-  if (consumerType === undefined) {
-    throw new UsageError(
-      `"${address}" is not a consumer address. A consumer is addressed in one of these forms:\n${formatConsumerForms('  ')}`,
-    );
+  for (const { pattern, type } of CONSUMER_TYPES) {
+    const [, owner, container, name] = pattern.exec(address) ?? [];
+    if (owner !== undefined && container !== undefined && name !== undefined) {
+      return { address, container, name, owner, type };
+    }
   }
 
-  return { address, type: consumerType.type };
+  throw new UsageError(
+    `"${address}" is not a consumer address. A consumer is addressed in one of these forms:\n${formatConsumerForms('  ')}`,
+  );
 }
 
 // region | Helpers
@@ -57,7 +65,7 @@ export function parseConsumerAddress(address: string): ConsumerAddress {
  * accept them and whose last is a name that both accept for a secret or a variable.
  */
 function buildPattern(prefix: string): RegExp {
-  return new RegExp(`^${prefix}:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z_][A-Za-z0-9_]*$`);
+  return new RegExp(`^${prefix}:([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/([A-Za-z_][A-Za-z0-9_]*)$`);
 }
 
 // endregion | Helpers

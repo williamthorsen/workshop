@@ -133,6 +133,92 @@ describe('the consumers of createOnePasswordStore', () => {
     });
   });
 
+  describe('pushToConsumers', () => {
+    it('passes the value and the addresses in order, then records each pushed consumer for list', () => {
+      const consumers = [{ address: GITHUB }, { address: VERCEL }, { address: 'vercel:team/other/TOKEN' }];
+      const { op, store } = createStore({ items: [present(TITLE, SECRET, consumers)] });
+      const received: Array<{ addresses: readonly string[]; value: string }> = [];
+
+      const result = store.pushToConsumers(QUERY, (value, addresses) => {
+        received.push({ addresses, value });
+        return [
+          { address: GITHUB, pushedAt: '2026-12-23T15:00:00Z', status: 'pushed' },
+          { address: VERCEL, detail: 'HTTP 403', status: 'failed' },
+          { address: 'vercel:team/other/TOKEN', pushedAt: '2026-12-23T15:00:01Z', status: 'pushed' },
+        ];
+      });
+
+      expect(received).toStrictEqual([{ addresses: [GITHUB, VERCEL, 'vercel:team/other/TOKEN'], value: SECRET }]);
+      expect(result).toMatchObject({ recordFailure: undefined });
+      expect(store.listSecrets()[0]?.consumers).toStrictEqual([
+        { address: GITHUB, behind: false, pushedAt: '2026-12-23T15:00:00Z' },
+        { address: VERCEL, behind: true, pushedAt: null },
+        { address: 'vercel:team/other/TOKEN', behind: false, pushedAt: '2026-12-23T15:00:01Z' },
+      ]);
+      expect(op.items[0]).toMatchObject({ tags: ['probe-tag'] });
+    });
+
+    it('reads the item again before the edit, keeping a change made during the push', () => {
+      const { op, store } = createStore({ items: [present(TITLE, SECRET, [{ address: GITHUB }])] });
+
+      store.pushToConsumers(QUERY, () => {
+        const item = op.items[0];
+        if (item !== undefined) item['tags'] = ['added-meanwhile'];
+        return [{ address: GITHUB, pushedAt: '2026-12-23T15:00:00Z', status: 'pushed' }];
+      });
+
+      expect(op.items[0]).toMatchObject({ tags: ['added-meanwhile'] });
+      expect(op.calls.map(({ args }) => args[1])).toStrictEqual(['list', 'get', 'get', 'edit']);
+      expect(JSON.stringify(op.calls.map(({ args }) => args))).not.toContain(SECRET);
+    });
+
+    it('edits nothing when nothing was pushed', () => {
+      const before = present(TITLE, SECRET, [{ address: GITHUB }]);
+      const { op, store } = createStore({ items: [before] });
+
+      expect(store.pushToConsumers(QUERY, () => [{ address: GITHUB, status: 'would-push' }])).toStrictEqual({
+        outcomes: [{ address: GITHUB, status: 'would-push' }],
+        recordFailure: undefined,
+      });
+      expect(op.calls.map(({ args }) => args[1])).toStrictEqual(['list', 'get']);
+      expect(op.items).toStrictEqual([before]);
+    });
+
+    it('returns the outcomes with the reason when the edit that records them fails', () => {
+      const { store } = createStore({
+        failures: { 'item edit': { status: 1, stderr: '[ERROR] 2026/12/23 05:00:56 Too many requests.\n' } },
+        items: [present(TITLE, SECRET, [{ address: GITHUB }])],
+      });
+      const outcomes = [{ address: GITHUB, pushedAt: '2026-12-23T15:00:00Z', status: 'pushed' } as const];
+
+      const result = store.pushToConsumers(QUERY, () => outcomes);
+
+      expect(result).toMatchObject({ outcomes });
+      expect(result).not.toBe('missing');
+      expect(typeof result === 'object' ? result.recordFailure : undefined).toMatch(/^1Password: /);
+    });
+
+    it('returns missing without calling push when the secret is not stored', () => {
+      const { op, store } = createStore({ items: [present('other')] });
+      let called = false;
+
+      expect(
+        store.pushToConsumers(QUERY, () => {
+          called = true;
+          return [];
+        }),
+      ).toBe('missing');
+      expect(called).toBe(false);
+      expect(op.calls).toHaveLength(1);
+    });
+
+    it('refuses an item without a credential before calling push', () => {
+      const { store } = createStore({ items: [present(TITLE, '', [{ address: GITHUB }])] });
+
+      expect(() => store.pushToConsumers(QUERY, () => [])).toThrow(SecretStoreError);
+    });
+  });
+
   describe('listSecrets', () => {
     it('returns each consumer with its last push and whether it is behind the credential', () => {
       const current = formatPushRecord({ at: new Date('2026-12-23T12:00:00Z'), fingerprint: fingerprintValue(SECRET) });

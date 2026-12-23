@@ -7,6 +7,7 @@ import {
   parsePushRecord,
   readConsumers,
   removeConsumerField,
+  setPushRecord,
 } from '../secretConsumers.ts';
 import { createFakeItem, type FakeItem } from '../test-utils/createFakeOp.ts';
 
@@ -152,6 +153,35 @@ describe(fingerprintValue, () => {
 
   it('differs between values', () => {
     expect(fingerprintValue('one')).not.toBe(fingerprintValue('two'));
+  });
+});
+
+describe(setPushRecord, () => {
+  const AT = new Date('2026-12-23T15:00:00Z');
+
+  it("sets the consumer's record and keeps every other field", () => {
+    const item = createFakeItem({
+      consumers: [{ address: GITHUB }, { address: VERCEL, record: RECORD }],
+      credential: 'value',
+      id: 'id-1',
+      title: 'token',
+    });
+
+    const edited = setPushRecord(item, GITHUB, { at: AT, fingerprint: 'fedcba9876543210' });
+
+    expect(readConsumers(edited)).toStrictEqual([
+      { address: GITHUB, record: { fingerprint: 'fedcba9876543210', pushedAt: '2026-12-23T15:00:00Z' } },
+      { address: VERCEL, record: parsePushRecord(RECORD) },
+    ]);
+    expect(edited['sections']).toStrictEqual(item['sections']);
+  });
+
+  it('leaves an item without the consumer unchanged', () => {
+    const item = createFakeItem({ consumers: [{ address: VERCEL }], credential: 'value', id: 'id-1', title: 'token' });
+
+    expect(readConsumers(setPushRecord(item, GITHUB, { at: AT, fingerprint: 'fedcba9876543210' }))).toStrictEqual(
+      readConsumers(item),
+    );
   });
 });
 
