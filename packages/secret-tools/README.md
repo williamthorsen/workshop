@@ -131,6 +131,29 @@ A GitHub consumer is written with `gh secret set`, and a Vercel consumer with `v
 
 A consumer that fails does not stop the others, and its line names the reason without the value. `push` exits 1 when any consumer failed, and 3 when the pushes succeeded but could not be recorded on the item. `--dry-run` runs the reads and the Vercel check and writes nothing, and `--json` prints each consumer's outcome. `push` does not prompt for confirmation. On the keychain backend, `push` is a usage error.
 
+### Expiry check
+
+A scheduled check posts a macOS notification ahead of each secret's expiry, so that the warnings do not depend on each issuer's email:
+
+```bash
+thor-secret expiry-check install
+thor-secret expiry-check run --dry-run
+thor-secret expiry-check status
+```
+
+`install` places a launchd agent that runs `expiry-check run` daily at 09:00, and also at load: on install and at each login. launchd runs a time that the Mac slept through at the next wake. The agent runs the `thor-secret` on `PATH` when that program runs the installation that ran `install`, so an upgrade keeps it working; run `install` again after the Node that ran it is removed. Each Mac on which the check is installed posts its own notification.
+
+`run` posts one notification that names each secret due a warning: on the days when its days left equal the lead time, 7, or 1, and on every day from its expiry on. A secret stored with fewer days left than the lead time is first named at the next of those days. The lead time is 14 days unless the config sets another:
+
+```yaml
+expiry-check:
+  lead-days: 30
+```
+
+When the check fails, for example because 1Password rejects the service account's token, `run` posts a notification that names the failure, and the agent's log in `~/Library/Logs/thor-secret` holds the error. A check that cannot start cannot post anything, so `run` records each completed check on the Mac, and `list` and `status` warn when the agent is installed and the check has not completed for more than two days. `status` also reports whether each program that the agent runs still exists. `thor-secret expiry-check --help` describes each subcommand.
+
+macOS attributes these notifications to Script Editor. If the first one does not appear, allow notifications for Script Editor in System Settings.
+
 ### How a secret is stored
 
 The item's title is the address, `<service>` or `<service>:<account>`, so a service name cannot contain a colon on this backend. `set` on an existing item replaces its credential and keeps its other fields, sections, and tags. Two items with the same title are reported as a failure (exit 3) and not guessed between. A secret's value reaches `op` on stdin and never in an argument, and nothing about a secret is written to a file.
@@ -160,6 +183,7 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 | `push`, when it pushes to a consumer                 | 8        | 1      | 9                                |
 | `push`, otherwise, or under `--dry-run`              | 3        | 0      | 3                                |
 | `auth status`, when the config names a vault         | 1        | 0      | 1                                |
+| `expiry-check run`, for a vault of _n_ secrets       | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 | `list`, for a vault of _n_ secrets                   | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 
-The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The metadata options do not add a request to `set`. The `consumer` and `push` rows are derived from the `op` commands that each command runs, counted as those of `set` on an existing secret and of `get` are; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
+The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The expiry check costs as much as a `list` on each run, once a day and at each login, on every Mac on which it is installed. The metadata options do not add a request to `set`. The `consumer` and `push` rows are derived from the `op` commands that each command runs, counted as those of `set` on an existing secret and of `get` are; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
