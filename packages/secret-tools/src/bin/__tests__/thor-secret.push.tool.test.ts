@@ -24,6 +24,7 @@ describe('thor-secret push', () => {
         env: {
           ...op.env,
           ...clis.env,
+          HOME: op.tree.dir,
           OP_SERVICE_ACCOUNT_TOKEN: 'ops_wiring-test-token',
           PATH: `${op.binDir}${path.delimiter}${clis.binDir}`,
         },

@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import path from 'node:path';
 
+import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { canCreateKeychain, createTempKeychain } from '../../test-utils/createTempKeychain.ts';
@@ -51,6 +52,7 @@ describe('thor-secret run', () => {
   });
 
   it('forwards SIGTERM to the command and exits with the status that the command chooses', async () => {
+    using home = createTempTree({});
     const cli = spawn(
       process.execPath,
       [
@@ -64,7 +66,7 @@ describe('thor-secret run', () => {
         'trap "exit 9" TERM; echo ready; while :; do sleep 0.1; done',
       ],
       // Put thor-secret and its command in a group of their own, so that cleanup can end both.
-      { detached: true, stdio: ['ignore', 'pipe', 'ignore'] },
+      { detached: true, env: { ...process.env, HOME: home.dir }, stdio: ['ignore', 'pipe', 'ignore'] },
     );
     const exited = once(cli, 'exit');
 
@@ -86,10 +88,7 @@ describe('thor-secret run', () => {
 
   it.skipIf(!canCreateKeychain)('passes a keychain secret to the command', () => {
     using keychain = createTempKeychain();
-    const stored = spawnSync(process.execPath, [ENTRY_POINT, 'set', SERVICE, '--keychain', keychain.path], {
-      encoding: 'utf8',
-      input: SENTINEL,
-    });
+    const stored = spawnCli(['set', SERVICE, '--keychain', keychain.path], { input: SENTINEL });
     expect(stored.status).toBe(0);
 
     const result = runCli(
@@ -118,9 +117,21 @@ function runCli(
   args: string[],
   options: { env?: Record<string, string>; input: string },
 ): { status: number | null; stderr: string; stdout: string } {
-  const { status, stderr, stdout } = spawnSync(process.execPath, [ENTRY_POINT, 'run', ...args], {
+  return spawnCli(['run', ...args], options);
+}
+
+/**
+ * Runs the CLI from its TypeScript entry point under a home directory of its own, so that the user config of the
+ * developer's account does not select its backend.
+ */
+function spawnCli(
+  args: string[],
+  options: { env?: Record<string, string>; input: string },
+): { status: number | null; stderr: string; stdout: string } {
+  using home = createTempTree({});
+  const { status, stderr, stdout } = spawnSync(process.execPath, [ENTRY_POINT, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, ...options.env },
+    env: { ...process.env, ...options.env, HOME: home.dir },
     input: options.input,
   });
 
