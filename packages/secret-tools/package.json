@@ -2,8 +2,9 @@
   "name": "@williamthorsen/secret-tools",
   "version": "0.3.1",
   "private": false,
-  "description": "Manage secrets in the OS credential store",
+  "description": "Manage secrets in the macOS keychain or a 1Password vault",
   "keywords": [
+    "1password",
     "cli",
     "credentials",
     "keychain",
@@ -43,8 +44,10 @@
   "dependencies": {
     "@williamthorsen/toolbelt.cli": "catalog:",
     "@williamthorsen/toolbelt.errors": "catalog:",
+    "@williamthorsen/toolbelt.objects": "catalog:",
     "@williamthorsen/toolbelt.packaging": "catalog:",
-    "@williamthorsen/toolbelt.secrets": "catalog:"
+    "@williamthorsen/toolbelt.secrets": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@williamthorsen/toolbelt.testing": "catalog:",

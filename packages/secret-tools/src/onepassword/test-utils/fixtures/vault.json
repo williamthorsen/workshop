@@ -1,0 +1,11 @@
+{
+  "id": "vaultaaaaaaaaaaaaaaaaaaaaa",
+  "name": "thor-secret",
+  "content_version": 4,
+  "created_at": "2026-12-23T11:58:42Z",
+  "updated_at": "2026-12-23T12:00:48Z",
+  "items": 1,
+  "description": "Secrets that thor-secret manages",
+  "attribute_version": 1,
+  "type": "USER_CREATED"
+}

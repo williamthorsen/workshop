@@ -1,0 +1,354 @@
+import { SecretStoreError, UnstorableSecretError } from '@williamthorsen/toolbelt.secrets/candidate';
+import { describe, expect, it } from 'vitest';
+
+import { createOnePasswordStore } from '../createOnePasswordStore.ts';
+import {
+  createFakeItem,
+  createFakeOp,
+  type FakeItem,
+  type FakeOp,
+  type FakeOpOptions,
+} from '../test-utils/createFakeOp.ts';
+
+const SECRET = 'SENTINEL-7f3a';
+const TOKEN = 'ops_token';
+const QUERY = { account: 'me', service: 'token' };
+const TITLE = 'token:me';
+const DUPLICATE_MESSAGE =
+  '1Password: 2 items in the vault "work" have the title "token:me". Rename or remove all but one.';
+
+describe(createOnePasswordStore, () => {
+  describe('findSecret', () => {
+    it('returns undefined when an item does not have the title, listing only', () => {
+      const { op, store } = createStore({ items: [present('other')] });
+
+      expect(store.findSecret(QUERY)).toBeUndefined();
+      expect(op.calls.map(({ args }) => args)).toStrictEqual([['item', 'list', '--vault', 'work', '--format', 'json']]);
+    });
+
+    it('lists, then reads the item by its ID', () => {
+      const { op, store } = createStore({ items: [present('other'), present(TITLE)] });
+
+      expect(store.findSecret(QUERY)).toBe(SECRET);
+      expect(op.calls.map(({ args }) => args)).toStrictEqual([
+        ['item', 'list', '--vault', 'work', '--format', 'json'],
+        ['item', 'get', `id-${TITLE}`, '--vault', 'work', '--format', 'json', '--reveal'],
+      ]);
+    });
+
+    it('fails on a duplicated title, naming it', () => {
+      const { store } = createStore({ items: duplicated() });
+
+      expect(() => store.findSecret(QUERY)).toThrow(new SecretStoreError(DUPLICATE_MESSAGE));
+    });
+
+    it.each([
+      ['a different case', 'Token:me'],
+      ['surrounding whitespace', ' token:me '],
+      ['a longer title', 'token:me2'],
+    ])('does not match a title with %s', (_label, title) => {
+      const { store } = createStore({ items: [present(title)] });
+
+      expect(store.findSecret(QUERY)).toBeUndefined();
+    });
+
+    it('matches the service alone for a query without an account', () => {
+      const { store } = createStore({ items: [present('token')] });
+
+      expect(store.findSecret({ service: 'token' })).toBe(SECRET);
+    });
+
+    it('fails on an item whose credential is empty, which is not an absent secret', () => {
+      const { store } = createStore({ items: [createFakeItem({ credential: '', id: 'id-1', title: TITLE })] });
+
+      expect(() => store.findSecret(QUERY)).toThrow(
+        new SecretStoreError('1Password: The item "token:me" in the vault "work" does not have a credential.'),
+      );
+    });
+  });
+
+  describe('hasSecret', () => {
+    it('reports an absent item', () => {
+      expect(createStore().store.hasSecret(QUERY)).toBe(false);
+    });
+
+    it('reports a present item without reading it', () => {
+      const { op, store } = createStore({ items: [present(TITLE)] });
+
+      expect(store.hasSecret(QUERY)).toBe(true);
+      expect(op.calls).toHaveLength(1);
+    });
+
+    it('fails on a duplicated title', () => {
+      const { store } = createStore({ items: duplicated() });
+
+      expect(() => store.hasSecret(QUERY)).toThrow(new SecretStoreError(DUPLICATE_MESSAGE));
+    });
+  });
+
+  describe('deleteSecret', () => {
+    it('returns false for an absent item, deleting nothing', () => {
+      const { op, store } = createStore({ items: [present('other')] });
+
+      expect(store.deleteSecret(QUERY)).toBe(false);
+      expect(op.items).toHaveLength(1);
+    });
+
+    it('deletes a present item by its ID', () => {
+      const { op, store } = createStore({ items: [present('other'), present(TITLE)] });
+
+      expect(store.deleteSecret(QUERY)).toBe(true);
+      expect(op.items.map((item) => item['title'])).toStrictEqual(['other']);
+      expect(op.calls.at(-1)?.args).toStrictEqual(['item', 'delete', `id-${TITLE}`, '--vault', 'work']);
+    });
+
+    it('fails on a duplicated title, deleting nothing', () => {
+      const { op, store } = createStore({ items: duplicated() });
+
+      expect(() => store.deleteSecret(QUERY)).toThrow(new SecretStoreError(DUPLICATE_MESSAGE));
+      expect(op.items).toHaveLength(2);
+    });
+  });
+
+  describe('setSecret', () => {
+    it('creates an API Credential item from a template on stdin when the title is absent', () => {
+      const { op, store } = createStore();
+
+      store.setSecret(QUERY, SECRET);
+
+      expect(op.calls.at(-1)?.args).toStrictEqual(['item', 'create', '--vault', 'work', '--format', 'json', '-']);
+      expect(op.items).toHaveLength(1);
+      expect(op.items[0]).toMatchObject({ category: 'API_CREDENTIAL', title: TITLE });
+      expect(store.findSecret(QUERY)).toBe(SECRET);
+    });
+
+    it('replaces the credential of a present item by its ID and keeps every other field', () => {
+      const before = present(TITLE, 'old-value');
+      const { op, store } = createStore({ items: [before] });
+
+      store.setSecret(QUERY, SECRET);
+
+      expect(op.calls.at(-1)?.args).toStrictEqual([
+        'item',
+        'edit',
+        `id-${TITLE}`,
+        '--vault',
+        'work',
+        '--format',
+        'json',
+      ]);
+      expect(op.items).toHaveLength(1);
+      expect(withoutCredential(op.items[0])).toStrictEqual(withoutCredential({ ...before, version: 3 }));
+      expect(op.items[0]).toMatchObject({ sections: [{ label: 'Meta' }], tags: ['probe-tag'] });
+      expect(store.findSecret(QUERY)).toBe(SECRET);
+    });
+
+    it('fails on a duplicated title, writing nothing', () => {
+      const { op, store } = createStore({ items: duplicated() });
+
+      expect(() => {
+        store.setSecret(QUERY, SECRET);
+      }).toThrow(new SecretStoreError(DUPLICATE_MESSAGE));
+      expect(op.calls).toHaveLength(1);
+    });
+
+    it('refuses an empty secret before running op', () => {
+      const { op, store } = createStore();
+
+      expect(() => {
+        store.setSecret(QUERY, '');
+      }).toThrow(UnstorableSecretError);
+      expect(op.calls).toStrictEqual([]);
+    });
+
+    it('leaves an item that is not an API Credential item unchanged', () => {
+      const login: FakeItem = { category: 'LOGIN', fields: [{ id: 'password', value: 'x' }], id: 'id-1', title: TITLE };
+      const { op, store } = createStore({ items: [login] });
+
+      expect(() => {
+        store.setSecret(QUERY, SECRET);
+      }).toThrow(/is not an API Credential item/);
+      expect(op.items).toStrictEqual([login]);
+    });
+
+    it.each([
+      ['a new item', []],
+      ['a present item', [present(TITLE, 'old-value')]],
+    ])('keeps the value out of every argument vector for %s', (_label, items) => {
+      const { op, store } = createStore({ items });
+
+      store.setSecret(QUERY, SECRET);
+      store.findSecret(QUERY);
+
+      expect(JSON.stringify(op.calls.map(({ args }) => args))).not.toContain(SECRET);
+      expect(op.calls.filter(({ options }) => options.stdin?.includes(SECRET))).toHaveLength(1);
+    });
+  });
+
+  describe('the token', () => {
+    it('reaches every run of op and is resolved once', () => {
+      let resolutionCount = 0;
+      const op = createFakeOp({ items: [present(TITLE)] });
+      const store = createOnePasswordStore({
+        resolveToken: () => {
+          resolutionCount += 1;
+
+          return TOKEN;
+        },
+        runOp: op.runOp,
+        vault: 'work',
+      });
+
+      store.findSecret(QUERY);
+      store.hasSecret(QUERY);
+
+      expect(resolutionCount).toBe(1);
+      expect(op.calls.map(({ options }) => options.token)).toStrictEqual([TOKEN, TOKEN, TOKEN]);
+      expect(JSON.stringify(op.calls.map(({ args }) => args))).not.toContain(TOKEN);
+    });
+
+    it.each([
+      ['is not supplied', undefined],
+      ['is blank', ' '],
+    ])('fails without running op when it %s, naming auth set', (_label, token) => {
+      const op = createFakeOp();
+      const store = createOnePasswordStore({ resolveToken: () => token, runOp: op.runOp, vault: 'work' });
+
+      expect(() => store.hasSecret(QUERY)).toThrow(
+        new SecretStoreError(
+          "1Password: The service account's token was not found. Store it with `thor-secret auth set`, or set OP_SERVICE_ACCOUNT_TOKEN.",
+        ),
+      );
+      expect(op.calls).toStrictEqual([]);
+    });
+
+    it('is not resolved when the store is created', () => {
+      expect(() =>
+        createOnePasswordStore({
+          resolveToken: () => {
+            throw new Error('resolved');
+          },
+          runOp: createFakeOp().runOp,
+          vault: 'work',
+        }),
+      ).not.toThrow();
+    });
+  });
+
+  describe('failures of op', () => {
+    it('reports a missing vault by the first line of stderr, without the log prefix', () => {
+      const { store } = createStore({ vault: 'elsewhere' });
+
+      expect(() => store.hasSecret(QUERY)).toThrow(
+        new SecretStoreError(
+          '1Password: "work" isn\'t a vault in this account. Specify the vault with its ID or name.',
+        ),
+      );
+    });
+
+    it('reports a failure that wrote nothing by the exit status', () => {
+      const { store } = createStore({ failures: { 'item list': { status: 6, stderr: '' } } });
+
+      expect(() => store.hasSecret(QUERY)).toThrow(
+        new SecretStoreError('1Password: `op` exited 6 and reported nothing.'),
+      );
+    });
+
+    it('reports a failed read and a failed delete by what op reported', () => {
+      const failure = { status: 1, stderr: '[ERROR] 2026/12/23 05:00:56 Too many requests.\nRetry later.\n' };
+      const { store } = createStore({
+        failures: { 'item delete': failure, 'item get': failure },
+        items: [present(TITLE)],
+      });
+
+      expect(() => store.findSecret(QUERY)).toThrow(new SecretStoreError('1Password: Too many requests.'));
+      expect(() => store.deleteSecret(QUERY)).toThrow(new SecretStoreError('1Password: Too many requests.'));
+    });
+
+    it.each([
+      ['create', []],
+      ['edit', [present(TITLE, 'old-value')]],
+    ])('withholds the stderr of a failed %s, which received the value', (command, items) => {
+      const { store } = createStore({
+        failures: { [`item ${command}`]: { status: 1, stderr: `[ERROR] invalid value ${SECRET}\n` } },
+        items,
+      });
+
+      let thrown: unknown;
+      try {
+        store.setSecret(QUERY, SECRET);
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toStrictEqual(
+        new SecretStoreError(
+          '1Password: `op` exited 1 without storing the secret. Its report is withheld, since it may contain the secret.',
+        ),
+      );
+      expect(String(thrown)).not.toContain(SECRET);
+    });
+
+    it('fails on output that is not JSON without quoting it', () => {
+      const store = createOnePasswordStore({
+        resolveToken: () => TOKEN,
+        runOp: () => ({ status: 0, stderr: '', stdout: `not json ${SECRET}` }),
+        vault: 'work',
+      });
+
+      expect(() => store.hasSecret(QUERY)).toThrow(
+        new SecretStoreError('1Password: `op` printed output that is not JSON.'),
+      );
+    });
+
+    it('propagates what runOp throws, such as an op that is not installed', () => {
+      const store = createOnePasswordStore({
+        resolveToken: () => TOKEN,
+        runOp: () => {
+          throw new SecretStoreError('The 1Password CLI (`op`) is not on PATH.');
+        },
+        vault: 'work',
+      });
+
+      expect(() => store.hasSecret(QUERY)).toThrow(new SecretStoreError('The 1Password CLI (`op`) is not on PATH.'));
+    });
+  });
+});
+
+// region | Helpers
+
+/** Creates a store over a fake vault named `work`; the `vault` option names the vault that the fake holds instead. */
+function createStore(options: FakeOpOptions = {}): { op: FakeOp; store: ReturnType<typeof createOnePasswordStore> } {
+  const op = createFakeOp(options);
+
+  return { op, store: createOnePasswordStore({ resolveToken: () => TOKEN, runOp: op.runOp, vault: 'work' }) };
+}
+
+/** Builds two items that have the queried title. */
+function duplicated(): FakeItem[] {
+  return [
+    createFakeItem({ credential: SECRET, id: 'id-1', title: TITLE }),
+    createFakeItem({ credential: 'another', id: 'id-2', title: TITLE }),
+  ];
+}
+
+/** Builds an item whose ID is derived from its title. */
+function present(title: string, credential = SECRET): FakeItem {
+  return createFakeItem({ credential, id: `id-${title}`, title });
+}
+
+/** Returns an item with its credential's value removed, for comparing everything else. */
+function withoutCredential(item: FakeItem | undefined): unknown {
+  const fields = Array.isArray(item?.['fields']) ? item['fields'] : [];
+
+  return {
+    ...item,
+    fields: fields.map((field: unknown) =>
+      typeof field === 'object' && field !== null && 'id' in field && field.id === 'credential'
+        ? { ...field, value: undefined }
+        : field,
+    ),
+  };
+}
+
+// endregion | Helpers

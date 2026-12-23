@@ -1,17 +1,10 @@
-import {
-  SecretPromptError,
-  type SecretQuery,
-  SecretStoreError,
-  UnstorableSecretError,
-  type WritableSecretStore,
-} from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { type ChildOutcome, type ProducerOutcome, run, type RunEffects } from '../run.ts';
+import { run } from '../run.ts';
+import { createHarness, HARNESS_VERSION } from '../test-utils/createHarness.ts';
 
 const KEYCHAIN = '/tmp/project.keychain-db';
 const SENTINEL = 'SENTINEL-7f3a';
-const VERSION = '9.9.9';
 
 describe(run, () => {
   describe('get', () => {
@@ -386,7 +379,7 @@ describe(run, () => {
     it.each([['--version'], ['-V']])('prints the installed version under %s', async (flag) => {
       const result = await run([flag], createHarness().effects);
 
-      expect(result.stdout).toBe(`${VERSION}\n`);
+      expect(result.stdout).toBe(`${HARNESS_VERSION}\n`);
     });
   });
 
@@ -420,97 +413,3 @@ describe(run, () => {
     });
   });
 });
-
-// region | Helpers
-interface Harness {
-  effects: RunEffects;
-  secrets: Map<string, string>;
-  /** What the effects recorded, which is how a test sees that the command never prompted or never ran. */
-  state: { childCalls: ChildCall[]; producerCalls: string[]; prompted: boolean };
-}
-
-interface ChildCall {
-  args: readonly string[];
-  command: string;
-  variables: Readonly<Record<string, string>>;
-}
-
-interface HarnessOptions {
-  child?: ChildOutcome;
-  failure?: string;
-  /** Each producer's outcome by command; an error makes the producer reject with it. */
-  producers?: Record<string, Error | ProducerOutcome>;
-  promptAnswer?: string;
-  promptFailure?: string;
-  stdin?: string;
-  stored?: Record<string, string>;
-  tty?: boolean;
-}
-
-/** Renders the key under which one item is stored, which a wrong keychain or account fails to match. */
-function buildKey({ account = '', service }: SecretQuery, keychain: string | undefined): string {
-  return `${keychain ?? 'default'}|${account}|${service}`;
-}
-
-/**
- * Builds effects over a map of secrets keyed by keychain, account, and service, so that a test reads back which key a
- * command touched.
- */
-function createHarness(options: HarnessOptions = {}): Harness {
-  const {
-    child = { exitCode: 0 },
-    failure,
-    producers = {},
-    promptAnswer = '',
-    promptFailure,
-    stdin = '',
-    stored = {},
-    tty = false,
-  } = options;
-  const secrets = new Map(Object.entries(stored));
-  const state: Harness['state'] = { childCalls: [], producerCalls: [], prompted: false };
-
-  return {
-    effects: {
-      createStore: (keychain): WritableSecretStore => {
-        if (failure !== undefined) throw new SecretStoreError(failure);
-
-        return {
-          deleteSecret: (query) => secrets.delete(buildKey(query, keychain)),
-          findSecret: (query) => secrets.get(buildKey(query, keychain)),
-          hasSecret: (query) => secrets.has(buildKey(query, keychain)),
-          setSecret: (query, secret) => {
-            if (secret === '') throw new UnstorableSecretError('The secret is empty.');
-
-            secrets.set(buildKey(query, keychain), secret);
-          },
-        };
-      },
-      isStdinTty: () => tty,
-      promptSecret: () => {
-        state.prompted = true;
-
-        return promptFailure === undefined
-          ? Promise.resolve(promptAnswer)
-          : Promise.reject(new SecretPromptError(promptFailure));
-      },
-      readStdin: () => Promise.resolve(stdin),
-      resolveVersion: () => VERSION,
-      runChild: (command, args, variables) => {
-        state.childCalls.push({ args, command, variables });
-
-        return Promise.resolve(child);
-      },
-      runProducer: (command) => {
-        state.producerCalls.push(command);
-        const outcome = producers[command];
-        if (outcome === undefined) throw new Error(`The harness does not define the producer ${command}.`);
-
-        return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
-      },
-    },
-    secrets,
-    state,
-  };
-}
-// endregion | Helpers

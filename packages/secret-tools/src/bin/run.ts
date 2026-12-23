@@ -1,22 +1,18 @@
-import { createCli, createTextBuffer, runCli, UsageError, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
-import { describeError } from '@williamthorsen/toolbelt.errors';
-import {
-  SecretPromptError,
-  type SecretQuery,
-  SecretStoreError,
-  UnstorableSecretError,
-  type WritableSecretStore,
-} from '@williamthorsen/toolbelt.secrets/candidate';
+import { createCli, createTextBuffer, runCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
+import type { SecretQuery, WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfig.ts';
+import type { RunOp } from '../onepassword/runOp.ts';
+import { authCommand } from './authCommand.ts';
+import { EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
+import {
+  resolveStoreSelection,
+  SELECTION_FLAGS,
+  type SelectionFlagValues,
+  type StoreSelection,
+} from './resolveStoreSelection.ts';
 import { runWithSecrets } from './runWithSecrets.ts';
 import { stripOneTrailingNewline } from './stripOneTrailingNewline.ts';
-
-/** The invocation name, which prefixes every message that the CLI writes to stderr. */
-export const PROGRAM_NAME = 'thor-secret';
-
-const EXIT_OK = 0;
-const EXIT_NO_RESULT = 1;
-const EXIT_KEYSTORE = 3;
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
@@ -29,25 +25,35 @@ const SECRET_FLAGS = {
     short: 'a',
     valueHint: 'name',
   },
-  keychain: {
-    type: 'string',
-    description: 'Keychain to act on, rather than the default search list',
-    short: 'k',
-    valueHint: 'path',
-  },
+  ...SELECTION_FLAGS,
 } as const;
 
 const ROOT = defineGroup({
-  summary: 'Store and read secrets in the macOS keychain. Requires macOS.',
-  epilog: `A secret is named by a service and an optional account, so one service can hold a secret per account. An item
-is local to this Mac: \`security\` offers no iCloud Keychain synchronization.
+  summary: 'Store and read secrets in the macOS keychain or a 1Password vault.',
+  epilog: `A secret is named by a service and an optional account, so one service can hold a secret per account.
+
+Backends:
+  keychain   The macOS keychain, which is the default. An item is local to this Mac: \`security\` offers no
+             iCloud Keychain synchronization. Requires macOS.
+  1password  A 1Password vault, which the 1Password CLI (\`op\`) reaches as a service account. A secret is one
+             item whose title is <service>[:<account>], so a service name cannot contain a colon.
+             \`thor-secret auth set\` stores the service account's token.
+
+--backend selects the backend for one command. Without it, the user config selects the backend:
+~/${USER_CONFIG_PATH}, or the file that --config names. A missing default file selects the keychain.
+The config's keys:
+
+  backend: 1password      # or keychain
+  1password:
+    vault: <vault name>   # required by the 1password backend
 
 Exit codes:
   0  The command succeeded
   1  No secret is stored under that service and account, or thor-secret hit an internal error
   2  Usage or validation error
-  3  The keychain could not be reached`,
+  3  The backend could not be reached`,
   commands: {
+    auth: authCommand,
     delete: defineCommand({
       summary: 'Remove a secret',
       description: 'Remove a secret, exiting 1 when none is stored.',
@@ -55,8 +61,8 @@ Exit codes:
       operands: [SERVICE_OPERAND],
       run: ({ context, flags, operands, stderr }) =>
         reportFailures(stderr, () => {
-          const query = buildQuery(operands.service, flags.account);
-          const removed = context.createStore(flags.keychain).deleteSecret(query);
+          const { query, store } = openStore(operands.service, flags, context);
+          const removed = store.deleteSecret(query);
 
           return removed ? EXIT_OK : EXIT_NO_RESULT;
         }),
@@ -69,8 +75,8 @@ Exit codes:
       operands: [SERVICE_OPERAND],
       run: ({ context, flags, operands, stderr, stdout }) =>
         reportFailures(stderr, () => {
-          const query = buildQuery(operands.service, flags.account);
-          const secret = context.createStore(flags.keychain).findSecret(query);
+          const { query, store } = openStore(operands.service, flags, context);
+          const secret = store.findSecret(query);
           if (secret === undefined) return EXIT_NO_RESULT;
 
           stdout.write(`${secret}\n`);
@@ -80,13 +86,13 @@ Exit codes:
     has: defineCommand({
       summary: 'Report whether a secret is stored, printing nothing',
       description: `Exit 0 when a secret is stored and 1 when none is, printing nothing either way. The secret itself is never
-read, so this raises no keychain access prompt.`,
+read, so this does not raise a keychain access prompt.`,
       flags: SECRET_FLAGS,
       operands: [SERVICE_OPERAND],
       run: ({ context, flags, operands, stderr }) =>
         reportFailures(stderr, () => {
-          const query = buildQuery(operands.service, flags.account);
-          const stored = context.createStore(flags.keychain).hasSecret(query);
+          const { query, store } = openStore(operands.service, flags, context);
+          const stored = store.hasSecret(query);
 
           return stored ? EXIT_OK : EXIT_NO_RESULT;
         }),
@@ -95,7 +101,7 @@ read, so this raises no keychain access prompt.`,
       summary: 'Run a command with secrets in its environment',
       description: `Run a command with each secret set as an environment variable, then exit with the command's status. A
 secret never reaches stdout, stderr, or an argument vector, so a transcript of the session does not record it.`,
-      epilog: `Each --env takes NAME=<service>[:<account>] and reads the secret from the keychain, as \`get\` does; a service
+      epilog: `Each --env takes NAME=<service>[:<account>] and reads the secret from the backend, as \`get\` does; a service
 name that contains a colon cannot be named this way. Each --env-from takes NAME=<command>, runs the command
 through the shell, and uses its stdout, without one trailing newline. The producer's stdin is closed, so the
 command's stdin stays the command's, and its stderr is discarded, since it may echo the credential; run a failing
@@ -119,7 +125,7 @@ Exit codes:
       examples: [
         {
           command: '{invocation} --env JIRA_TOKEN=atlassian-api-token:me@example.com -- ./sync-issues.sh',
-          description: 'Pass a keychain secret to a script',
+          description: 'Pass a stored secret to a script',
         },
         {
           command: "{invocation} --env-from DATABASE_URL='neonctl connection-string preview' -- pnpm test",
@@ -133,37 +139,37 @@ Exit codes:
       flags: {
         env: {
           type: 'string',
-          description: 'Set NAME to the keychain secret of the service and account (repeatable)',
+          description: 'Set NAME to the stored secret of the service and account',
           multiple: true,
           valueHint: 'NAME=service[:account]',
         },
         envFrom: {
           type: 'string',
-          description: 'Set NAME to the stdout of a shell command (repeatable)',
+          description: 'Set NAME to the stdout of a shell command',
           multiple: true,
           valueHint: 'NAME=command',
         },
-        keychain: SECRET_FLAGS.keychain,
+        ...SELECTION_FLAGS,
       },
       operands: [{ name: 'command', description: 'The command to run, followed by its arguments', variadic: true }],
       run: ({ context, flags, operands, stderr }) =>
-        runWithSecrets(
-          operands.command,
-          { env: flags.env, envFrom: flags.envFrom, keychain: flags.keychain },
-          context,
-          (message) => stderr.write(`${PROGRAM_NAME}: run: ${message}\n`),
+        runWithSecrets(operands.command, flags, context, (message) =>
+          stderr.write(`${PROGRAM_NAME}: run: ${message}\n`),
         ),
     }),
     set: defineCommand({
       summary: 'Store a secret',
       description: 'Store a secret, replacing one already stored under the same service and account.',
       epilog: `At a terminal the secret is prompted for twice and echoed nowhere; piped, it is read from stdin and one
-trailing newline is dropped, since \`echo\` adds one. Either way it is passed to \`security\` inside a command
-sent on stdin, so it never enters an argument vector that any local process could read.
+trailing newline is dropped, since \`echo\` adds one. Either way it is passed to the backend's program on stdin, so
+it never enters an argument vector that any local process could read.
 
-The stored secret is read back and compared before this command reports success. Replacing an item that
-another program created can therefore raise a keychain access prompt, since verifying the write reads the
-secret.
+On the 1password backend, a secret stored under a new service and account becomes a new API Credential item,
+and one stored over an existing item replaces the item's credential and keeps its other fields.
+
+The rest describes the keychain backend. The stored secret is read back and compared before this command
+reports success. Replacing an item that another program created can therefore raise a keychain access prompt,
+since verifying the write reads the secret.
 
 A secret can be about 2,000 bytes long. The exact ceiling depends on the service, account, and keychain, which
 share one 4,095-byte command line with it; a secret that would not fit is refused rather than stored in part.`,
@@ -178,8 +184,8 @@ share one 4,095-byte command line with it; a secret that would not fit is refuse
 /**
  * Runs the `thor-secret` command line, returning what to write and exit with rather than doing either, so that
  * the whole surface is exercisable without a process. A usage error, which includes an empty service name, an
- * abandoned prompt, and a secret that the keychain cannot store, is reported through the result with exit 2, and a
- * keychain that cannot be reached with exit 3; any other error propagates to the caller.
+ * abandoned prompt, and a secret that the backend cannot store, is reported through the result with exit 2, and a
+ * backend that cannot be reached with exit 3; any other error propagates to the caller.
  */
 export async function run(args: readonly string[], effects: RunEffects): Promise<RunResult> {
   const stdout = createTextBuffer();
@@ -206,11 +212,14 @@ export type ProducerOutcome = ProcessOutcome & { readonly stdout: string };
 
 /** The effects deferred to the entry point, which keeps the runner free of I/O. */
 export interface RunEffects {
-  readonly createStore: (keychain: string | undefined) => WritableSecretStore;
+  readonly createStore: (selection: StoreSelection) => WritableSecretStore;
+  readonly env: NodeJS.ProcessEnv;
   readonly isStdinTty: () => boolean;
   /** Reads a secret from the terminal, echoing nothing and asking twice. */
   readonly promptSecret: () => Promise<string>;
   readonly readStdin: () => Promise<string>;
+  /** Reads the user config, from the default file when the path is undefined. */
+  readonly readUserConfig: (configPath: string | undefined) => UserConfigResult;
   readonly resolveVersion: () => string;
   /** Runs a command with inherited stdio and the variables added to this process's environment. */
   readonly runChild: (
@@ -218,6 +227,8 @@ export interface RunEffects {
     args: readonly string[],
     variables: Readonly<Record<string, string>>,
   ) => Promise<ChildOutcome>;
+  /** Runs the 1Password CLI as the service account whose token it is given. */
+  readonly runOp: RunOp;
   /** Runs a shell command with stdin closed, capturing stdout and discarding stderr. */
   readonly runProducer: (command: string) => Promise<ProducerOutcome>;
 }
@@ -231,32 +242,31 @@ export interface RunResult {
 
 // region | Helpers
 
-/** Names the item on which a command acts. An empty service is refused rather than passed to the keychain. */
-function buildQuery(service: string, account: string | undefined): SecretQuery {
+/**
+ * Names the item on which a command acts. An empty service is refused rather than passed to the backend, and so is
+ * a service with a colon on the 1Password backend, whose item title would then name two addresses.
+ */
+function buildQuery(service: string, account: string | undefined, selection: StoreSelection): SecretQuery {
   if (service === '') throw new UsageError('The service name is empty.');
+  if (selection.backend === '1password' && service.includes(':')) {
+    throw new UsageError(
+      `The service name "${service}" contains a colon. On the 1password backend the item's title is <service>[:<account>], so the title would not identify one service and account.`,
+    );
+  }
 
   return { account, service };
 }
 
-/**
- * Runs a command's body, writing a keychain failure to stderr with exit 3 and reporting a prompt that produced no
- * secret or a secret that the keychain cannot store as a usage error, which exits 2 with a pointer to help. Any other
- * error propagates.
- */
-async function reportFailures(stderr: Writer, body: () => number | Promise<number>): Promise<number> {
-  try {
-    return await body();
-  } catch (error) {
-    if (error instanceof SecretStoreError) {
-      stderr.write(`${PROGRAM_NAME}: ${describeError(error)}\n`);
-      return EXIT_KEYSTORE;
-    }
-    if (error instanceof SecretPromptError || error instanceof UnstorableSecretError) {
-      throw new UsageError(describeError(error), { cause: error });
-    }
+/** Resolves the store that the flags select, names the item in it, and opens it. */
+function openStore(
+  service: string,
+  flags: SelectionFlagValues & { readonly account: string | undefined },
+  effects: RunEffects,
+): { query: SecretQuery; store: WritableSecretStore } {
+  const selection = resolveStoreSelection(flags, effects.readUserConfig);
+  const query = buildQuery(service, flags.account, selection);
 
-    throw error;
-  }
+  return { query, store: effects.createStore(selection) };
 }
 
 /**
@@ -265,11 +275,10 @@ async function reportFailures(stderr: Writer, body: () => number | Promise<numbe
  */
 async function runSet(
   service: string,
-  flags: { account: string | undefined; keychain: string | undefined },
+  flags: SelectionFlagValues & { readonly account: string | undefined },
   effects: RunEffects,
 ): Promise<number> {
-  const query = buildQuery(service, flags.account);
-  const store = effects.createStore(flags.keychain);
+  const { query, store } = openStore(service, flags, effects);
   const secret = effects.isStdinTty()
     ? await effects.promptSecret()
     : stripOneTrailingNewline(await effects.readStdin());

@@ -8,6 +8,7 @@ import {
   type WritableSecretStore,
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import { resolveStoreSelection, type SelectionFlagValues } from './resolveStoreSelection.ts';
 import type { ChildOutcome, ProducerOutcome, RunEffects } from './run.ts';
 import { stripOneTrailingNewline } from './stripOneTrailingNewline.ts';
 
@@ -26,7 +27,7 @@ const VARIABLE_NAME_PATTERN = /^[A-Za-z_]\w*$/;
  */
 export async function runWithSecrets(
   commandLine: readonly string[],
-  flags: { env: readonly string[]; envFrom: readonly string[]; keychain: string | undefined },
+  flags: SelectionFlagValues & { readonly env: readonly string[]; readonly envFrom: readonly string[] },
   effects: RunEffects,
   report: (message: string) => void,
 ): Promise<number> {
@@ -37,15 +38,15 @@ export async function runWithSecrets(
   const specs = parseSpecs(flags.env, flags.envFrom);
   let store: WritableSecretStore | undefined;
   function openStore(): WritableSecretStore {
-    store ??= effects.createStore(flags.keychain);
+    store ??= effects.createStore(resolveStoreSelection(flags, effects.readUserConfig));
     return store;
   }
 
   const variables: Record<string, string> = {};
   for (const spec of specs) {
     const resolution =
-      spec.kind === 'keychain'
-        ? resolveKeychainSpec(spec.query, openStore)
+      spec.kind === 'store'
+        ? resolveStoreSpec(spec.query, openStore)
         : await resolveProducerSpec(spec.command, effects.runProducer);
     if ('failure' in resolution) {
       report(`${spec.name}: ${resolution.failure}`);
@@ -74,23 +75,9 @@ function convertChildOutcome(command: string, outcome: ChildOutcome, report: (me
   return notFound ? EXIT_NOT_FOUND : EXIT_NOT_EXECUTABLE;
 }
 
-/** Describes the item that a keychain spec names, which is an identifier rather than a secret. */
+/** Describes the item that a store spec names, which is an identifier rather than a secret. */
 function describeItem({ account, service }: SecretQuery): string {
   return account === undefined ? `service "${service}"` : `service "${service}" and account "${account}"`;
-}
-
-/** Parses `NAME=<service>[:<account>]`, splitting the service from the account at the first colon. */
-function parseKeychainSpec(raw: string): SecretSpec {
-  const { name, rest } = splitAssignment('--env', raw, 'NAME=<service>[:<account>]');
-  const separator = rest.indexOf(':');
-  const service = separator === -1 ? rest : rest.slice(0, separator);
-  if (service === '') throw new UsageError(`--env ${name}: The service name is empty.`);
-
-  return {
-    kind: 'keychain',
-    name,
-    query: { account: separator === -1 ? undefined : rest.slice(separator + 1), service },
-  };
 }
 
 /** Parses `NAME=<command>`, refusing a command that is blank. */
@@ -106,7 +93,7 @@ function parseProducerSpec(raw: string): SecretSpec {
  * variable name, and an invocation that names no secret, before any value is read.
  */
 function parseSpecs(envSpecs: readonly string[], envFromSpecs: readonly string[]): SecretSpec[] {
-  const specs = [...envSpecs.map(parseKeychainSpec), ...envFromSpecs.map(parseProducerSpec)];
+  const specs = [...envSpecs.map(parseStoreSpec), ...envFromSpecs.map(parseProducerSpec)];
   if (specs.length === 0) throw new UsageError('At least one --env or --env-from is required.');
 
   const seen = new Set<string>();
@@ -118,17 +105,18 @@ function parseSpecs(envSpecs: readonly string[], envFromSpecs: readonly string[]
   return specs;
 }
 
-/** Reads a secret from the keychain, describing a keychain failure or an absent item in place of a value. */
-function resolveKeychainSpec(query: SecretQuery, openStore: () => WritableSecretStore): Resolution {
-  let secret: string | undefined;
-  try {
-    secret = openStore().findSecret(query);
-  } catch (error) {
-    if (error instanceof SecretStoreError) return { failure: describeError(error) };
-    throw error;
-  }
+/** Parses `NAME=<service>[:<account>]`, splitting the service from the account at the first colon. */
+function parseStoreSpec(raw: string): SecretSpec {
+  const { name, rest } = splitAssignment('--env', raw, 'NAME=<service>[:<account>]');
+  const separator = rest.indexOf(':');
+  const service = separator === -1 ? rest : rest.slice(0, separator);
+  if (service === '') throw new UsageError(`--env ${name}: The service name is empty.`);
 
-  return secret === undefined ? { failure: `No secret is stored under ${describeItem(query)}.` } : { value: secret };
+  return {
+    kind: 'store',
+    name,
+    query: { account: separator === -1 ? undefined : rest.slice(separator + 1), service },
+  };
 }
 
 /**
@@ -151,6 +139,19 @@ async function resolveProducerSpec(command: string, runProducer: RunEffects['run
   return value === '' ? { failure: 'The producer printed nothing.' } : { value };
 }
 
+/** Reads a secret from the store, describing a backend failure or an absent item in place of a value. */
+function resolveStoreSpec(query: SecretQuery, openStore: () => WritableSecretStore): Resolution {
+  let secret: string | undefined;
+  try {
+    secret = openStore().findSecret(query);
+  } catch (error) {
+    if (error instanceof SecretStoreError) return { failure: describeError(error) };
+    throw error;
+  }
+
+  return secret === undefined ? { failure: `No secret is stored under ${describeItem(query)}.` } : { value: secret };
+}
+
 /** Splits a spec at its first `=` into a variable name, which must be a valid one, and the rest. */
 function splitAssignment(flag: string, raw: string, form: string): { name: string; rest: string } {
   const separator = raw.indexOf('=');
@@ -167,7 +168,7 @@ type Resolution = { readonly failure: string } | { readonly value: string };
 
 /** A variable to set, with the source of its value. */
 type SecretSpec =
-  | { readonly kind: 'keychain'; readonly name: string; readonly query: SecretQuery }
-  | { readonly command: string; readonly kind: 'producer'; readonly name: string };
+  | { readonly command: string; readonly kind: 'producer'; readonly name: string }
+  | { readonly kind: 'store'; readonly name: string; readonly query: SecretQuery };
 
 // endregion | Helpers

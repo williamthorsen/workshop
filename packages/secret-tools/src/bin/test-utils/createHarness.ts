@@ -1,0 +1,145 @@
+import {
+  SecretPromptError,
+  type SecretQuery,
+  SecretStoreError,
+  UnstorableSecretError,
+  type WritableSecretStore,
+} from '@williamthorsen/toolbelt.secrets/candidate';
+
+import type { UserConfigResult } from '../../config/readUserConfig.ts';
+import type { OpOptions, OpResult } from '../../onepassword/runOp.ts';
+import type { StoreSelection } from '../resolveStoreSelection.ts';
+import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
+
+/**
+ * Builds effects over a map of secrets keyed by keychain or vault, account, and service, so that a test reads back
+ * which key a command touched.
+ */
+export function createHarness(options: HarnessOptions = {}): Harness {
+  const {
+    child = { exitCode: 0 },
+    env = {},
+    op = { status: 0, stderr: '', stdout: '' },
+    config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
+    failure,
+    producers = {},
+    promptAnswer = '',
+    promptFailure,
+    stdin = '',
+    stored = {},
+    tty = false,
+  } = options;
+  const secrets = new Map(Object.entries(stored));
+  const state: Harness['state'] = { childCalls: [], configPaths: [], opCalls: [], producerCalls: [], prompted: false };
+
+  return {
+    effects: {
+      createStore: (selection): WritableSecretStore => {
+        if (failure !== undefined) throw new SecretStoreError(failure);
+
+        return {
+          deleteSecret: (query) => secrets.delete(buildKey(query, selection)),
+          findSecret: (query) => secrets.get(buildKey(query, selection)),
+          hasSecret: (query) => secrets.has(buildKey(query, selection)),
+          setSecret: (query, secret) => {
+            if (secret === '') throw new UnstorableSecretError('The secret is empty.');
+
+            secrets.set(buildKey(query, selection), secret);
+          },
+        };
+      },
+      env,
+      isStdinTty: () => tty,
+      promptSecret: () => {
+        state.prompted = true;
+
+        return promptFailure === undefined
+          ? Promise.resolve(promptAnswer)
+          : Promise.reject(new SecretPromptError(promptFailure));
+      },
+      readStdin: () => Promise.resolve(stdin),
+      readUserConfig: (configPath) => {
+        state.configPaths.push(configPath);
+
+        return config;
+      },
+      resolveVersion: () => HARNESS_VERSION,
+      runChild: (command, args, variables) => {
+        state.childCalls.push({ args, command, variables });
+
+        return Promise.resolve(child);
+      },
+      runOp: (args, options) => {
+        state.opCalls.push({ args, options });
+        if (op instanceof Error) throw op;
+
+        return op;
+      },
+      runProducer: (command) => {
+        state.producerCalls.push(command);
+        const outcome = producers[command];
+        if (outcome === undefined) throw new Error(`The harness does not define the producer ${command}.`);
+
+        return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
+      },
+    },
+    secrets,
+    state,
+  };
+}
+
+/** The effects that a test passes to `run`, with what they hold and record. */
+export interface Harness {
+  effects: RunEffects;
+  secrets: Map<string, string>;
+  /** What the effects recorded, which is how a test sees that the command never prompted or never ran. */
+  state: {
+    childCalls: ChildCall[];
+    configPaths: (string | undefined)[];
+    opCalls: { args: readonly string[]; options: OpOptions }[];
+    producerCalls: string[];
+    prompted: boolean;
+  };
+}
+
+/** The path that the harness reports as the user config's. */
+export const HARNESS_CONFIG_PATH = '/home/me/.config/thor-secret/config.yaml';
+
+/** The version that the harness resolves. */
+export const HARNESS_VERSION = '9.9.9';
+
+/** What a test sets up before it runs a command; every omitted option is the uneventful case. */
+export interface HarnessOptions {
+  child?: ChildOutcome;
+  /** What reading the user config returns; by default, the keychain backend without a vault. */
+  config?: UserConfigResult;
+  env?: NodeJS.ProcessEnv;
+  failure?: string;
+  /** How every run of `op` ends; an error makes the run throw it. */
+  op?: Error | OpResult;
+  /** Each producer's outcome by command; an error makes the producer reject with it. */
+  producers?: Record<string, Error | ProducerOutcome>;
+  promptAnswer?: string;
+  promptFailure?: string;
+  stdin?: string;
+  stored?: Record<string, string>;
+  tty?: boolean;
+}
+
+// region | Helpers
+
+/** Renders the key under which one item is stored, which a wrong keychain, vault, or account fails to match. */
+function buildKey({ account = '', service }: SecretQuery, selection: StoreSelection): string {
+  const container = selection.backend === 'keychain' ? (selection.keychain ?? 'default') : `vault:${selection.vault}`;
+
+  return `${container}|${account}|${service}`;
+}
+
+/** One call of the `runChild` effect. */
+interface ChildCall {
+  args: readonly string[];
+  command: string;
+  variables: Readonly<Record<string, string>>;
+}
+
+// endregion | Helpers
