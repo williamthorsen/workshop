@@ -155,6 +155,9 @@ export function createHarness(options: HarnessOptions = {}): Harness {
           pushToConsumers: () => {
             throw new Error('The harness does not push; open a store over a fake op to test a push.');
           },
+          readSecret: () => {
+            throw new Error('The harness does not read a secret whole; open a store over a fake op to test it.');
+          },
           removeConsumer: (query, address) => {
             state.consumerCalls.push({ action: 'remove', address, query });
             const key = buildKey(query, selection);
