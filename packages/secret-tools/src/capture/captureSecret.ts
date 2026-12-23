@@ -8,10 +8,9 @@ import { buildPageScripts } from './buildPageScripts.ts';
 /**
  * Completes a token's creation in a page that an agent prepared and stores the value: checks the store, confirms that
  * the value selector does not yet match any text, clicks the one element that the click selector names, waits for the
- * value, stores it, and reloads the page. The page is reloaded
- * only after the store succeeds, so that a value that could not be stored is still on screen to copy by hand. A
- * failure is returned rather than thrown, with what completed before it; an error that is neither a store's nor the
- * page's propagates.
+ * value, stores it, and reloads the page. The page is reloaded only after the store succeeds, so that a value that
+ * could not be stored is still on screen to copy by hand. A failure is returned rather than thrown, with what completed
+ * before it; an error that is neither a store's nor the page's propagates.
  */
 export async function captureSecret({
   clickSelector,
