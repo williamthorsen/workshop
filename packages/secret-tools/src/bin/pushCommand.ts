@@ -24,8 +24,9 @@ A GitHub consumer is set with \`gh secret set\`. A Vercel consumer is set with \
 --force\` for Production and Preview, after \`vercel env ls\` shows that one write can replace its value, and is
 listed again to confirm the write; a variable with entries that one write cannot replace fails, naming them and
 the \`vercel env rm\` commands that clear them. A Vercel push does not redeploy, so a running deployment keeps the
-old value until the project is next deployed. Requires gh and vercel on PATH, each logged in, for the consumers
-of their type. The value reaches each program on stdin, never in an argument.
+old value until the project is next deployed; \`thor-secret rotate\` redeploys after its pushes.
+Requires gh and vercel on PATH, each logged in, for the consumers of their type. The value reaches each program
+on stdin, never in an argument.
 
 --dry-run reads the secret and runs each Vercel consumer's \`vercel env ls\` check, and writes nothing. --json
 prints the secret, each consumer's address, status (pushed, would-push, or failed), pushedAt, and detail, and

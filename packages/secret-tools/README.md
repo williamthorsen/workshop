@@ -139,9 +139,31 @@ failed vercel:my-team/web-app/NPM_TOKEN: NPM_TOKEN in web-app has entries for [p
 pushed 1 of 2 consumers of npm-token; 1 failed
 ```
 
-A GitHub consumer is written with `gh secret set`, and a Vercel consumer with `vercel env add --sensitive --force` for Production and Preview. Before a Vercel write, `push` checks that the variable has at most one entry for those environments, since `--force` replaces only one entry and a value in another would survive; afterwards it lists the entries again to confirm the write. `gh` and `vercel` must be on `PATH` and logged in, and each receives the value on stdin, never in an argument. A Vercel push does not redeploy, so a running deployment keeps the old value until the project is next deployed, while `list` already shows the consumer as current.
+A GitHub consumer is written with `gh secret set`, and a Vercel consumer with `vercel env add --sensitive --force` for Production and Preview. Before a Vercel write, `push` checks that the variable has at most one entry for those environments, since `--force` replaces only one entry and a value in another would survive; afterwards it lists the entries again to confirm the write. `gh` and `vercel` must be on `PATH` and logged in, and each receives the value on stdin, never in an argument. A Vercel push does not redeploy, so a running deployment keeps the old value until the project is next deployed, while `list` already shows the consumer as current; [`rotate`](#rotating-a-secret) redeploys after its pushes.
 
 A consumer that fails does not stop the others, and its line names the reason without the value. `push` exits 1 when any consumer failed, and 3 when the pushes succeeded but could not be recorded on the item. `--dry-run` runs the reads and the Vercel check and writes nothing, and `--json` prints each consumer's outcome. `push` does not prompt for confirmation. On the keychain backend, `push` is a usage error.
+
+### Rotating a secret
+
+`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer, and redeploys each Vercel project that consumes it. It leaves the old token valid, records its ID on the item as `pending revocation`, and reports it as ready to revoke. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
+
+```bash
+thor-secret rotate vercel-deploy-token --with vercel-admin-token --dry-run
+thor-secret rotate vercel-deploy-token --with vercel-admin-token
+```
+
+```text
+created token tok_2bX9 with vercel-admin-token, expiring 2027-01-22
+stored vercel-deploy-token
+pushed github:williamthorsen/workshop/VERCEL_TOKEN
+pushed vercel:my-team/web-app/VERCEL_TOKEN
+redeployed my-team/web-app, serving https://web-app-k3j2.vercel.app
+token tok_8Qa1 is ready to revoke once nothing uses it; its ID is recorded on vercel-deploy-token
+```
+
+Vercel creates a token only for a request authenticated by a token with the Full Account scope, so a team or project token is rotated with the stored Full Account token that `--with` names; the item records it as `rotated with`, and a later `rotate` uses it without the option. A Full Account token rotates itself. The successor takes the old token's name, scope, and lifetime, counted from the rotation; `rotate` finds the old token in the account's list by the prefix and suffix that Vercel shows of its value, and refuses rather than widen a scope that it cannot copy. A token that cannot be stored is deleted, so a failed rotation leaves the old value in force, and the report names the step at which it stopped.
+
+For an issuer without a route, `rotate` names the page that the item's `renewal url` records, at which to create the successor and store it with [`capture`](#capturing-a-token-from-a-browser). `--dry-run` runs every read and check and sends Vercel only reads; `--json` prints the result. `thor-secret rotate --help` lists the exit codes.
 
 ### Expiry check
 
@@ -194,8 +216,10 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 | `consumer add` or `consumer remove`, otherwise       | 3        | 0      | 3                                |
 | `push`, when it pushes to a consumer                 | 8        | 1      | 9                                |
 | `push`, otherwise, or under `--dry-run`              | 3        | 0      | 3                                |
+| `rotate`                                             | 17       | 2      | 19                               |
+| `rotate --dry-run`                                   | 3        | 0      | 3                                |
 | `auth status`, when the config names a vault         | 1        | 0      | 1                                |
 | `expiry-check run`, for a vault of _n_ secrets       | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 | `list`, for a vault of _n_ secrets                   | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 
-The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The expiry check costs as much as a `list` on each run, once a day and at each login, on every Mac on which it is installed. The metadata options do not add a request to `set`. The `consumer` and `push` rows are derived from the `op` commands that each command runs, counted as those of `set` on an existing secret and of `get` are; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
+The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The expiry check costs as much as a `list` on each run, once a day and at each login, on every Mac on which it is installed. The metadata options do not add a request to `set`. Each `rotate` row adds 3 reads for a creating secret other than the one rotated. The `consumer`, `push`, and `rotate` rows are derived from the `op` commands that each command runs, counted as those of `set` on an existing secret and of `get` are, with a rotation counted as a `get`, a `set` on an existing secret, and a `push`; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
