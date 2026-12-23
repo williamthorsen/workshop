@@ -5,6 +5,9 @@ import type { AgentSpec } from '@williamthorsen/launchd-agent';
 /** The launchd label of the expiry check's agent, which also names its plist. */
 export const AGENT_LABEL = 'dev.thorsen.thor-secret.expiry-check';
 
+/** The local time of day at which the agent runs the check. */
+export const AGENT_SCHEDULE = { hour: 9, minute: 0 } as const;
+
 /**
  * The program that the agent runs: the package manager's launcher for `thor-secret`, which keeps its path across
  * upgrades, or the bin script that this process runs, which Node runs directly.
@@ -14,8 +17,17 @@ export interface AgentProgram {
   readonly path: string;
 }
 
-/** The local time of day at which the agent runs the check. */
-export const AGENT_SCHEDULE = { hour: 9, minute: 0 } as const;
+/** What the agent's spec is built from. */
+export interface AgentSpecInput {
+  /** The config file that `install` was given, which the agent passes on to `run`. */
+  readonly configPath: string | undefined;
+  readonly homeDir: string;
+  /** Homebrew's bin directory, which `launchd-agent`'s default `PATH` contains and the spec's `PATH` replaces. */
+  readonly homebrewBin: string | undefined;
+  /** The Node binary that runs `install`. */
+  readonly nodePath: string;
+  readonly program: AgentProgram;
+}
 
 /**
  * Builds the spec of the agent that runs `expiry-check run` daily. Its `PATH` leads with the directory of the Node
@@ -33,18 +45,6 @@ export function buildAgentSpec({ configPath, homeDir, homebrewBin, nodePath, pro
     programArguments: [...command, 'expiry-check', 'run', ...configArguments],
     trigger: { startCalendarInterval: AGENT_SCHEDULE },
   };
-}
-
-/** What the agent's spec is built from. */
-export interface AgentSpecInput {
-  /** The config file that `install` was given, which the agent passes on to `run`. */
-  readonly configPath: string | undefined;
-  readonly homeDir: string;
-  /** Homebrew's bin directory, which `launchd-agent`'s default `PATH` contains and the spec's `PATH` replaces. */
-  readonly homebrewBin: string | undefined;
-  /** The Node binary that runs `install`. */
-  readonly nodePath: string;
-  readonly program: AgentProgram;
 }
 
 /** Locates the directory that receives the agent's `stdout.log` and `stderr.log`. */

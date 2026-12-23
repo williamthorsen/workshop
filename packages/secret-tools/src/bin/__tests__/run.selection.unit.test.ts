@@ -7,7 +7,7 @@ import { createHarness, HARNESS_CONFIG_PATH } from '../test-utils/createHarness.
 const KEYCHAIN = '/tmp/project.keychain-db';
 const ONEPASSWORD_CONFIG: UserConfigResult = {
   ok: true,
-  config: { backend: '1password', vault: 'work', leadDays: 14 },
+  config: { backend: '1password', leadDays: 14, vault: 'work' },
   path: HARNESS_CONFIG_PATH,
 };
 
@@ -30,7 +30,7 @@ describe('backend selection', () => {
 
   it('selects 1password through --backend when the config names a vault beside the keychain', async () => {
     const harness = createHarness({
-      config: { ok: true, config: { backend: 'keychain', vault: 'work', leadDays: 14 }, path: HARNESS_CONFIG_PATH },
+      config: { ok: true, config: { backend: 'keychain', leadDays: 14, vault: 'work' }, path: HARNESS_CONFIG_PATH },
       stdin: 's3cret',
     });
 

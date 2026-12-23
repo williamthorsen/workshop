@@ -10,9 +10,7 @@ export function buildExpiryNotice(entries: readonly SecretListEntry[]): ExpiryNo
   const count = entries.length;
   const title =
     count === 1 ? `${NOTICE_PREFIX}: 1 secret expires soon` : `${NOTICE_PREFIX}: ${count} secrets expire soon`;
-  const body = entries
-    .map(({ address, daysLeft }) => `${address} (${daysLeft !== null && daysLeft > 0 ? `${daysLeft}d` : 'expired'})`)
-    .join(', ');
+  const body = entries.map(({ address, daysLeft }) => `${address} (${describeDaysLeft(daysLeft)})`).join(', ');
 
   return { body, title };
 }
@@ -39,6 +37,12 @@ export function selectDueSecrets(result: SecretListResult, leadDays: number): Se
 }
 
 // region | Helpers
+
+/** Describes the days left of a due secret: a count, `today` on its expiry date, or `expired` after it. */
+function describeDaysLeft(daysLeft: number | null): string {
+  if (daysLeft === null || daysLeft < 0) return 'expired';
+  return daysLeft === 0 ? 'today' : `${daysLeft}d`;
+}
 
 /** The days left, besides the lead time, on which a secret is due a warning. */
 const FIXED_THRESHOLDS: readonly number[] = [7, 1];

@@ -36,7 +36,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     consumerClis = () => {
       throw new Error('The harness does not define the consumer CLIs.');
     },
-    config = { ok: true, config: { backend: 'keychain', vault: undefined, leadDays: 14 }, path: HARNESS_CONFIG_PATH },
+    config = { ok: true, config: { backend: 'keychain', leadDays: 14, vault: undefined }, path: HARNESS_CONFIG_PATH },
     failure,
     now = HARNESS_NOW,
     producers = {},
@@ -52,17 +52,17 @@ export function createHarness(options: HarnessOptions = {}): Harness {
   const state: Harness['state'] = {
     checkWrites: [],
     childCalls: [],
-    installedPrograms: installedProgram === undefined ? [] : [installedProgram],
-    installedSpecs: [],
-    notices: [],
-    uninstalledLabels: [],
     configPaths: [],
     consumerCalls: [],
+    installedPrograms: installedProgram === undefined ? [] : [installedProgram],
+    installedSpecs: [],
     metadataWrites: [],
+    notices: [],
     opCalls: [],
     openedVaults: [],
     producerCalls: [],
     prompted: false,
+    uninstalledLabels: [],
   };
 
   /** Builds a store over the secrets map, keyed as `selection` keys it. */
@@ -224,20 +224,20 @@ export interface Harness {
     /** Each time that `run` recorded as the last completed check. */
     checkWrites: Date[];
     childCalls: ChildCall[];
-    /** The program arguments of each plist installed, the last of which is the installed agent's. */
-    installedPrograms: (readonly string[])[];
-    installedSpecs: AgentSpec[];
-    notices: ExpiryNotice[];
-    uninstalledLabels: string[];
     configPaths: (string | undefined)[];
     /** Every `addConsumer` and `removeConsumer` on the 1Password store, in order. */
     consumerCalls: { action: 'add' | 'remove'; address: string; query: SecretQuery }[];
+    /** The program arguments of each plist installed, the last of which is the installed agent's. */
+    installedPrograms: (readonly string[])[];
+    installedSpecs: AgentSpec[];
     /** The metadata that each `setSecret` on the 1Password store received. */
     metadataWrites: { metadata: SecretMetadata; query: SecretQuery }[];
+    notices: ExpiryNotice[];
     opCalls: { args: readonly string[]; options: OpOptions }[];
     openedVaults: string[];
     producerCalls: string[];
     prompted: boolean;
+    uninstalledLabels: string[];
   };
 }
 

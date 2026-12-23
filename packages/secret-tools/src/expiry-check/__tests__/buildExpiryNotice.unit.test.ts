@@ -40,11 +40,11 @@ describe(buildExpiryNotice, () => {
     });
   });
 
-  it('names several secrets in order, an expired one as expired', () => {
+  it('names several secrets in order, one expiring today as today and an expired one as expired', () => {
     expect(
       buildExpiryNotice([buildEntry('old', -2), buildEntry('today', 0), buildEntry('github-token:me', 1)]),
     ).toStrictEqual({
-      body: 'old (expired), today (expired), github-token:me (1d)',
+      body: 'old (expired), today (today), github-token:me (1d)',
       title: 'thor-secret: 3 secrets expire soon',
     });
   });

@@ -53,9 +53,9 @@ export const expiryCheckCommand: Group<RunEffects> = defineGroup({
   summary: 'Warn ahead of an expiry through a scheduled check',
   epilog: `\`install\` places a launchd agent that runs \`thor-secret expiry-check run\` at load, which includes each
 login, and daily at 09:00; launchd runs a time that the Mac slept through at the next wake. \`run\` posts one
-macOS notification that names each secret due a warning: on the days when its days left equal the lead time, 7,
-or 1, and on every day from its expiry on. The config's expiry-check.lead-days sets the lead time (default: 14).
-A check that fails posts a notification that names the failure. The check requires the 1password backend.
+macOS notification that names each secret due a warning, on the days that \`thor-secret expiry-check run --help\`
+states. The config's expiry-check.lead-days sets the lead time (default: 14). A check that fails posts a
+notification that names the failure. The check requires the 1password backend.
 
 After each completed check, \`run\` records the time on this Mac, and \`list\` and \`status\` warn when the agent is
 installed and the check has not completed for more than two days, as when the program that the agent runs has
@@ -106,7 +106,11 @@ no longer exists. Installing changes nothing when the agent is already current.`
       description: `Read every secret of the vault, then post one macOS notification that names each secret due a warning
 today, or post nothing when none is due. A failure posts a notification that names it. This is what the
 installed agent runs.`,
-      epilog: `\`run\` reads every item of the vault, as \`list\` does, so it makes one request to 1Password to list the vault
+      epilog: `A secret is due a warning on the days when its days left equal the lead time, 7, or 1, and on every day
+from its expiry on; a day above the lead time is skipped. The config's expiry-check.lead-days sets the lead time
+(default: 14).
+
+\`run\` reads every item of the vault, as \`list\` does, so it makes one request to 1Password to list the vault
 and two for each secret.`,
       examples: [{ command: '{invocation} --dry-run', description: 'Print the notification that today would post' }],
       flags: {

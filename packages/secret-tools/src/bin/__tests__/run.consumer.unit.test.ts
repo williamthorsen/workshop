@@ -7,7 +7,7 @@ import { createHarness, HARNESS_CONFIG_PATH, type HarnessOptions } from '../test
 
 const ONEPASSWORD_CONFIG: UserConfigResult = {
   ok: true,
-  config: { backend: '1password', vault: 'work', leadDays: 14 },
+  config: { backend: '1password', leadDays: 14, vault: 'work' },
   path: HARNESS_CONFIG_PATH,
 };
 const GITHUB = 'github:owner/repo/TOKEN';
