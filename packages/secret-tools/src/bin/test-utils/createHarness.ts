@@ -128,7 +128,7 @@ export interface HarnessOptions {
 
 // region | Helpers
 
-/** Renders the key under which one item is stored, which a wrong backend, keychain, vault, or account fails to match. */
+/** Renders the key under which one item is stored, which a wrong keychain, vault, or account fails to match. */
 function buildKey({ account = '', service }: SecretQuery, selection: StoreSelection): string {
   const container = selection.backend === 'keychain' ? (selection.keychain ?? 'default') : `vault:${selection.vault}`;
 

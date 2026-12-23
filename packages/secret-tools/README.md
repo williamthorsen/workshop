@@ -2,7 +2,7 @@
 
 # @williamthorsen/secret-tools
 
-A CLI that stores and reads secrets in the macOS keychain, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account.
+A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -12,7 +12,7 @@ A CLI that stores and reads secrets in the macOS keychain, and passes them to a 
 pnpm add -g @williamthorsen/secret-tools
 ```
 
-Node 24 or later and macOS are required.
+Node 24 or later and macOS are required. The keychain is the backend until a config selects [1Password](#1password-backend).
 
 ## Usage
 
@@ -27,7 +27,7 @@ export ATLASSIAN_API_TOKEN=$(thor-secret get atlassian-api-token --account me@ex
 
 `has` reports through its exit status whether a secret is stored, without reading it, and `delete` removes one. Each subcommand takes `--account <name>` and `--keychain <path>`, which acts on a keychain other than the default search list.
 
-`get`, `has`, and `delete` exit 1 when no secret is stored, which a script can tell apart from a keychain failure (3) or a usage error (2):
+`get`, `has`, and `delete` exit 1 when no secret is stored, which a script can tell apart from a backend that cannot be reached (3) or a usage error (2):
 
 ```bash
 if token=$(thor-secret get atlassian-api-token); then
@@ -37,7 +37,7 @@ elif [ $? -eq 1 ]; then
 fi
 ```
 
-`run` sets secrets in a command's environment and runs it, so the values never reach a terminal, a log, or an agent's transcript. `--env` reads a secret from the keychain, and `--env-from` takes the stdout of a command that makes a credential on the spot. When a secret cannot be resolved, `run` names the variable, never the value, and exits 125 without starting the command; otherwise it exits with the command's status:
+`run` sets secrets in a command's environment and runs it, so the values never reach a terminal, a log, or an agent's transcript. `--env` reads a stored secret, and `--env-from` takes the stdout of a command that makes a credential on the spot. When a secret cannot be resolved, `run` names the variable, never the value, and exits 125 without starting the command; otherwise it exits with the command's status:
 
 ```bash
 thor-secret run \
@@ -47,3 +47,48 @@ thor-secret run \
 ```
 
 `thor-secret --help` and each subcommand's `--help` list the flags and exit codes, and `thor-secret run --help` states the forms that `--env` and `--env-from` take.
+
+## 1Password backend
+
+The 1Password backend keeps each secret as one API Credential item in a vault, which makes the secret available on every machine that has the service account's token. It runs the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`) as a [service account](https://developer.1password.com/docs/service-accounts/), so it never raises the desktop app's prompt.
+
+Set it up once per 1Password account, signed in to `op` as a person:
+
+```bash
+op vault create thor-secret
+op service-account create thor-secret --vault thor-secret:read_items,write_items --raw | thor-secret auth set
+```
+
+1Password prints the token once, and the pipe stores it in the keychain without printing it. A service account's vault grants cannot be changed after it is created. On another machine, store the same token with `thor-secret auth set`, or set `OP_SERVICE_ACCOUNT_TOKEN`, which takes precedence over the keychain.
+
+Then name the backend and the vault in `~/.config/thor-secret/config.yaml`:
+
+```yaml
+backend: 1password
+1password:
+  vault: thor-secret
+```
+
+`thor-secret auth status` reports which source supplies the token and whether the vault is reachable. With the config in place, `set`, `get`, `has`, `delete`, and `run` act on the vault with the same addresses and exit codes. `--backend keychain` or `--backend 1password` overrides the config for one command, and `--config <path>` reads another file.
+
+The item's title is the address, `<service>` or `<service>:<account>`, so a service name cannot contain a colon on this backend. `set` on an existing item replaces its credential and keeps its other fields, sections, and tags. Two items with the same title are reported as a failure (exit 3) and not guessed between. A secret's value reaches `op` on stdin and never in an argument, and nothing about a secret is written to a file.
+
+### What a check against a real account found
+
+Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
+
+- The service account read, created, edited, and deleted items in its vault, so the backend does not need a Business plan.
+- A shell without a terminal did not get a biometric prompt, with the desktop app's CLI integration turned on.
+- `op service-account ratelimit` reported these [limits](https://developer.1password.com/docs/service-accounts/rate-limits/) for the account: 1,000 reads and 100 writes an hour for the token, and 1,000 requests a day for the whole account. Each read and each write counts as one request against the daily limit.
+
+| Command                                              | Reads | Writes | Requests against the daily limit |
+| ---------------------------------------------------- | ----- | ------ | -------------------------------- |
+| `has`, or any command on a secret that is not stored | 1     | 0      | 1                                |
+| `get`                                                | 3     | 0      | 3                                |
+| `run`, for each `--env`                              | 3     | 0      | 3                                |
+| `set`, for a new secret                              | 2     | 1      | 3                                |
+| `set`, for an existing secret                        | 6     | 1      | 7                                |
+| `delete`                                             | 4     | 1      | 5                                |
+| `auth status`, when the config names a vault         | 1     | 0      | 1                                |
+
+The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
