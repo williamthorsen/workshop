@@ -64,6 +64,31 @@ describe('list', () => {
     });
   });
 
+  it('prints each consumer with its last push and whether it is behind, in the text and the JSON', async () => {
+    const records: SecretRecord[] = [
+      {
+        consumers: [{ address: 'github:owner/repo/TOKEN', behind: false, pushedAt: '2026-12-23T12:00:00Z' }],
+        metadata: {},
+        title: 'token',
+      },
+    ];
+    const harness = createHarness({ config: ONEPASSWORD_CONFIG, vaultRecords: records });
+
+    const text = await run(['list'], harness.effects);
+    const json = await run(['list', '--json'], harness.effects);
+
+    expect(text.stdout).toBe(
+      ['SECRET  EXPIRES  DAYS LEFT', 'token   -        -', '  github:owner/repo/TOKEN  2026-12-23T12:00:00Z', ''].join(
+        '\n',
+      ),
+    );
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      secrets: [
+        { consumers: [{ address: 'github:owner/repo/TOKEN', pushedAt: '2026-12-23T12:00:00Z', behind: false }] },
+      ],
+    });
+  });
+
   it('narrows the text and the JSON to --expiring', async () => {
     const harness = createHarness({ config: ONEPASSWORD_CONFIG, vaultRecords: RECORDS });
 
