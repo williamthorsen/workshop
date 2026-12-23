@@ -53,9 +53,11 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@types/ws": "catalog:",
     "@williamthorsen/toolbelt.testing": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "ws": "catalog:"
   },
   "engines": {
     "node": ">=24"
