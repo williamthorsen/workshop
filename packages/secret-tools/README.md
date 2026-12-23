@@ -2,7 +2,7 @@
 
 # @williamthorsen/secret-tools
 
-A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account. In a 1Password vault, it also records where each secret's value is copied, copies the value there, and reports which copies are behind the current value.
+A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account. In a 1Password vault, it also records where each secret's value is copied, copies the value there, reports which copies are behind the current value, and warns ahead of each expiry through a scheduled macOS notification.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
