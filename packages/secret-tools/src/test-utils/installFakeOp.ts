@@ -10,12 +10,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
 const command = args.slice(0, 2).join(' ');
+// The real op reads an item's JSON from stdin only when stdin is a FIFO.
+const stdin = fs.fstatSync(0).isFIFO() ? fs.readFileSync(0, 'utf8') : '';
 fs.appendFileSync(
   process.env.FAKE_OP_LOG,
   JSON.stringify({
     args,
     hasConnectVariables: 'OP_CONNECT_HOST' in process.env || 'OP_CONNECT_TOKEN' in process.env,
-    stdin: fs.readFileSync(0, 'utf8'),
+    stdin,
     token: process.env.OP_SERVICE_ACCOUNT_TOKEN ?? null,
   }) + '\n',
 );
@@ -33,6 +35,12 @@ if (command === process.env.FAKE_OP_FAIL) {
   printFixture('item.json');
 } else if (command === 'vault get') {
   printFixture('vault.json');
+} else if (command === 'item create' && stdin === '') {
+  process.stderr.write("[ERROR] 2026/12/23 05:08:42 provide the item category with '--category' flag\n");
+  process.exitCode = 1;
+} else if (command === 'item edit' && stdin === '') {
+  process.stderr.write('[ERROR] 2026/12/23 05:08:42 nothing to edit\n');
+  process.exitCode = 1;
 } else if (command !== 'item create' && command !== 'item edit' && command !== 'item delete') {
   process.stderr.write('fake op: unknown command: ' + args.join(' ') + '\n');
   process.exitCode = 64;
@@ -42,7 +50,8 @@ if (command === process.env.FAKE_OP_FAIL) {
 /**
  * Installs a fake `op` program in a scratch directory. It logs each invocation's arguments, stdin, and token, and
  * answers a list, a read, and a vault lookup with the captured fixtures: The vault holds one item, whose title is
- * `FAKE_OP_ITEM_TITLE` and whose credential is `FAKE_OP_CREDENTIAL`. A write succeeds and prints nothing.
+ * `FAKE_OP_ITEM_TITLE` and whose credential is `FAKE_OP_CREDENTIAL`. A deletion succeeds and prints nothing, and so
+ * does a creation or an edit whose JSON arrives through a FIFO, the only stdin from which the real `op` reads one.
  */
 export function installFakeOp({ failingCommand }: { failingCommand?: string } = {}): InstalledFakeOp {
   const tree = createTempTree({ 'bin/op': `#!${process.execPath}\n${FAKE_OP_SOURCE}`, 'calls.jsonl': '' });
