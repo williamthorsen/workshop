@@ -2,8 +2,10 @@ import { createCli, createTextBuffer, runCli, UsageError } from '@williamthorsen
 import type { SecretQuery, WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfig.ts';
+import type { OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import type { RunOp } from '../onepassword/runOp.ts';
 import { authCommand } from './authCommand.ts';
+import { METADATA_FLAGS, type MetadataFlagValues, parseMetadataFlags } from './parseMetadataFlags.ts';
 import { EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
 import {
   resolveStoreSelection,
@@ -165,7 +167,10 @@ trailing newline is dropped, since \`echo\` adds one. Either way it is passed to
 it never enters an argument vector that any local process could read.
 
 On the 1password backend, a secret stored under a new service and account becomes a new API Credential item,
-and one stored over an existing item replaces the item's credential and keeps its other fields.
+and one stored over an existing item replaces the item's credential and keeps its other fields. --expires sets
+the item's own expiry, which the 1Password apps show, and --issuer, --renewal-url, and --scope set fields of its
+Metadata section. Metadata that the command does not name is kept. \`set\` changes metadata only together with a
+value; edit a field in the 1Password app to change it alone. The metadata options require the 1password backend.
 
 The rest describes the keychain backend. The stored secret is read back and compared before this command
 reports success. Replacing an item that another program created can therefore raise a keychain access prompt,
@@ -173,7 +178,13 @@ since verifying the write reads the secret.
 
 A secret can be about 2,000 bytes long. The exact ceiling depends on the service, account, and keychain, which
 share one 4,095-byte command line with it; a secret that would not fit is refused rather than stored in part.`,
-      flags: SECRET_FLAGS,
+      examples: [
+        {
+          command: 'pbpaste | {invocation} github-token --expires 2027-01-15 --issuer GitHub',
+          description: 'Store a secret with its expiry and issuer on the 1password backend',
+        },
+      ],
+      flags: { ...SECRET_FLAGS, ...METADATA_FLAGS },
       operands: [SERVICE_OPERAND],
       run: ({ context, flags, operands, stderr }) =>
         reportFailures(stderr, () => runSet(operands.service, flags, context)),
@@ -227,6 +238,8 @@ export interface RunEffects {
     args: readonly string[],
     variables: Readonly<Record<string, string>>,
   ) => Promise<ChildOutcome>;
+  /** Opens the 1Password store over the vault, with the metadata and listing that the keychain lacks. */
+  readonly openOnePasswordStore: (vault: string) => OnePasswordStore;
   /** Runs the 1Password CLI as the service account whose token it is given. */
   readonly runOp: RunOp;
   /** Runs a shell command with stdin closed, capturing stdout and discarding stderr. */
@@ -269,21 +282,38 @@ function openStore(
   return { query, store: effects.createStore(selection) };
 }
 
+/** Reads the secret to store: from a prompt at a terminal, and otherwise from stdin, without one trailing newline. */
+async function readSecret(effects: RunEffects): Promise<string> {
+  return effects.isStdinTty() ? await effects.promptSecret() : stripOneTrailingNewline(await effects.readStdin());
+}
+
 /**
- * Stores the secret that it is given, prompting at a terminal and reading stdin otherwise. The store is opened
- * first, so that a platform that has no keychain is reported before a secret is typed into this process.
+ * Stores the secret that it is given, with its metadata, prompting at a terminal and reading stdin otherwise. The
+ * options are validated and the store is opened first, so that a refused command or a platform that has no keychain
+ * is reported before a secret is typed into this process.
  */
 async function runSet(
   service: string,
-  flags: SelectionFlagValues & { readonly account: string | undefined },
+  flags: MetadataFlagValues & SelectionFlagValues & { readonly account: string | undefined },
   effects: RunEffects,
 ): Promise<number> {
-  const { query, store } = openStore(service, flags, effects);
-  const secret = effects.isStdinTty()
-    ? await effects.promptSecret()
-    : stripOneTrailingNewline(await effects.readStdin());
+  const metadata = parseMetadataFlags(flags);
+  if (metadata === undefined) {
+    const { query, store } = openStore(service, flags, effects);
+    store.setSecret(query, await readSecret(effects));
 
-  store.setSecret(query, secret);
+    return EXIT_OK;
+  }
+
+  const selection = resolveStoreSelection(flags, effects.readUserConfig);
+  if (selection.backend !== '1password') {
+    throw new UsageError(
+      '--expires, --issuer, --renewal-url, and --scope require the 1password backend. Select it with --backend 1password or in the config.',
+    );
+  }
+  const query = buildQuery(service, flags.account, selection);
+  const store = effects.openOnePasswordStore(selection.vault);
+  store.setSecret(query, await readSecret(effects), metadata);
 
   return EXIT_OK;
 }

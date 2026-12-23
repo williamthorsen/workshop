@@ -7,7 +7,9 @@ import {
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import type { UserConfigResult } from '../../config/readUserConfig.ts';
+import type { OnePasswordStore, SecretRecord } from '../../onepassword/createOnePasswordStore.ts';
 import type { OpOptions, OpResult } from '../../onepassword/runOp.ts';
+import type { SecretMetadata } from '../../onepassword/secretMetadata.ts';
 import type { StoreSelection } from '../resolveStoreSelection.ts';
 import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
 
@@ -28,28 +30,56 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     stdin = '',
     stored = {},
     tty = false,
+    vaultRecords = [],
   } = options;
   const secrets = new Map(Object.entries(stored));
-  const state: Harness['state'] = { childCalls: [], configPaths: [], opCalls: [], producerCalls: [], prompted: false };
+  const state: Harness['state'] = {
+    childCalls: [],
+    configPaths: [],
+    metadataWrites: [],
+    opCalls: [],
+    openedVaults: [],
+    producerCalls: [],
+    prompted: false,
+  };
+
+  /** Builds a store over the secrets map, keyed as `selection` keys it. */
+  function createMapStore(selection: StoreSelection): WritableSecretStore {
+    return {
+      deleteSecret: (query) => secrets.delete(buildKey(query, selection)),
+      findSecret: (query) => secrets.get(buildKey(query, selection)),
+      hasSecret: (query) => secrets.has(buildKey(query, selection)),
+      setSecret: (query, secret) => {
+        if (secret === '') throw new UnstorableSecretError('The secret is empty.');
+
+        secrets.set(buildKey(query, selection), secret);
+      },
+    };
+  }
 
   return {
     effects: {
       createStore: (selection): WritableSecretStore => {
         if (failure !== undefined) throw new SecretStoreError(failure);
 
-        return {
-          deleteSecret: (query) => secrets.delete(buildKey(query, selection)),
-          findSecret: (query) => secrets.get(buildKey(query, selection)),
-          hasSecret: (query) => secrets.has(buildKey(query, selection)),
-          setSecret: (query, secret) => {
-            if (secret === '') throw new UnstorableSecretError('The secret is empty.');
-
-            secrets.set(buildKey(query, selection), secret);
-          },
-        };
+        return createMapStore(selection);
       },
       env,
       isStdinTty: () => tty,
+      openOnePasswordStore: (vault): OnePasswordStore => {
+        state.openedVaults.push(vault);
+        if (failure !== undefined) throw new SecretStoreError(failure);
+        const store = createMapStore({ backend: '1password', vault });
+
+        return {
+          ...store,
+          listSecrets: () => [...vaultRecords],
+          setSecret: (query, secret, metadata = {}) => {
+            store.setSecret(query, secret);
+            state.metadataWrites.push({ metadata, query });
+          },
+        };
+      },
       promptSecret: () => {
         state.prompted = true;
 
@@ -96,7 +126,10 @@ export interface Harness {
   state: {
     childCalls: ChildCall[];
     configPaths: (string | undefined)[];
+    /** The metadata that each `setSecret` on the 1Password store received. */
+    metadataWrites: { metadata: SecretMetadata; query: SecretQuery }[];
     opCalls: { args: readonly string[]; options: OpOptions }[];
+    openedVaults: string[];
     producerCalls: string[];
     prompted: boolean;
   };
@@ -124,6 +157,8 @@ export interface HarnessOptions {
   stdin?: string;
   stored?: Record<string, string>;
   tty?: boolean;
+  /** What the 1Password store's `listSecrets` returns. */
+  vaultRecords?: SecretRecord[];
 }
 
 // region | Helpers
