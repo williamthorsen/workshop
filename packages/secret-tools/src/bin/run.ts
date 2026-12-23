@@ -167,9 +167,9 @@ it never enters an argument vector that any local process could read.
 On the 1password backend, a secret stored under a new service and account becomes a new API Credential item,
 and one stored over an existing item replaces the item's credential and keeps its other fields.
 
-The rest describes the keychain backend. The stored secret is read back and compared before this command reports success. Replacing an item that
-another program created can therefore raise a keychain access prompt, since verifying the write reads the
-secret.
+The rest describes the keychain backend. The stored secret is read back and compared before this command
+reports success. Replacing an item that another program created can therefore raise a keychain access prompt,
+since verifying the write reads the secret.
 
 A secret can be about 2,000 bytes long. The exact ceiling depends on the service, account, and keychain, which
 share one 4,095-byte command line with it; a secret that would not fit is refused rather than stored in part.`,
@@ -222,12 +222,13 @@ export interface RunEffects {
   readonly readUserConfig: (configPath: string | undefined) => UserConfigResult;
   readonly resolveVersion: () => string;
   /** Runs a command with inherited stdio and the variables added to this process's environment. */
-  readonly runOp: RunOp;
   readonly runChild: (
     command: string,
     args: readonly string[],
     variables: Readonly<Record<string, string>>,
   ) => Promise<ChildOutcome>;
+  /** Runs the 1Password CLI as the service account whose token it is given. */
+  readonly runOp: RunOp;
   /** Runs a shell command with stdin closed, capturing stdout and discarding stderr. */
   readonly runProducer: (command: string) => Promise<ProducerOutcome>;
 }
