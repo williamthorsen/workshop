@@ -78,10 +78,21 @@ export function createFakeOp({ failures = {}, items = [], vault = FAKE_VAULT }: 
 
 /**
  * Builds an API Credential item in the shape that `op item get` prints, with a note, a username, a custom section, and
- * a tag beside the credential, so that a test can assert that an edit keeps them.
+ * a tag beside the credential, so that a test can assert that an edit keeps them. With `withMetadata`, the item also
+ * has an expiry and the `metadata` section's issuer, renewal URL, and scope.
  */
-export function createFakeItem({ credential, id, title }: { credential: string; id: string; title: string }): FakeItem {
-  const fixture = readFixture('item.json');
+export function createFakeItem({
+  credential,
+  id,
+  title,
+  withMetadata = false,
+}: {
+  credential: string;
+  id: string;
+  title: string;
+  withMetadata?: boolean;
+}): FakeItem {
+  const fixture = readFixture(withMetadata ? 'item-with-metadata.json' : 'item.json');
   const fields = Array.isArray(fixture['fields']) ? fixture['fields'] : [];
 
   return {

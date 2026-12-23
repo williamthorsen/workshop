@@ -1,0 +1,124 @@
+{
+  "id": "itemaaaaaaaaaaaaaaaaaaaaaa",
+  "title": "example-service:example-account",
+  "tags": ["probe-tag"],
+  "version": 2,
+  "vault": {
+    "id": "vaultaaaaaaaaaaaaaaaaaaaaa",
+    "name": "thor-secret"
+  },
+  "category": "API_CREDENTIAL",
+  "last_edited_by": "ACTORAAAAAAAAAAAAAAAAAAAAA",
+  "created_at": "2026-12-23T12:01:37Z",
+  "updated_at": "2026-12-23T12:01:39Z",
+  "sections": [
+    {
+      "id": "Section_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "label": "Meta"
+    },
+    {
+      "id": "metadata",
+      "label": "Metadata"
+    }
+  ],
+  "fields": [
+    {
+      "id": "notesPlain",
+      "type": "STRING",
+      "purpose": "NOTES",
+      "label": "notesPlain",
+      "value": "probe note",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/notesPlain"
+    },
+    {
+      "id": "username",
+      "type": "STRING",
+      "label": "username",
+      "value": "probe-user",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/username"
+    },
+    {
+      "id": "credential",
+      "type": "CONCEALED",
+      "label": "credential",
+      "value": "PLACEHOLDER-VALUE",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/credential"
+    },
+    {
+      "id": "type",
+      "type": "MENU",
+      "label": "type",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/type"
+    },
+    {
+      "id": "filename",
+      "type": "STRING",
+      "label": "filename",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/filename"
+    },
+    {
+      "id": "validFrom",
+      "type": "DATE",
+      "label": "valid from",
+      "value": "0",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/valid from"
+    },
+    {
+      "id": "expires",
+      "type": "DATE",
+      "label": "expires",
+      "value": "1799996400",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/expires"
+    },
+    {
+      "id": "hostname",
+      "type": "STRING",
+      "label": "hostname",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/hostname"
+    },
+    {
+      "id": "fieldaaaaaaaaaaaaaaaaaaaaa",
+      "section": {
+        "id": "Section_aaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "label": "Meta"
+      },
+      "type": "STRING",
+      "label": "owner",
+      "value": "probe-owner",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/Meta/owner"
+    },
+    {
+      "id": "fieldbbbbbbbbbbbbbbbbbbbbb",
+      "section": {
+        "id": "metadata",
+        "label": "Metadata"
+      },
+      "type": "STRING",
+      "label": "issuer",
+      "value": "Example Inc.",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/Metadata/issuer"
+    },
+    {
+      "id": "fieldcccccccccccccccccccccc",
+      "section": {
+        "id": "metadata",
+        "label": "Metadata"
+      },
+      "type": "URL",
+      "label": "renewal url",
+      "value": "https://example.com/tokens",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/Metadata/renewal url"
+    },
+    {
+      "id": "fielddddddddddddddddddddddd",
+      "section": {
+        "id": "metadata",
+        "label": "Metadata"
+      },
+      "type": "STRING",
+      "label": "scope",
+      "value": "read:all",
+      "reference": "op://thor-secret/itemaaaaaaaaaaaaaaaaaaaaaa/Metadata/scope"
+    }
+  ]
+}

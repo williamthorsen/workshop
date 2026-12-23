@@ -9,20 +9,22 @@ import {
 import { buildItemTitle } from './buildItemTitle.ts';
 import { describeOpFailure } from './describeOpFailure.ts';
 import type { OpResult, RunOp } from './runOp.ts';
+import { applySecretMetadata, readSecretMetadata, type SecretMetadata } from './secretMetadata.ts';
 import { TOKEN_ENV_VARIABLE } from './service-account-token.ts';
 
 /**
  * Creates a secret store over one 1Password vault, which it reaches by running `op` as a service account. A secret is
- * one API Credential item whose title `buildItemTitle` builds and whose `credential` field holds the value.
+ * one API Credential item whose title `buildItemTitle` builds, whose `credential` field holds the value, and whose
+ * other fields hold the metadata that `applySecretMetadata` writes.
  *
- * Every operation lists the vault and matches the title exactly, then acts on the item's ID, so that an absent item
- * and a duplicated title are told apart without reading `op`'s error text. A secret's value reaches `op` on stdin
- * and leaves it on stdout: An argument, an error message, or a thrown error never contains it.
+ * Every operation on one secret lists the vault and matches the title exactly, then acts on the item's ID, so that an
+ * absent item and a duplicated title are told apart without reading `op`'s error text. A secret's value reaches `op`
+ * on stdin and leaves it on stdout: An argument, an error message, or a thrown error never contains it.
  *
  * Every failure throws a `SecretStoreError`: a token that `resolveToken` does not supply, a title that two items
  * have, an `op` that exits non-zero, and output that cannot be read.
  */
-export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswordStoreOptions): WritableSecretStore {
+export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswordStoreOptions): OnePasswordStore {
   let cachedToken: string | undefined;
 
   /** Runs `op` as the service account, resolving the token on the first run. */
@@ -50,19 +52,26 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
     }
   }
 
-  /** Returns the ID of the one item that has the title, or `undefined` when the vault does not hold such an item. */
-  function findItemId(query: SecretQuery): string | undefined {
-    const title = buildItemTitle(query);
+  /** Returns the vault's item summaries, each with its ID and title. */
+  function listItems(): Array<{ id: string; title: string }> {
     const listing = parseJson(runReporting(['item', 'list', '--vault', vault, '--format', 'json']));
     if (!Array.isArray(listing)) throw new SecretStoreError('1Password: `op item list` did not print a list.');
 
-    const ids: string[] = [];
-    for (const item of listing) {
-      if (!isRecord(item) || item['title'] !== title) continue;
-      if (typeof item['id'] !== 'string')
+    return listing.map((item: unknown) => {
+      if (!isRecord(item) || typeof item['id'] !== 'string') {
         throw new SecretStoreError('1Password: `op item list` printed an item without an ID.');
-      ids.push(item['id']);
-    }
+      }
+
+      return { id: item['id'], title: typeof item['title'] === 'string' ? item['title'] : '' };
+    });
+  }
+
+  /** Returns the ID of the one item that has the title, or `undefined` when the vault does not hold such an item. */
+  function findItemId(query: SecretQuery): string | undefined {
+    const title = buildItemTitle(query);
+    const ids = listItems()
+      .filter((item) => item.title === title)
+      .map(({ id }) => id);
     if (ids.length > 1) {
       throw new SecretStoreError(
         `1Password: ${ids.length} items in the vault "${vault}" have the title "${title}". Rename or remove all but one.`,
@@ -72,9 +81,13 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
     return ids[0];
   }
 
-  /** Reads an item with its credential revealed. */
-  function readItem(id: string): Record<string, unknown> {
-    const item = parseJson(runReporting(['item', 'get', id, '--vault', vault, '--format', 'json', '--reveal']));
+  /**
+   * Reads an item, with its credential revealed when `reveal` is set. `op` prints a concealed value in its JSON
+   * either way, so a caller that does not need the value discards it.
+   */
+  function readItem(id: string, { reveal }: { reveal: boolean }): Record<string, unknown> {
+    const args = ['item', 'get', id, '--vault', vault, '--format', 'json'];
+    const item = parseJson(runReporting(reveal ? [...args, '--reveal'] : args));
     if (!isRecord(item) || !Array.isArray(item['fields'])) {
       throw new SecretStoreError('1Password: `op item get` did not print an item with fields.');
     }
@@ -96,7 +109,7 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       const id = findItemId(query);
       if (id === undefined) return undefined;
 
-      const credential = findCredentialField(readItem(id));
+      const credential = findCredentialField(readItem(id, { reveal: true }));
       const value = credential?.['value'];
       if (typeof value !== 'string' || value === '') {
         throw new SecretStoreError(
@@ -111,18 +124,25 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       return findItemId(query) !== undefined;
     },
 
-    setSecret(query, secret) {
+    listSecrets() {
+      return listItems().map(({ id, title }) => ({
+        metadata: readSecretMetadata(readItem(id, { reveal: false })),
+        title,
+      }));
+    },
+
+    setSecret(query, secret, metadata = {}) {
       if (secret === '') throw new UnstorableSecretError('The secret is empty.');
 
       const id = findItemId(query);
       if (id === undefined) {
-        const template = buildItemTemplate(buildItemTitle(query), secret);
+        const template = applySecretMetadata(buildItemTemplate(buildItemTitle(query), secret), metadata);
         runWithValue(['item', 'create', '--vault', vault, '--format', 'json', '-'], JSON.stringify(template));
 
         return;
       }
 
-      const item = readItem(id);
+      const item = readItem(id, { reveal: true });
       if (findCredentialField(item) === undefined) {
         throw new SecretStoreError(
           `1Password: The item "${buildItemTitle(query)}" in the vault "${vault}" is not an API Credential item, so it was not changed.`,
@@ -132,9 +152,18 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       const fields = readFields(item).map((field) =>
         isRecord(field) && field['id'] === CREDENTIAL_FIELD_ID ? { ...field, value: secret } : field,
       );
-      runWithValue(['item', 'edit', id, '--vault', vault, '--format', 'json'], JSON.stringify({ ...item, fields }));
+      const edited = applySecretMetadata({ ...item, fields }, metadata);
+      runWithValue(['item', 'edit', id, '--vault', vault, '--format', 'json'], JSON.stringify(edited));
     },
   };
+}
+
+/** A secret store over a 1Password vault, which also records and lists each secret's metadata. */
+export interface OnePasswordStore extends WritableSecretStore {
+  /** Returns each item in the vault with its metadata, never with its value. */
+  listSecrets(): SecretRecord[];
+  /** Stores a secret with the metadata that it is given, keeping every field of an existing item that it does not name. */
+  setSecret(query: SecretQuery, secret: string, metadata?: SecretMetadata): void;
 }
 
 /** What a 1Password store needs. */
@@ -144,6 +173,12 @@ export interface OnePasswordStoreOptions {
   readonly runOp: RunOp;
   /** The name or the ID of the vault that holds the secrets. */
   readonly vault: string;
+}
+
+/** One item of the vault, as `listSecrets` reports it. */
+export interface SecretRecord {
+  readonly metadata: SecretMetadata;
+  readonly title: string;
 }
 
 // region | Helpers

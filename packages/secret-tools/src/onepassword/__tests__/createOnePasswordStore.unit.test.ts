@@ -1,3 +1,4 @@
+import { isRecord } from '@williamthorsen/toolbelt.objects';
 import { SecretStoreError, UnstorableSecretError } from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
@@ -185,6 +186,126 @@ describe(createOnePasswordStore, () => {
     });
   });
 
+  describe('setSecret with metadata', () => {
+    const METADATA = {
+      expiresOn: '2027-01-15',
+      issuer: 'Example Inc.',
+      renewalUrl: 'https://example.com/tokens',
+      scope: 'read:all',
+    };
+
+    it('creates an item whose expiry and metadata section hold the values', () => {
+      const { op, store } = createStore();
+
+      store.setSecret(QUERY, SECRET, METADATA);
+
+      expect(op.items[0]).toMatchObject({ sections: [{ id: 'metadata', label: 'Metadata' }] });
+      expect(store.listSecrets()).toStrictEqual([{ metadata: METADATA, title: TITLE }]);
+    });
+
+    it('writes the expiry as the epoch of its local midnight, which op itself stores for a date', () => {
+      const { op, store } = createStore();
+
+      store.setSecret(QUERY, SECRET, { expiresOn: '2027-01-15' });
+
+      const fields = op.items[0]?.['fields'];
+      expect(fields).toContainEqual(
+        expect.objectContaining({ id: 'expires', value: String(new Date(2027, 0, 15).getTime() / 1000) }),
+      );
+    });
+
+    it('edits a present item without losing any other field, section, or tag', () => {
+      const before = present(TITLE, 'old-value');
+      const { op, store } = createStore({ items: [before] });
+
+      store.setSecret(QUERY, SECRET, METADATA);
+
+      const item = op.items[0];
+      const fields = Array.isArray(item?.['fields']) ? item['fields'] : [];
+      expect(fields).toStrictEqual(expect.arrayContaining(readFixtureFields(before).filter(isUnchangedByMetadata)));
+      expect(item).toMatchObject({ sections: [{ label: 'Meta' }, { id: 'metadata' }], tags: ['probe-tag'] });
+      expect(store.listSecrets()).toStrictEqual([{ metadata: METADATA, title: TITLE }]);
+    });
+
+    it('keeps every metadata value that the command does not name', () => {
+      const { store } = createStore({ items: [presentWithMetadata(TITLE)] });
+
+      store.setSecret(QUERY, SECRET, { scope: 'write:all' });
+
+      expect(store.listSecrets()).toStrictEqual([
+        {
+          metadata: {
+            expiresOn: '2027-01-15',
+            issuer: 'Example Inc.',
+            renewalUrl: 'https://example.com/tokens',
+            scope: 'write:all',
+          },
+          title: TITLE,
+        },
+      ]);
+    });
+
+    it('replaces the existing metadata fields rather than adding a second of each', () => {
+      const { op, store } = createStore({ items: [presentWithMetadata(TITLE)] });
+
+      store.setSecret(QUERY, SECRET, { issuer: 'Other Inc.' });
+
+      const fields = Array.isArray(op.items[0]?.['fields']) ? op.items[0]['fields'] : [];
+      expect(fields.filter((field: unknown) => isRecord(field) && field['label'] === 'issuer')).toHaveLength(1);
+    });
+  });
+
+  describe('listSecrets', () => {
+    it('returns every item with its metadata, reading each without --reveal', () => {
+      const { op, store } = createStore({ items: [presentWithMetadata(TITLE), present('other')] });
+
+      expect(store.listSecrets()).toStrictEqual([
+        {
+          metadata: {
+            expiresOn: '2027-01-15',
+            issuer: 'Example Inc.',
+            renewalUrl: 'https://example.com/tokens',
+            scope: 'read:all',
+          },
+          title: TITLE,
+        },
+        { metadata: {}, title: 'other' },
+      ]);
+      expect(op.calls.map(({ args }) => args)).toStrictEqual([
+        ['item', 'list', '--vault', 'work', '--format', 'json'],
+        ['item', 'get', `id-${TITLE}`, '--vault', 'work', '--format', 'json'],
+        ['item', 'get', 'id-other', '--vault', 'work', '--format', 'json'],
+      ]);
+    });
+
+    it('never returns a value, although op prints the credential without --reveal', () => {
+      const { store } = createStore({ items: [presentWithMetadata(TITLE)] });
+
+      expect(JSON.stringify(store.listSecrets())).not.toContain(SECRET);
+    });
+
+    it('lists both items that share a title', () => {
+      const { store } = createStore({ items: duplicated() });
+
+      expect(store.listSecrets().map(({ title }) => title)).toStrictEqual([TITLE, TITLE]);
+    });
+
+    it.each([
+      ['unset', '0'],
+      ['not a number', 'soon'],
+    ])('leaves an expiry that is %s unset', (_label, value) => {
+      const item = present(TITLE);
+      const fields = readFixtureFields(item).map((field) => (field['id'] === 'expires' ? { ...field, value } : field));
+      const { store } = createStore({ items: [{ ...item, fields }] });
+
+      expect(store.listSecrets()).toStrictEqual([{ metadata: {}, title: TITLE }]);
+    });
+
+    it('returns an empty list for an empty vault', () => {
+      expect(createStore().store.listSecrets()).toStrictEqual([]);
+    });
+  });
+
   describe('the token', () => {
     it('reaches every run of op and is resolved once', () => {
       let resolutionCount = 0;
@@ -332,9 +453,26 @@ function duplicated(): FakeItem[] {
   ];
 }
 
+/** Returns whether a fixture field keeps its value when the metadata is written. */
+function isUnchangedByMetadata(field: Record<string, unknown>): boolean {
+  return field['id'] !== 'credential' && field['id'] !== 'expires';
+}
+
 /** Builds an item whose ID is derived from its title. */
 function present(title: string, credential = SECRET): FakeItem {
   return createFakeItem({ credential, id: `id-${title}`, title });
+}
+
+/** Builds an item with an expiry and every metadata value, whose ID is derived from its title. */
+function presentWithMetadata(title: string): FakeItem {
+  return createFakeItem({ credential: SECRET, id: `id-${title}`, title, withMetadata: true });
+}
+
+/** Returns an item's fields that are objects. */
+function readFixtureFields(item: FakeItem): Array<Record<string, unknown>> {
+  const fields = item['fields'];
+
+  return Array.isArray(fields) ? fields.filter(isRecord) : [];
 }
 
 /** Returns an item with its credential's value removed, for comparing everything else. */
