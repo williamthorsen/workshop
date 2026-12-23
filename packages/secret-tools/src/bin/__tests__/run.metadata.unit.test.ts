@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+
+import type { UserConfigResult } from '../../config/readUserConfig.ts';
+import { run } from '../run.ts';
+import { createHarness, HARNESS_CONFIG_PATH } from '../test-utils/createHarness.ts';
+
+const ONEPASSWORD_CONFIG: UserConfigResult = {
+  ok: true,
+  config: { backend: '1password', vault: 'work' },
+  path: HARNESS_CONFIG_PATH,
+};
+
+describe('set with metadata', () => {
+  it('stores the value and every metadata option in the 1Password store', async () => {
+    const harness = createHarness({ config: ONEPASSWORD_CONFIG, stdin: 's3cret\n' });
+
+    const result = await run(
+      [
+        'set',
+        'token',
+        '--account',
+        'me',
+        '--expires',
+        '2027-01-15',
+        '--issuer',
+        'Example Inc.',
+        '--renewal-url',
+        'https://example.com/tokens',
+        '--scope',
+        'read:all',
+      ],
+      harness.effects,
+    );
+
+    expect(result).toStrictEqual({ exitCode: 0, stderr: '', stdout: '' });
+    expect(harness.secrets.get('vault:work|me|token')).toBe('s3cret');
+    expect(harness.state.openedVaults).toStrictEqual(['work']);
+    expect(harness.state.metadataWrites).toStrictEqual([
+      {
+        metadata: {
+          expiresOn: '2027-01-15',
+          issuer: 'Example Inc.',
+          renewalUrl: 'https://example.com/tokens',
+          scope: 'read:all',
+        },
+        query: { account: 'me', service: 'token' },
+      },
+    ]);
+  });
+
+  it('passes only the options that the command names', async () => {
+    const harness = createHarness({ config: ONEPASSWORD_CONFIG, stdin: 's3cret' });
+
+    await run(['set', 'token', '--scope', 'read:all'], harness.effects);
+
+    expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([{ scope: 'read:all' }]);
+  });
+
+  it('refuses a metadata option on the keychain backend without prompting', async () => {
+    const harness = createHarness({ promptAnswer: 'typed', tty: true });
+
+    const result = await run(['set', 'token', '--expires', '2027-01-15'], harness.effects);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(
+      'thor-secret: --expires, --issuer, --renewal-url, and --scope require the 1password backend. Select it with --backend 1password or in the config.',
+    );
+    expect(harness.state.prompted).toBe(false);
+    expect(harness.secrets.size).toBe(0);
+  });
+
+  it.each([
+    ['an expiry that is not a date', ['--expires', 'soon'], '--expires accepts a date as YYYY-MM-DD'],
+    ['an expiry on a day that does not exist', ['--expires', '2027-02-30'], '--expires accepts a date as YYYY-MM-DD'],
+    ['a relative renewal URL', ['--renewal-url', '/tokens'], '--renewal-url accepts an absolute http or https URL'],
+    ['a renewal URL that is not http', ['--renewal-url', 'ftp://example.com'], '--renewal-url accepts an absolute'],
+    ['a blank issuer', ['--issuer', ' '], '--issuer is empty. Edit the field in the 1Password app to clear it.'],
+  ])('refuses %s before reading the secret', async (_label, options, message) => {
+    const harness = createHarness({ config: ONEPASSWORD_CONFIG, promptAnswer: 'typed', tty: true });
+
+    const result = await run(['set', 'token', ...options], harness.effects);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(message);
+    expect(harness.state.prompted).toBe(false);
+  });
+
+  it('stores without metadata through the selected store, as before', async () => {
+    const harness = createHarness({ config: ONEPASSWORD_CONFIG, stdin: 's3cret' });
+
+    await run(['set', 'token'], harness.effects);
+
+    expect(harness.secrets.get('vault:work||token')).toBe('s3cret');
+    expect(harness.state.openedVaults).toStrictEqual([]);
+  });
+
+  it('lists the metadata options in the help of set', async () => {
+    const result = await run(['set', '--help'], createHarness().effects);
+
+    for (const option of ['--expires', '--issuer', '--renewal-url', '--scope']) expect(result.stdout).toContain(option);
+    expect(result.stdout).toContain('Metadata that the command does not name is kept.');
+  });
+});

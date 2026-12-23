@@ -7,7 +7,9 @@ import {
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import type { UserConfigResult } from '../../config/readUserConfig.ts';
+import type { OnePasswordStore, SecretRecord } from '../../onepassword/createOnePasswordStore.ts';
 import type { OpOptions, OpResult } from '../../onepassword/runOp.ts';
+import type { SecretMetadata } from '../../onepassword/secretMetadata.ts';
 import type { StoreSelection } from '../resolveStoreSelection.ts';
 import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
 
@@ -22,34 +24,64 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     op = { status: 0, stderr: '', stdout: '' },
     config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
     failure,
+    now = HARNESS_NOW,
     producers = {},
     promptAnswer = '',
     promptFailure,
     stdin = '',
     stored = {},
     tty = false,
+    vaultRecords = [],
   } = options;
   const secrets = new Map(Object.entries(stored));
-  const state: Harness['state'] = { childCalls: [], configPaths: [], opCalls: [], producerCalls: [], prompted: false };
+  const state: Harness['state'] = {
+    childCalls: [],
+    configPaths: [],
+    metadataWrites: [],
+    opCalls: [],
+    openedVaults: [],
+    producerCalls: [],
+    prompted: false,
+  };
+
+  /** Builds a store over the secrets map, keyed as `selection` keys it. */
+  function createMapStore(selection: StoreSelection): WritableSecretStore {
+    return {
+      deleteSecret: (query) => secrets.delete(buildKey(query, selection)),
+      findSecret: (query) => secrets.get(buildKey(query, selection)),
+      hasSecret: (query) => secrets.has(buildKey(query, selection)),
+      setSecret: (query, secret) => {
+        if (secret === '') throw new UnstorableSecretError('The secret is empty.');
+
+        secrets.set(buildKey(query, selection), secret);
+      },
+    };
+  }
 
   return {
     effects: {
       createStore: (selection): WritableSecretStore => {
         if (failure !== undefined) throw new SecretStoreError(failure);
 
-        return {
-          deleteSecret: (query) => secrets.delete(buildKey(query, selection)),
-          findSecret: (query) => secrets.get(buildKey(query, selection)),
-          hasSecret: (query) => secrets.has(buildKey(query, selection)),
-          setSecret: (query, secret) => {
-            if (secret === '') throw new UnstorableSecretError('The secret is empty.');
-
-            secrets.set(buildKey(query, selection), secret);
-          },
-        };
+        return createMapStore(selection);
       },
       env,
       isStdinTty: () => tty,
+      now: () => now,
+      openOnePasswordStore: (vault): OnePasswordStore => {
+        state.openedVaults.push(vault);
+        if (failure !== undefined) throw new SecretStoreError(failure);
+        const store = createMapStore({ backend: '1password', vault });
+
+        return {
+          ...store,
+          listSecrets: () => [...vaultRecords],
+          setSecret: (query, secret, metadata = {}) => {
+            store.setSecret(query, secret);
+            state.metadataWrites.push({ metadata, query });
+          },
+        };
+      },
       promptSecret: () => {
         state.prompted = true;
 
@@ -96,7 +128,10 @@ export interface Harness {
   state: {
     childCalls: ChildCall[];
     configPaths: (string | undefined)[];
+    /** The metadata that each `setSecret` on the 1Password store received. */
+    metadataWrites: { metadata: SecretMetadata; query: SecretQuery }[];
     opCalls: { args: readonly string[]; options: OpOptions }[];
+    openedVaults: string[];
     producerCalls: string[];
     prompted: boolean;
   };
@@ -104,6 +139,9 @@ export interface Harness {
 
 /** The path that the harness reports as the user config's. */
 export const HARNESS_CONFIG_PATH = '/home/me/.config/thor-secret/config.yaml';
+
+/** The time that the harness reports as now: 2027-01-10 at noon, local time. */
+export const HARNESS_NOW = new Date(2027, 0, 10, 12);
 
 /** The version that the harness resolves. */
 export const HARNESS_VERSION = '9.9.9';
@@ -115,6 +153,8 @@ export interface HarnessOptions {
   config?: UserConfigResult;
   env?: NodeJS.ProcessEnv;
   failure?: string;
+  /** What the clock reports; by default, `HARNESS_NOW`. */
+  now?: Date;
   /** How every run of `op` ends; an error makes the run throw it. */
   op?: Error | OpResult;
   /** Each producer's outcome by command; an error makes the producer reject with it. */
@@ -124,6 +164,8 @@ export interface HarnessOptions {
   stdin?: string;
   stored?: Record<string, string>;
   tty?: boolean;
+  /** What the 1Password store's `listSecrets` returns. */
+  vaultRecords?: SecretRecord[];
 }
 
 // region | Helpers

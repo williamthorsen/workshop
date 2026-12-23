@@ -25,7 +25,7 @@ pbpaste | thor-secret set atlassian-api-token
 export ATLASSIAN_API_TOKEN=$(thor-secret get atlassian-api-token --account me@example.com)
 ```
 
-`has` reports through its exit status whether a secret is stored, without reading it, and `delete` removes one. Each subcommand takes `--account <name>` and `--keychain <path>`, which acts on a keychain other than the default search list.
+`has` reports through its exit status whether a secret is stored, without reading it, and `delete` removes one. Each subcommand that acts on one secret takes `--account <name>` and `--keychain <path>`, which acts on a keychain other than the default search list.
 
 `get`, `has`, and `delete` exit 1 when no secret is stored, which a script can tell apart from a backend that cannot be reached (3) or a usage error (2):
 
@@ -71,6 +71,22 @@ backend: 1password
 
 `thor-secret auth status` reports which source supplies the token and whether the vault is reachable. With the config in place, `set`, `get`, `has`, `delete`, and `run` act on the vault with the same addresses and exit codes. `--backend keychain` or `--backend 1password` overrides the config for one command, and `--config <path>` reads another file.
 
+### Metadata and expiry
+
+On this backend, `set` also records what a secret is and when it expires, in the same item, so that the 1Password apps show it:
+
+```bash
+pbpaste | thor-secret set github-token --expires 2027-01-15 --issuer GitHub \
+  --renewal-url https://github.com/settings/tokens --scope repo
+
+thor-secret list --expiring 30
+thor-secret list --json
+```
+
+`--expires` sets the item's own expiry field, and `--issuer`, `--renewal-url`, and `--scope` set fields of its Metadata section. `set` keeps the metadata that it does not name, and changes metadata only together with a value; to change a field alone, edit it in the 1Password app. `list` prints each secret's expiry and the days left, soonest first, and `--expiring <days>` keeps the secrets that expire within that many days, including the expired ones. `list --json` prints the same entries with the issuer, the renewal URL, and the scope. On the keychain backend, the metadata options and `list` are usage errors.
+
+### How a secret is stored
+
 The item's title is the address, `<service>` or `<service>:<account>`, so a service name cannot contain a colon on this backend. `set` on an existing item replaces its credential and keeps its other fields, sections, and tags. Two items with the same title are reported as a failure (exit 3) and not guessed between. A secret's value reaches `op` on stdin and never in an argument, and nothing about a secret is written to a file.
 
 ### What a check against a real account found
@@ -79,16 +95,18 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 
 - The service account read, created, edited, and deleted items in its vault, so the backend does not need a Business plan.
 - A shell without a terminal did not get a biometric prompt, with the desktop app's CLI integration turned on.
+- `op item get` prints a concealed field's value in its JSON whether or not `--reveal` is passed, so `list` discards each credential as it reads the item, and never prints or stores one.
 - `op service-account ratelimit` reported these [limits](https://developer.1password.com/docs/service-accounts/rate-limits/) for the account: 1,000 reads and 100 writes an hour for the token, and 1,000 requests a day for the whole account. Each read and each write counts as one request against the daily limit.
 
-| Command                                              | Reads | Writes | Requests against the daily limit |
-| ---------------------------------------------------- | ----- | ------ | -------------------------------- |
-| `has`, or any command on a secret that is not stored | 1     | 0      | 1                                |
-| `get`                                                | 3     | 0      | 3                                |
-| `run`, for each `--env`                              | 3     | 0      | 3                                |
-| `set`, for a new secret                              | 2     | 1      | 3                                |
-| `set`, for an existing secret                        | 6     | 1      | 7                                |
-| `delete`                                             | 4     | 1      | 5                                |
-| `auth status`, when the config names a vault         | 1     | 0      | 1                                |
+| Command                                              | Reads    | Writes | Requests against the daily limit |
+| ---------------------------------------------------- | -------- | ------ | -------------------------------- |
+| `has`, or any command on a secret that is not stored | 1        | 0      | 1                                |
+| `get`                                                | 3        | 0      | 3                                |
+| `run`, for each `--env`                              | 3        | 0      | 3                                |
+| `set`, for a new secret                              | 2        | 1      | 3                                |
+| `set`, for an existing secret                        | 6        | 1      | 7                                |
+| `delete`                                             | 4        | 1      | 5                                |
+| `auth status`, when the config names a vault         | 1        | 0      | 1                                |
+| `list`, for a vault of _n_ secrets                   | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 
-The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
+The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The metadata options do not add a request to `set`. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
