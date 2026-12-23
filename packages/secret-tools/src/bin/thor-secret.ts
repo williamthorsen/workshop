@@ -8,6 +8,7 @@ import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 import { createKeychainStore, promptSecret } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { readUserConfig } from '../config/readUserConfig.ts';
+import { runConsumerCli } from '../consumers/runConsumerCli.ts';
 import { createOnePasswordStore, type OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import { runOp } from '../onepassword/runOp.ts';
 import { resolveToken } from '../onepassword/service-account-token.ts';
@@ -36,6 +37,7 @@ const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
   readUserConfig: (configPath) => readUserConfig({ configPath, homeDir: os.homedir() }),
   resolveVersion: () => resolveSelfVersion(import.meta.url),
   runChild,
+  runConsumerCli,
   runOp,
   runProducer,
 });

@@ -7,6 +7,7 @@ import {
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import type { UserConfigResult } from '../../config/readUserConfig.ts';
+import type { RunConsumerCli } from '../../consumers/runConsumerCli.ts';
 import type { OnePasswordStore, SecretRecord } from '../../onepassword/createOnePasswordStore.ts';
 import type { OpOptions, OpResult } from '../../onepassword/runOp.ts';
 import type { SecretMetadata } from '../../onepassword/secretMetadata.ts';
@@ -23,6 +24,9 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     consumers: initialConsumers = {},
     env = {},
     op = { status: 0, stderr: '', stdout: '' },
+    consumerClis = () => {
+      throw new Error('The harness does not define the consumer CLIs.');
+    },
     config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
     failure,
     now = HARNESS_NOW,
@@ -133,6 +137,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
 
         return Promise.resolve(child);
       },
+      runConsumerCli: consumerClis,
       runOp: (args, options) => {
         state.opCalls.push({ args, options });
         if (op instanceof Error) throw op;
@@ -186,6 +191,8 @@ export const HARNESS_VERSION = '9.9.9';
 /** What a test sets up before it runs a command; every omitted option is the uneventful case. */
 export interface HarnessOptions {
   child?: ChildOutcome;
+  /** Runs `gh` and `vercel`; by default, a call throws. */
+  consumerClis?: RunConsumerCli;
   /** The consumers of each secret of the 1Password store, keyed as `stored` is. */
   consumers?: Record<string, string[]>;
   /** What reading the user config returns; by default, the keychain backend without a vault. */

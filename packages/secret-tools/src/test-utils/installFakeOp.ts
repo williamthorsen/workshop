@@ -32,7 +32,7 @@ if (command === process.env.FAKE_OP_FAIL) {
 } else if (command === 'item list') {
   printFixture('item-list.json');
 } else if (command === 'item get') {
-  printFixture('item.json');
+  printFixture(process.env.FAKE_OP_ITEM_FIXTURE);
 } else if (command === 'vault get') {
   printFixture('vault.json');
 } else if (command === 'item create' && stdin === '') {
@@ -49,11 +49,15 @@ if (command === process.env.FAKE_OP_FAIL) {
 
 /**
  * Installs a fake `op` program in a scratch directory. It logs each invocation's arguments, stdin, and token, and
- * answers a list, a read, and a vault lookup with the captured fixtures: The vault holds one item, whose title is
- * `FAKE_OP_ITEM_TITLE` and whose credential is `FAKE_OP_CREDENTIAL`. A deletion succeeds and prints nothing, and so
- * does a creation or an edit whose JSON arrives through a FIFO, the only stdin from which the real `op` reads one.
+ * answers a list, a read, and a vault lookup with the captured fixtures: The vault holds one item, read from
+ * `itemFixture`, whose title is `FAKE_OP_ITEM_TITLE` and whose credential is `FAKE_OP_CREDENTIAL`. A deletion succeeds
+ * and prints nothing, and so does a creation or an edit whose JSON arrives through a FIFO, the only stdin from which
+ * the real `op` reads one.
  */
-export function installFakeOp({ failingCommand }: { failingCommand?: string } = {}): InstalledFakeOp {
+export function installFakeOp({
+  failingCommand,
+  itemFixture = 'item.json',
+}: { failingCommand?: string; itemFixture?: string } = {}): InstalledFakeOp {
   const tree = createTempTree({ 'bin/op': `#!${process.execPath}\n${FAKE_OP_SOURCE}`, 'calls.jsonl': '' });
   chmodSync(tree.resolve('bin/op'), 0o755);
 
@@ -62,6 +66,7 @@ export function installFakeOp({ failingCommand }: { failingCommand?: string } = 
     env: {
       FAKE_OP_FAIL: failingCommand ?? '',
       FAKE_OP_FIXTURES: FIXTURES_DIR,
+      FAKE_OP_ITEM_FIXTURE: itemFixture,
       FAKE_OP_LOG: tree.resolve('calls.jsonl'),
     },
     readCalls: () =>
