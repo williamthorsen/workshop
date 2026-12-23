@@ -1,5 +1,6 @@
 import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
+import { findStaleCheckWarning } from './expiryCheckCommand.ts';
 import { buildSecretList, renderSecretListJson, renderSecretListText } from './listSecrets.ts';
 import { EXIT_OK, reportFailures } from './reportFailures.ts';
 import { resolveStoreSelection, SELECTION_FLAGS } from './resolveStoreSelection.ts';
@@ -13,7 +14,8 @@ export const listCommand: Command<RunEffects> = defineCommand({
   description: `Print one row per secret in the vault with its expiry and the days left, soonest first, and the secrets
 without an expiry last. Under each row, print one line per consumer with its last push, or \`never\`, and
 \`behind\` when it was never pushed or was last pushed a value other than the current one. A secret's value is never
-printed. Requires the 1password backend.`,
+printed. Requires the 1password backend. When the expiry check is installed on this Mac and has not completed for
+more than two days, also warn on stderr.`,
   epilog: `--json prints each secret with its service, account, expiry (expiresOn, as YYYY-MM-DD), days left
 (daysLeft, negative once expired), issuer, renewal URL, and scope, each null when unset, and its consumers, each
 with its address, its last push (pushedAt, as YYYY-MM-DDTHH:MM:SSZ, null when never pushed), and behind.
@@ -50,6 +52,8 @@ secret, which count against the service account's limits.`,
           ? renderSecretListJson(result)
           : renderSecretListText(result, { expiringWithin, vault: selection.vault }),
       );
+      const staleCheckWarning = findStaleCheckWarning(context);
+      if (staleCheckWarning !== undefined) stderr.write(staleCheckWarning);
       return EXIT_OK;
     }),
 });

@@ -3,11 +3,13 @@ import type { SecretQuery, WritableSecretStore } from '@williamthorsen/toolbelt.
 
 import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfig.ts';
 import type { RunConsumerCli } from '../consumers/runConsumerCli.ts';
+import type { ExpiryNotice } from '../expiry-check/buildExpiryNotice.ts';
 import type { OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import type { RunOp } from '../onepassword/runOp.ts';
 import { authCommand } from './authCommand.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { consumerCommand } from './consumerCommand.ts';
+import { type AgentEffects, expiryCheckCommand, type ResolvedAgentProgram } from './expiryCheckCommand.ts';
 import { listCommand } from './listCommand.ts';
 import { METADATA_FLAGS, type MetadataFlagValues, parseMetadataFlags } from './parseMetadataFlags.ts';
 import { pushCommand } from './pushCommand.ts';
@@ -33,7 +35,7 @@ Backends:
   1password  A 1Password vault, which the 1Password CLI (\`op\`) reaches as a service account. A secret is one
              item whose title is <service>[:<account>], so a service name cannot contain a colon.
              \`thor-secret auth set\` stores the service account's token. Metadata, consumers, \`list\`,
-             and \`push\` require this backend.
+             \`push\`, and \`expiry-check\` require this backend.
 
 --backend selects the backend for one command. Without it, the user config selects the backend:
 ~/${USER_CONFIG_PATH}, or the file that --config names. A missing default file selects the keychain.
@@ -66,6 +68,7 @@ Exit codes:
           return removed ? EXIT_OK : EXIT_NO_RESULT;
         }),
     }),
+    'expiry-check': expiryCheckCommand,
     get: defineCommand({
       summary: 'Print a secret',
       description: `Print a secret, exiting 1 when none is stored. To pass a secret to a command without printing it, use
@@ -222,16 +225,26 @@ export type ProducerOutcome = ProcessOutcome & { readonly stdout: string };
 
 /** The effects deferred to the entry point, which keeps the runner free of I/O. */
 export interface RunEffects {
+  /** Drives the expiry check's launchd agent. */
+  readonly agent: AgentEffects;
+  /** Reads and records when the expiry check last completed on this Mac. */
+  readonly checkRecord: { readonly read: () => Date | undefined; readonly write: (time: Date) => void };
   readonly createStore: (selection: StoreSelection) => WritableSecretStore;
   readonly env: NodeJS.ProcessEnv;
+  readonly fileExists: (filePath: string) => boolean;
+  readonly homeDir: string;
   readonly isStdinTty: () => boolean;
   /** Returns the current time, from which `list` counts the days left. */
   readonly now: () => Date;
+  /** Posts a macOS notification. */
+  readonly postNotification: (notice: ExpiryNotice) => Promise<void>;
   /** Reads a secret from the terminal, echoing nothing and asking twice. */
   readonly promptSecret: () => Promise<string>;
   readonly readStdin: () => Promise<string>;
   /** Reads the user config, from the default file when the path is undefined. */
   readonly readUserConfig: (configPath: string | undefined) => UserConfigResult;
+  /** Locates the program that the expiry check's agent runs, with what the agent's `PATH` needs. */
+  readonly resolveAgentProgram: () => Promise<ResolvedAgentProgram>;
   readonly resolveVersion: () => string;
   /** Runs a command with inherited stdio and the variables added to this process's environment. */
   readonly runChild: (
