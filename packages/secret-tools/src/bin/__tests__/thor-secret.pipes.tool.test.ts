@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
+import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { canCreateKeychain, createTempKeychain } from '../../test-utils/createTempKeychain.ts';
@@ -40,9 +41,7 @@ describe('thor-secret over a pipe', () => {
     expect(stored.stderr).toBe('producer-exit:0\n');
     expect(stored.status).toBe(0);
 
-    const read = spawnSync(process.execPath, [ENTRY_POINT, 'get', SERVICE, '--keychain', keychain.path], {
-      encoding: 'utf8',
-    });
+    const read = runCli(['get', SERVICE, '--keychain', keychain.path]);
 
     expect(read.stdout).toBe(`${SECRET}\n`);
   });
@@ -68,13 +67,29 @@ function quoteForShell(value: string): string {
   return `'${value.replaceAll("'", String.raw`'\''`)}'`;
 }
 
+/** Runs the CLI's TypeScript entry point, whose types node strips, under a home directory of its own. */
+function runCli(args: string[]): { status: number | null; stderr: string; stdout: string } {
+  using home = createTempTree({});
+  const { status, stderr, stdout } = spawnSync(process.execPath, [ENTRY_POINT, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, HOME: home.dir },
+  });
+
+  return { status, stderr, stdout };
+}
+
 /**
  * Runs a shell pipeline, which puts a real OS pipe between the two processes. Piping one child's stdout
  * into another's stdin from here would route the bytes through this process, where neither end sees the other
- * close.
+ * close. The pipeline runs under a home directory of its own, so that the user config of the developer's account
+ * does not select the CLI's backend.
  */
 function runPipeline(script: string): { status: number | null; stderr: string; stdout: string } {
-  const { status, stderr, stdout } = spawnSync('bash', ['-c', script], { encoding: 'utf8' });
+  using home = createTempTree({});
+  const { status, stderr, stdout } = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    env: { ...process.env, HOME: home.dir },
+  });
 
   return { status, stderr, stdout };
 }

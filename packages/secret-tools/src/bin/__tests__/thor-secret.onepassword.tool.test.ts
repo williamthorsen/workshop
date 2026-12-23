@@ -129,8 +129,9 @@ describe('thor-secret on the 1password backend', () => {
 
 /**
  * Runs the CLI from its TypeScript entry point, whose types node strips, with a config that selects the 1Password
- * backend, the token in the environment, and a `PATH` that holds the fake `op` alone. The Connect variables are set,
- * so that a call logged without them shows that `runOp` removed them.
+ * backend, the token in the environment, a `PATH` that holds the fake `op` alone, and the fake's tree as its home
+ * directory, so that nothing of the developer's account is read. The Connect variables are set, so that a call
+ * logged without them shows that `runOp` removed them.
  */
 function runCli(
   op: InstalledFakeOp,
@@ -147,6 +148,7 @@ function runCli(
       encoding: 'utf8',
       env: {
         ...op.env,
+        HOME: op.tree.dir,
         OP_CONNECT_HOST: 'https://connect.example.com',
         OP_CONNECT_TOKEN: 'connect-token',
         OP_SERVICE_ACCOUNT_TOKEN: TOKEN,

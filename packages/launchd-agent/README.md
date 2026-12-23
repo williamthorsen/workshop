@@ -38,6 +38,8 @@ Every function addresses the agent by its label, in the current user's `gui` dom
 - `restartAgent(label)`: Kills the agent's process and starts it again, which a keep-alive agent needs to load new code. Rejects when launchctl refuses.
 - `uninstallAgent(label)`: Boots the agent out and removes its plist. Resolves with `{ wasLoaded }`, which reports whether launchd held it. Rejects, keeping the plist, when the bootout fails and launchd still holds the agent.
 - `renderPlist(spec, { homebrewBin })`: Returns the plist that `installAgent` writes, without touching the machine.
+- `findPlistPath(label)`: Returns the path of the plist that `installAgent` writes for the label, whether or not it exists.
+- `resolveHomebrewBin()`: Resolves with the Homebrew bin directory that `installAgent` puts on the default `PATH`, from `brew --prefix` or else whichever of `/opt/homebrew/bin` and `/usr/local/bin` exists, or with `undefined` on a machine without Homebrew.
 
 An `AgentSpec` has these fields:
 

@@ -1,3 +1,4 @@
+import type { AgentSpec, AgentState } from '@williamthorsen/launchd-agent';
 import {
   SecretPromptError,
   type SecretQuery,
@@ -8,9 +9,11 @@ import {
 
 import type { UserConfigResult } from '../../config/readUserConfig.ts';
 import type { RunConsumerCli } from '../../consumers/runConsumerCli.ts';
+import type { ExpiryNotice } from '../../expiry-check/buildExpiryNotice.ts';
 import type { OnePasswordStore, SecretRecord } from '../../onepassword/createOnePasswordStore.ts';
 import type { OpOptions, OpResult } from '../../onepassword/runOp.ts';
 import type { SecretMetadata } from '../../onepassword/secretMetadata.ts';
+import type { ResolvedAgentProgram } from '../expiryCheckCommand.ts';
 import type { StoreSelection } from '../resolveStoreSelection.ts';
 import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
 
@@ -20,14 +23,20 @@ import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
  */
 export function createHarness(options: HarnessOptions = {}): Harness {
   const {
+    agentProgram = HARNESS_AGENT_PROGRAM,
+    agentState = { loaded: false },
     child = { exitCode: 0 },
+    existingFiles = [],
+    installedProgram,
+    lastCompleted,
+    notifyFailure,
     consumers: initialConsumers = {},
     env = {},
     op = { status: 0, stderr: '', stdout: '' },
     consumerClis = () => {
       throw new Error('The harness does not define the consumer CLIs.');
     },
-    config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
+    config = { ok: true, config: { backend: 'keychain', leadDays: 14, vault: undefined }, path: HARNESS_CONFIG_PATH },
     failure,
     now = HARNESS_NOW,
     producers = {},
@@ -41,14 +50,19 @@ export function createHarness(options: HarnessOptions = {}): Harness {
   const secrets = new Map(Object.entries(stored));
   const consumers = new Map(Object.entries(initialConsumers).map(([key, addresses]) => [key, [...addresses]]));
   const state: Harness['state'] = {
+    checkWrites: [],
     childCalls: [],
     configPaths: [],
     consumerCalls: [],
+    installedPrograms: installedProgram === undefined ? [] : [installedProgram],
+    installedSpecs: [],
     metadataWrites: [],
+    notices: [],
     opCalls: [],
     openedVaults: [],
     producerCalls: [],
     prompted: false,
+    uninstalledLabels: [],
   };
 
   /** Builds a store over the secrets map, keyed as `selection` keys it. */
@@ -65,14 +79,48 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     };
   }
 
+  /** Locates the plist of an agent in the harness's home directory. */
+  function findHarnessPlistPath(label: string): string {
+    return `${HARNESS_HOME}/Library/LaunchAgents/${label}.plist`;
+  }
+
   return {
     effects: {
+      agent: {
+        findPlistPath: findHarnessPlistPath,
+        install: (spec) => {
+          state.installedSpecs.push(spec);
+          const current = state.installedPrograms.at(-1);
+          const changed = current?.join('\0') !== spec.programArguments.join('\0');
+          state.installedPrograms.push(spec.programArguments);
+
+          return Promise.resolve({ changed, plistPath: findHarnessPlistPath(spec.label) });
+        },
+        readProgram: () => Promise.resolve(state.installedPrograms.at(-1)),
+        readState: () => Promise.resolve(agentState),
+        uninstall: (label) => {
+          state.uninstalledLabels.push(label);
+          state.installedPrograms.length = 0;
+
+          return Promise.resolve({ wasLoaded: agentState.loaded });
+        },
+      },
+      checkRecord: {
+        read: () => state.checkWrites.at(-1) ?? lastCompleted,
+        write: (time) => {
+          state.checkWrites.push(time);
+        },
+      },
       createStore: (selection): WritableSecretStore => {
         if (failure !== undefined) throw new SecretStoreError(failure);
 
         return createMapStore(selection);
       },
       env,
+      fileExists: (filePath) =>
+        existingFiles.includes(filePath) ||
+        (state.installedPrograms.length > 0 && filePath.startsWith(`${HARNESS_HOME}/Library/LaunchAgents/`)),
+      homeDir: HARNESS_HOME,
       isStdinTty: () => tty,
       now: () => now,
       openOnePasswordStore: (vault): OnePasswordStore => {
@@ -118,6 +166,12 @@ export function createHarness(options: HarnessOptions = {}): Harness {
           },
         };
       },
+      postNotification: (notice) => {
+        if (notifyFailure !== undefined) return Promise.reject(new Error(notifyFailure));
+
+        state.notices.push(notice);
+        return Promise.resolve();
+      },
       promptSecret: () => {
         state.prompted = true;
 
@@ -131,6 +185,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
 
         return config;
       },
+      resolveAgentProgram: () => Promise.resolve(agentProgram),
       resolveVersion: () => HARNESS_VERSION,
       runChild: (command, args, variables) => {
         state.childCalls.push({ args, command, variables });
@@ -166,21 +221,38 @@ export interface Harness {
   secrets: Map<string, string>;
   /** What the effects recorded, which is how a test sees that the command never prompted or never ran. */
   state: {
+    /** Each time that `run` recorded as the last completed check. */
+    checkWrites: Date[];
     childCalls: ChildCall[];
     configPaths: (string | undefined)[];
     /** Every `addConsumer` and `removeConsumer` on the 1Password store, in order. */
     consumerCalls: { action: 'add' | 'remove'; address: string; query: SecretQuery }[];
+    /** The program arguments of each plist installed, the last of which is the installed agent's. */
+    installedPrograms: (readonly string[])[];
+    installedSpecs: AgentSpec[];
     /** The metadata that each `setSecret` on the 1Password store received. */
     metadataWrites: { metadata: SecretMetadata; query: SecretQuery }[];
+    notices: ExpiryNotice[];
     opCalls: { args: readonly string[]; options: OpOptions }[];
     openedVaults: string[];
     producerCalls: string[];
     prompted: boolean;
+    uninstalledLabels: string[];
   };
 }
 
+/** The program that the harness locates for the expiry check's agent. */
+export const HARNESS_AGENT_PROGRAM: ResolvedAgentProgram = {
+  homebrewBin: '/opt/homebrew/bin',
+  nodePath: '/home/me/.asdf/installs/nodejs/24.18.0/bin/node',
+  program: { kind: 'shim', path: '/home/me/Library/pnpm/bin/thor-secret' },
+};
+
 /** The path that the harness reports as the user config's. */
 export const HARNESS_CONFIG_PATH = '/home/me/.config/thor-secret/config.yaml';
+
+/** The home directory that the harness reports. */
+export const HARNESS_HOME = '/home/me';
 
 /** The time that the harness reports as now: 2027-01-10 at noon, local time. */
 export const HARNESS_NOW = new Date(2027, 0, 10, 12);
@@ -190,6 +262,10 @@ export const HARNESS_VERSION = '9.9.9';
 
 /** What a test sets up before it runs a command; every omitted option is the uneventful case. */
 export interface HarnessOptions {
+  /** What `resolveAgentProgram` returns; by default, `HARNESS_AGENT_PROGRAM`. */
+  agentProgram?: ResolvedAgentProgram;
+  /** What launchd reports for the agent; by default, not loaded. */
+  agentState?: AgentState;
   child?: ChildOutcome;
   /** Runs `gh` and `vercel`; by default, a call throws. */
   consumerClis?: RunConsumerCli;
@@ -198,9 +274,17 @@ export interface HarnessOptions {
   /** What reading the user config returns; by default, the keychain backend without a vault. */
   config?: UserConfigResult;
   env?: NodeJS.ProcessEnv;
+  /** The files that `fileExists` reports, besides the plist of an installed agent. */
+  existingFiles?: string[];
   failure?: string;
+  /** The program arguments of an agent installed before the command runs. */
+  installedProgram?: readonly string[];
+  /** When the expiry check last completed before the command runs. */
+  lastCompleted?: Date;
   /** What the clock reports; by default, `HARNESS_NOW`. */
   now?: Date;
+  /** Makes `postNotification` reject with this message. */
+  notifyFailure?: string;
   /** How every run of `op` ends; an error makes the run throw it. */
   op?: Error | OpResult;
   /** Each producer's outcome by command; an error makes the producer reject with it. */

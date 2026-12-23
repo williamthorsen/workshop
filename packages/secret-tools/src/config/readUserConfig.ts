@@ -11,9 +11,13 @@ export type Backend = (typeof BACKENDS)[number];
 /** Every backend, as the config and `--backend` name it. */
 export const BACKENDS = ['1password', 'keychain'] as const;
 
+/** The days before a secret's expiry from which the expiry check warns, when the config does not set them. */
+export const DEFAULT_LEAD_DAYS = 14;
+
 /**
  * Reads the user config, which is `~/.config/thor-secret/config.yaml` unless `configPath` names another file. A
- * missing default file, an empty file, and a file without `backend` select the keychain. A named file must exist.
+ * missing default file, an empty file, and a file without `backend` select the keychain, and a file without
+ * `expiry-check.lead-days` takes the default lead time. A named file must exist.
  */
 export function readUserConfig({ configPath, homeDir }: UserConfigInput): UserConfigResult {
   const resolvedPath = configPath === undefined ? path.join(homeDir, USER_CONFIG_PATH) : path.resolve(configPath);
@@ -24,7 +28,7 @@ export function readUserConfig({ configPath, homeDir }: UserConfigInput): UserCo
 
   if (!existsSync(resolvedPath)) {
     return configPath === undefined
-      ? { ok: true, config: { backend: 'keychain', vault: undefined }, path: resolvedPath }
+      ? { ok: true, config: { backend: 'keychain', leadDays: DEFAULT_LEAD_DAYS, vault: undefined }, path: resolvedPath }
       : fail('not found');
   }
 
@@ -38,8 +42,10 @@ export function readUserConfig({ configPath, homeDir }: UserConfigInput): UserCo
   const document = parsed ?? {};
   if (!isRecord(document)) return fail('must be a mapping');
 
-  const unknownKey = findUnknownKey(document, ['1password', 'backend']);
-  if (unknownKey !== undefined) return fail(`unknown key "${unknownKey}"; the keys are 1password and backend`);
+  const unknownKey = findUnknownKey(document, ['1password', 'backend', 'expiry-check']);
+  if (unknownKey !== undefined) {
+    return fail(`unknown key "${unknownKey}"; the keys are 1password, backend, and expiry-check`);
+  }
 
   const rawBackend = document['backend'] ?? 'keychain';
   const backend = BACKENDS.find((candidate) => candidate === rawBackend);
@@ -51,7 +57,10 @@ export function readUserConfig({ configPath, homeDir }: UserConfigInput): UserCo
     return fail('backend is 1password, which requires 1password.vault');
   }
 
-  return { ok: true, config: { backend, vault: vault.value }, path: resolvedPath };
+  const leadDays = readLeadDays(document['expiry-check']);
+  if (!leadDays.ok) return fail(leadDays.problem);
+
+  return { ok: true, config: { backend, leadDays: leadDays.value, vault: vault.value }, path: resolvedPath };
 }
 
 /** The user config file, relative to the home directory. */
@@ -60,6 +69,8 @@ export const USER_CONFIG_PATH = '.config/thor-secret/config.yaml';
 /** The user config, with the default backend applied. */
 export interface UserConfig {
   readonly backend: Backend;
+  /** The days before a secret's expiry from which the expiry check warns. */
+  readonly leadDays: number;
   /** The 1Password vault that holds the secrets, which the 1Password backend requires. */
   readonly vault: string | undefined;
 }
@@ -81,6 +92,25 @@ const BACKEND_CHOICES = BACKENDS.join(' or ');
 /** Returns the first key of `record` that `known` does not list. */
 function findUnknownKey(record: Record<string, unknown>, known: readonly string[]): string | undefined {
   return Object.keys(record).find((key) => !known.includes(key));
+}
+
+/** Reads `expiry-check.lead-days` from the `expiry-check` section, which may be absent or empty. */
+function readLeadDays(section: unknown): { ok: true; value: number } | { ok: false; problem: string } {
+  if (section === undefined || section === null) return { ok: true, value: DEFAULT_LEAD_DAYS };
+  if (!isRecord(section)) return { ok: false, problem: 'expiry-check must be a mapping' };
+
+  const unknownKey = findUnknownKey(section, ['lead-days']);
+  if (unknownKey !== undefined) {
+    return { ok: false, problem: `unknown key "expiry-check.${unknownKey}"; the key is lead-days` };
+  }
+
+  const leadDays = section['lead-days'];
+  if (leadDays === undefined || leadDays === null) return { ok: true, value: DEFAULT_LEAD_DAYS };
+  if (typeof leadDays !== 'number' || !Number.isSafeInteger(leadDays) || leadDays < 1) {
+    return { ok: false, problem: 'expiry-check.lead-days must be a whole number of days, 1 or more' };
+  }
+
+  return { ok: true, value: leadDays };
 }
 
 /** Reads `1password.vault` from the `1password` section, which may be absent or empty. */

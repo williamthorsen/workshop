@@ -42,9 +42,11 @@
     "prepare": "nmr-compile"
   },
   "dependencies": {
+    "@williamthorsen/launchd-agent": "workspace:^",
     "@williamthorsen/readout": "catalog:",
     "@williamthorsen/toolbelt.cli": "catalog:",
     "@williamthorsen/toolbelt.errors": "catalog:",
+    "@williamthorsen/toolbelt.nodejs": "catalog:",
     "@williamthorsen/toolbelt.objects": "catalog:",
     "@williamthorsen/toolbelt.packaging": "catalog:",
     "@williamthorsen/toolbelt.secrets": "catalog:",
