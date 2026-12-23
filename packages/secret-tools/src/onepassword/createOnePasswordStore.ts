@@ -292,13 +292,6 @@ function parseJson(stdout: string): unknown {
   }
 }
 
-/** Returns an item's fields, or an empty list for an item without a list of them. */
-function readFields(item: Record<string, unknown>): readonly unknown[] {
-  const fields = item['fields'];
-
-  return Array.isArray(fields) ? fields : [];
-}
-
 /**
  * Reads an item's consumers with whether each is behind its current credential, by the fingerprint of its last push.
  * A consumer of an item without a credential value is behind, since there is not a value to compare.
@@ -312,6 +305,13 @@ function readConsumerStates(item: Record<string, unknown>): ConsumerState[] {
     behind: record === undefined || record.fingerprint !== current,
     pushedAt: record?.pushedAt ?? null,
   }));
+}
+
+/** Returns an item's fields, or an empty list for an item without a list of them. */
+function readFields(item: Record<string, unknown>): readonly unknown[] {
+  const fields = item['fields'];
+
+  return Array.isArray(fields) ? fields : [];
 }
 
 /** Returns the token, or throws when a source does not supply one. */

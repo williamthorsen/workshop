@@ -98,7 +98,7 @@ export function createFakeItem({
 }): FakeItem {
   const fixture = readFixture(withMetadata ? 'item-with-metadata.json' : 'item.json');
   const fields = Array.isArray(fixture['fields']) ? fixture['fields'] : [];
-  const sections = Array.isArray(fixture['sections']) ? fixture['sections'] : [];
+  const sections: unknown[] = Array.isArray(fixture['sections']) ? fixture['sections'] : [];
   const item: FakeItem = {
     ...fixture,
     id,
