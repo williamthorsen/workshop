@@ -2,7 +2,7 @@
 
 # @williamthorsen/secret-tools
 
-A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, and passes them to a command without printing them. A secret is named by a service and an optional account, so one service can hold a secret per account. In a 1Password vault, it also records where each secret's value is copied, copies the value there, reports which copies are behind the current value, and warns ahead of each expiry through a scheduled macOS notification.
+A CLI that stores and reads secrets in the macOS keychain or a 1Password vault, passes them to a command without printing them, and stores a token that an issuer's web page creates without anyone reading it. A secret is named by a service and an optional account, so one service can hold a secret per account. In a 1Password vault, it also records where each secret's value is copied, copies the value there, reports which copies are behind the current value, and warns ahead of each expiry through a scheduled macOS notification.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -47,6 +47,18 @@ thor-secret run \
 ```
 
 `thor-secret --help` and each subcommand's `--help` list the flags and exit codes, and `thor-secret run --help` states the forms that `--env` and `--env-from` take.
+
+## Capturing a token from a browser
+
+Some issuers, such as Atlassian and GitHub, create a token only in their web UI and show it once. `capture` stores such a token without a person or an agent reading it. An agent, or a person, brings the issuer's form to its last step in a browser that runs with remote debugging, such as a `thor-chrome` profile. `capture` then clicks the element that creates the token, reads the token from the page, stores it, and reloads the page:
+
+```bash
+thor-secret capture atlassian-api-token --account me@example.com \
+  --endpoint http://127.0.0.1:19400 --page https://id.atlassian.com/ \
+  --click-selector '[data-testid="submitLabel"]' --value-selector '[data-testid="apiTokenField"]'
+```
+
+The output names the token only by a fingerprint. An agent that prepared the form does not read the page between the click and the line that `capture` prints. `capture` checks that the store can be reached before it clicks, and reloads the page only after the store succeeds, so a token that could not be stored stays on screen to copy by hand. `thor-secret capture --help` lists the options, including the metadata options that `set` takes, and the exit codes.
 
 ## 1Password backend
 

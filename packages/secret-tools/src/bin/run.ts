@@ -1,4 +1,4 @@
-import { createCli, createTextBuffer, runCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
+import { createCli, createTextBuffer, runCli } from '@williamthorsen/toolbelt.cli/candidate';
 import type { SecretQuery, WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfig.ts';
@@ -6,12 +6,15 @@ import type { RunConsumerCli } from '../consumers/runConsumerCli.ts';
 import type { ExpiryNotice } from '../expiry-check/buildExpiryNotice.ts';
 import type { OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import type { RunOp } from '../onepassword/runOp.ts';
+import type { DevToolsPage, DevToolsPageOptions } from '../portable/openDevToolsPage.ts';
 import { authCommand } from './authCommand.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
+import { captureCommand } from './captureCommand.ts';
 import { consumerCommand } from './consumerCommand.ts';
 import { type AgentEffects, expiryCheckCommand, type ResolvedAgentProgram } from './expiryCheckCommand.ts';
 import { listCommand } from './listCommand.ts';
-import { METADATA_FLAGS, type MetadataFlagValues, parseMetadataFlags } from './parseMetadataFlags.ts';
+import { openSecretWriter, type SecretWriterFlagValues } from './openSecretWriter.ts';
+import { METADATA_FLAGS } from './parseMetadataFlags.ts';
 import { pushCommand } from './pushCommand.ts';
 import { EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
 import {
@@ -54,6 +57,7 @@ Exit codes:
   3  The backend could not be reached`,
   commands: {
     auth: authCommand,
+    capture: captureCommand,
     consumer: consumerCommand,
     delete: defineCommand({
       summary: 'Remove a secret',
@@ -252,6 +256,8 @@ export interface RunEffects {
     args: readonly string[],
     variables: Readonly<Record<string, string>>,
   ) => Promise<ChildOutcome>;
+  /** Connects to one page of a browser through its DevTools endpoint, through which `capture` reads a token. */
+  readonly openDevToolsPage: (options: DevToolsPageOptions) => Promise<DevToolsPage>;
   /** Opens the 1Password store over the vault, with the metadata and listing that the keychain lacks. */
   readonly openOnePasswordStore: (vault: string) => OnePasswordStore;
   /** Runs `gh` or `vercel`, through which `push` copies a value to a consumer. */
@@ -290,31 +296,12 @@ async function readSecret(effects: RunEffects): Promise<string> {
 
 /**
  * Stores the secret that it is given, with its metadata, prompting at a terminal and reading stdin otherwise. The
- * options are validated and the store is opened first, so that a refused command or a platform that has no keychain
- * is reported before a secret is typed into this process.
+ * writer is opened first, so that a refused command or a platform that has no keychain is reported before a secret is
+ * typed into this process.
  */
-async function runSet(
-  service: string,
-  flags: MetadataFlagValues & SelectionFlagValues & { readonly account: string | undefined },
-  effects: RunEffects,
-): Promise<number> {
-  const metadata = parseMetadataFlags(flags);
-  if (metadata === undefined) {
-    const { query, store } = openStore(service, flags, effects);
-    store.setSecret(query, await readSecret(effects));
-
-    return EXIT_OK;
-  }
-
-  const selection = resolveStoreSelection(flags, effects.readUserConfig);
-  if (selection.backend !== '1password') {
-    throw new UsageError(
-      '--expires, --issuer, --renewal-url, and --scope require the 1password backend. Select it with --backend 1password or in the config.',
-    );
-  }
-  const query = buildQuery(service, flags.account, selection);
-  const store = effects.openOnePasswordStore(selection.vault);
-  store.setSecret(query, await readSecret(effects), metadata);
+async function runSet(service: string, flags: SecretWriterFlagValues, effects: RunEffects): Promise<number> {
+  const writer = openSecretWriter(service, flags, effects);
+  writer.write(await readSecret(effects));
 
   return EXIT_OK;
 }
