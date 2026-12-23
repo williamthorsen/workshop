@@ -7,6 +7,7 @@ import {
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import type { UserConfigResult } from '../../config/readUserConfig.ts';
+import type { OpOptions, OpResult } from '../../onepassword/runOp.ts';
 import type { StoreSelection } from '../resolveStoreSelection.ts';
 import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
 
@@ -17,6 +18,8 @@ import type { ChildOutcome, ProducerOutcome, RunEffects } from '../run.ts';
 export function createHarness(options: HarnessOptions = {}): Harness {
   const {
     child = { exitCode: 0 },
+    env = {},
+    op = { status: 0, stderr: '', stdout: '' },
     config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
     failure,
     producers = {},
@@ -27,7 +30,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     tty = false,
   } = options;
   const secrets = new Map(Object.entries(stored));
-  const state: Harness['state'] = { childCalls: [], configPaths: [], producerCalls: [], prompted: false };
+  const state: Harness['state'] = { childCalls: [], configPaths: [], opCalls: [], producerCalls: [], prompted: false };
 
   return {
     effects: {
@@ -45,6 +48,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
           },
         };
       },
+      env,
       isStdinTty: () => tty,
       promptSecret: () => {
         state.prompted = true;
@@ -65,6 +69,12 @@ export function createHarness(options: HarnessOptions = {}): Harness {
 
         return Promise.resolve(child);
       },
+      runOp: (args, options) => {
+        state.opCalls.push({ args, options });
+        if (op instanceof Error) throw op;
+
+        return op;
+      },
       runProducer: (command) => {
         state.producerCalls.push(command);
         const outcome = producers[command];
@@ -83,7 +93,13 @@ export interface Harness {
   effects: RunEffects;
   secrets: Map<string, string>;
   /** What the effects recorded, which is how a test sees that the command never prompted or never ran. */
-  state: { childCalls: ChildCall[]; configPaths: (string | undefined)[]; producerCalls: string[]; prompted: boolean };
+  state: {
+    childCalls: ChildCall[];
+    configPaths: (string | undefined)[];
+    opCalls: { args: readonly string[]; options: OpOptions }[];
+    producerCalls: string[];
+    prompted: boolean;
+  };
 }
 
 /** The path that the harness reports as the user config's. */
@@ -97,7 +113,10 @@ export interface HarnessOptions {
   child?: ChildOutcome;
   /** What reading the user config returns; by default, the keychain backend without a vault. */
   config?: UserConfigResult;
+  env?: NodeJS.ProcessEnv;
   failure?: string;
+  /** How every run of `op` ends; an error makes the run throw it. */
+  op?: Error | OpResult;
   /** Each producer's outcome by command; an error makes the producer reject with it. */
   producers?: Record<string, Error | ProducerOutcome>;
   promptAnswer?: string;

@@ -1,14 +1,10 @@
-import { createCli, createTextBuffer, runCli, UsageError, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
-import { describeError } from '@williamthorsen/toolbelt.errors';
-import {
-  SecretPromptError,
-  type SecretQuery,
-  SecretStoreError,
-  UnstorableSecretError,
-  type WritableSecretStore,
-} from '@williamthorsen/toolbelt.secrets/candidate';
+import { createCli, createTextBuffer, runCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
+import type { SecretQuery, WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfig.ts';
+import type { RunOp } from '../onepassword/runOp.ts';
+import { authCommand } from './authCommand.ts';
+import { EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
 import {
   resolveStoreSelection,
   SELECTION_FLAGS,
@@ -17,13 +13,6 @@ import {
 } from './resolveStoreSelection.ts';
 import { runWithSecrets } from './runWithSecrets.ts';
 import { stripOneTrailingNewline } from './stripOneTrailingNewline.ts';
-
-/** The invocation name, which prefixes every message that the CLI writes to stderr. */
-export const PROGRAM_NAME = 'thor-secret';
-
-const EXIT_OK = 0;
-const EXIT_NO_RESULT = 1;
-const EXIT_BACKEND = 3;
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
@@ -48,6 +37,7 @@ Backends:
              iCloud Keychain synchronization. Requires macOS.
   1password  A 1Password vault, which the 1Password CLI (\`op\`) reaches as a service account. A secret is one
              item whose title is <service>[:<account>], so a service name cannot contain a colon.
+             \`thor-secret auth set\` stores the service account's token.
 
 --backend selects the backend for one command. Without it, the user config selects the backend:
 ~/${USER_CONFIG_PATH}, or the file that --config names. A missing default file selects the keychain.
@@ -63,6 +53,7 @@ Exit codes:
   2  Usage or validation error
   3  The backend could not be reached`,
   commands: {
+    auth: authCommand,
     delete: defineCommand({
       summary: 'Remove a secret',
       description: 'Remove a secret, exiting 1 when none is stored.',
@@ -219,6 +210,7 @@ export type ProducerOutcome = ProcessOutcome & { readonly stdout: string };
 /** The effects deferred to the entry point, which keeps the runner free of I/O. */
 export interface RunEffects {
   readonly createStore: (selection: StoreSelection) => WritableSecretStore;
+  readonly env: NodeJS.ProcessEnv;
   readonly isStdinTty: () => boolean;
   /** Reads a secret from the terminal, echoing nothing and asking twice. */
   readonly promptSecret: () => Promise<string>;
@@ -227,6 +219,7 @@ export interface RunEffects {
   readonly readUserConfig: (configPath: string | undefined) => UserConfigResult;
   readonly resolveVersion: () => string;
   /** Runs a command with inherited stdio and the variables added to this process's environment. */
+  readonly runOp: RunOp;
   readonly runChild: (
     command: string,
     args: readonly string[],
@@ -270,27 +263,6 @@ function openStore(
   const query = buildQuery(service, flags.account, selection);
 
   return { query, store: effects.createStore(selection) };
-}
-
-/**
- * Runs a command's body, writing a backend failure to stderr with exit 3 and reporting a prompt that produced no
- * secret or a secret that the backend cannot store as a usage error, which exits 2 with a pointer to help. Any other
- * error propagates.
- */
-async function reportFailures(stderr: Writer, body: () => number | Promise<number>): Promise<number> {
-  try {
-    return await body();
-  } catch (error) {
-    if (error instanceof SecretStoreError) {
-      stderr.write(`${PROGRAM_NAME}: ${describeError(error)}\n`);
-      return EXIT_BACKEND;
-    }
-    if (error instanceof SecretPromptError || error instanceof UnstorableSecretError) {
-      throw new UsageError(describeError(error), { cause: error });
-    }
-
-    throw error;
-  }
 }
 
 /**

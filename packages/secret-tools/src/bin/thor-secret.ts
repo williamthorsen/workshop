@@ -8,8 +8,10 @@ import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 import { createKeychainStore, promptSecret, SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { readUserConfig } from '../config/readUserConfig.ts';
+import { runOp } from '../onepassword/runOp.ts';
 import { runChild, runProducer } from './childProcess.ts';
-import { PROGRAM_NAME, run } from './run.ts';
+import { PROGRAM_NAME } from './reportFailures.ts';
+import { run } from './run.ts';
 
 installCrashHandler(PROGRAM_NAME);
 
@@ -23,12 +25,14 @@ const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
       ? createKeychainStore()
       : createKeychainStore({ keychain: selection.keychain });
   },
+  env: process.env,
   isStdinTty: () => process.stdin.isTTY,
   promptSecret: () => promptSecret(process.stdin, process.stderr),
   readStdin: () => readStreamText(process.stdin),
   readUserConfig: (configPath) => readUserConfig({ configPath, homeDir: os.homedir() }),
   resolveVersion: () => resolveSelfVersion(import.meta.url),
   runChild,
+  runOp,
   runProducer,
 });
 
