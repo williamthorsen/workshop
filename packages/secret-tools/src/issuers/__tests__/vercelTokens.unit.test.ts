@@ -153,12 +153,10 @@ describe(createVercelTokenApi, () => {
   it('reports an API that cannot be reached as unreachable', async () => {
     const api = createVercelTokenApi({
       baseUrl: BASE,
-      fetch: async () => {
-        throw new TypeError('fetch failed');
-      },
+      fetch: () => Promise.reject(new TypeError('fetch failed')),
     });
 
-    expect(await api.readCurrentToken(CREATOR)).toStrictEqual({
+    await expect(api.readCurrentToken(CREATOR)).resolves.toStrictEqual({
       ok: false,
       failure: { detail: "Vercel's API could not be reached (fetch failed)", kind: 'unreachable' },
     });
@@ -167,7 +165,7 @@ describe(createVercelTokenApi, () => {
   it('withholds an error message that quotes the token', async () => {
     const api = createVercelTokenApi({
       baseUrl: BASE,
-      fetch: async () => new Response(JSON.stringify({ error: { message: `bad token ${CREATOR}` } }), { status: 400 }),
+      fetch: () => Promise.resolve(Response.json({ error: { message: `bad token ${CREATOR}` } }, { status: 400 })),
     });
 
     const result = await api.readCurrentToken(CREATOR);
@@ -178,7 +176,7 @@ describe(createVercelTokenApi, () => {
     const fake = createFakeVercelApi({ tokens: [creator(), createFakeVercelToken({ id: 'tok_old', value: OLD })] });
     const api = createVercelTokenApi({ baseUrl: BASE, fetch: fake.fetch });
 
-    expect(await api.deleteToken(CREATOR, 'tok_old')).toStrictEqual({ ok: true, data: undefined });
+    await expect(api.deleteToken(CREATOR, 'tok_old')).resolves.toStrictEqual({ ok: true, data: undefined });
     expect(fake.tokens.find(({ id }) => id === 'tok_old')?.deleted).toBe(true);
   });
 });

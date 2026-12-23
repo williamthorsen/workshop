@@ -1,0 +1,349 @@
+import { describe, expect, it } from 'vitest';
+
+import type { UserConfigResult } from '../../config/readUserConfig.ts';
+import {
+  createFakeConsumerClis,
+  type FakeConsumerClis,
+  type FakeConsumerClisOptions,
+} from '../../consumers/test-utils/createFakeConsumerClis.ts';
+import {
+  createFakeVercelApi,
+  createFakeVercelToken,
+  FAKE_VERCEL_NOW,
+  type FakeVercelApi,
+  type FakeVercelApiOptions,
+  type FakeVercelToken,
+} from '../../issuers/test-utils/createFakeVercelApi.ts';
+import { createOnePasswordStore } from '../../onepassword/createOnePasswordStore.ts';
+import { applySecretMetadata, readSecretMetadata, type SecretMetadata } from '../../onepassword/secretMetadata.ts';
+import {
+  createFakeItem,
+  createFakeOp,
+  type FakeOp,
+  type FakeOpOptions,
+} from '../../onepassword/test-utils/createFakeOp.ts';
+import { run, type RunEffects } from '../run.ts';
+import { createHarness, HARNESS_CONFIG_PATH } from '../test-utils/createHarness.ts';
+
+const ONEPASSWORD_CONFIG: UserConfigResult = {
+  ok: true,
+  config: { backend: '1password', leadDays: 14, vault: 'work' },
+  path: HARNESS_CONFIG_PATH,
+};
+const DAY = 24 * 60 * 60 * 1000;
+const OLD = 'vcp_OLDdeployvalue-a1b2c3';
+const ADMIN = 'vcp_ADMINfullvalue-d4e5f6';
+const GITHUB = 'github:owner/repo/VERCEL_TOKEN';
+const VERCEL = 'vercel:team/web/VERCEL_TOKEN';
+const VERCEL_OTHER = 'vercel:team/web/DEPLOY_TOKEN';
+const TEAM_TOKEN = createFakeVercelToken({
+  createdAt: FAKE_VERCEL_NOW - 10 * DAY,
+  expiresAt: FAKE_VERCEL_NOW + 20 * DAY,
+  id: 'tok_old',
+  name: 'deploy',
+  scopes: [{ teamId: 'team_1', type: 'team' }],
+  teamId: 'team_1',
+  value: OLD,
+});
+const ADMIN_TOKEN = createFakeVercelToken({ expiresAt: undefined, id: 'tok_admin', value: ADMIN });
+
+describe('rotate', () => {
+  it('creates a successor with the old scope and lifetime, stores it, pushes it, and redeploys each project once', async () => {
+    const world = createWorld();
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result).toStrictEqual({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'created token tok_new1 with vercel-admin, expiring 2027-01-22',
+        'stored deploy-token',
+        `pushed ${GITHUB}`,
+        `pushed ${VERCEL}`,
+        `pushed ${VERCEL_OTHER}`,
+        'redeployed team/web, serving https://team-web-1.vercel.app',
+        'token tok_old is ready to revoke once nothing uses it; its ID is recorded on deploy-token',
+        '',
+      ].join('\n'),
+    });
+    const successor = world.api.tokens.find(({ id }) => id === 'tok_new1');
+    expect(successor).toMatchObject({ expiresAt: FAKE_VERCEL_NOW + 30 * DAY, name: 'deploy', teamId: 'team_1' });
+    expect(world.api.tokens.find(({ id }) => id === 'tok_old')?.deleted).toBeUndefined();
+    expect(readMetadata(world.op, 'deploy-token')).toMatchObject({
+      expiresOn: '2027-01-22',
+      pendingRevocation: 'tok_old',
+      rotatedWith: 'vercel-admin',
+    });
+    expect(world.clis.githubSecrets.get('owner/repo/VERCEL_TOKEN')).toBe(successor?.value);
+    expect(world.clis.redeploys).toStrictEqual(['team/web']);
+  });
+
+  it('never writes either value to an output, an argument, or an API request other than its bearer header', async () => {
+    const world = createWorld();
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin', '--json'], world.effects);
+
+    const newValue = world.api.tokens.find(({ id }) => id === 'tok_new1')?.value ?? 'unset';
+    const exposed = [
+      result.stdout,
+      result.stderr,
+      ...world.clis.calls.flatMap(({ args }) => args),
+      ...world.api.requests.map(({ body, path, query }) => `${path}${query}${JSON.stringify(body)}`),
+    ].join('\n');
+    for (const value of [OLD, ADMIN, newValue]) expect(exposed).not.toContain(value);
+  });
+
+  it('prints the result as JSON under --json', async () => {
+    const world = createWorld({ consumers: [{ address: VERCEL }] });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin', '--json'], world.effects);
+
+    expect(JSON.parse(result.stdout)).toStrictEqual({
+      secret: 'deploy-token',
+      dryRun: false,
+      issuer: 'Vercel',
+      creatingSecret: 'vercel-admin',
+      newToken: { expiresOn: '2027-01-22', id: 'tok_new1' },
+      stored: true,
+      consumers: [{ address: VERCEL, status: 'pushed', pushedAt: '2026-12-23T12:00:00Z', detail: null }],
+      deployments: [{ project: 'team/web', status: 'serving', url: 'https://team-web-1.vercel.app', detail: null }],
+      pendingRevocation: 'tok_old',
+      failure: null,
+    });
+  });
+
+  it('authenticates a later rotation with the secret that the item records', async () => {
+    const world = createWorld({ metadata: { rotatedWith: 'vercel-admin' } });
+
+    const result = await run(['rotate', 'deploy-token'], world.effects);
+
+    expect(result.exitCode).toBe(0);
+    expect(world.api.requests.every(({ bearer }) => bearer === ADMIN)).toBe(true);
+  });
+
+  it('lets a Full Account token rotate itself', async () => {
+    const world = createWorld({ tokens: [createFakeVercelToken({ id: 'tok_old', value: OLD })] });
+
+    const result = await run(['rotate', 'deploy-token'], world.effects);
+
+    expect(result.exitCode).toBe(0);
+    expect(world.api.requests.every(({ bearer }) => bearer === OLD)).toBe(true);
+    expect(readMetadata(world.op, 'deploy-token')).not.toHaveProperty('rotatedWith');
+  });
+
+  it('refuses a creating token without the Full Account scope, naming it, and changes nothing', async () => {
+    const world = createWorld();
+
+    const result = await run(['rotate', 'deploy-token'], world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain(
+      'rotation stopped at check-creating-token: the creating token does not have the Full Account scope',
+    );
+    expectUnchanged(world);
+  });
+
+  it('refuses when the account does not list the stored token', async () => {
+    const world = createWorld({ tokens: [ADMIN_TOKEN] });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain('rotation stopped at find-old-token:');
+    expectUnchanged(world);
+  });
+
+  it('refuses a scope that the successor cannot copy', async () => {
+    const world = createWorld({ tokens: [ADMIN_TOKEN, { ...TEAM_TOKEN, scope: 'sudo' }] });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain('rotation stopped at copy-scope:');
+    expectUnchanged(world);
+  });
+
+  it('deletes the created token when the store fails, and keeps the old value', async () => {
+    const world = createWorld({ op: { failures: { 'item edit': { status: 1, stderr: 'rate limited\n' } } } });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.exitCode).toBe(3);
+    expect(result.stdout).toMatch(
+      /rotation stopped at store: .*deleted the new token tok_new1; deploy-token keeps its old value/,
+    );
+    expect(world.api.tokens.find(({ id }) => id === 'tok_new1')?.deleted).toBe(true);
+    expect(world.clis.calls).toStrictEqual([]);
+  });
+
+  it('reports a redeploy that does not serve production and exits 1', async () => {
+    const world = createWorld({ clis: { rolledBack: ['team/web'] } });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain('redeployed team/web, not serving:');
+  });
+
+  it('goes on past a failed consumer and does not redeploy a project that was not pushed', async () => {
+    const world = createWorld({
+      clis: { failures: { 'vercel env add': { status: 1, stderr: 'Error: forbidden\n' } } },
+      consumers: [{ address: GITHUB }, { address: VERCEL }],
+    });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain(`pushed ${GITHUB}\nfailed ${VERCEL}: Error: forbidden`);
+    expect(world.clis.redeploys).toStrictEqual([]);
+  });
+
+  it('runs only reads under --dry-run', async () => {
+    const world = createWorld();
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin', '--dry-run'], world.effects);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        `would push ${GITHUB}`,
+        `would push ${VERCEL}`,
+        `would push ${VERCEL_OTHER}`,
+        'would rotate deploy-token, replacing token tok_old',
+        '',
+      ].join('\n'),
+    );
+    expect(world.api.requests.every(({ method }) => method === 'GET')).toBe(true);
+    expectUnchanged(world);
+  });
+
+  it('names the renewal page for an issuer without a creation route', async () => {
+    const world = createWorld({ metadata: { issuer: 'Atlassian', renewalUrl: 'https://id.atlassian.com/tokens' } });
+
+    const result = await run(['rotate', 'deploy-token'], world.effects);
+
+    expect(result).toStrictEqual({
+      exitCode: 1,
+      stderr:
+        'thor-secret: rotate: Atlassian does not have a creation route; create the successor at https://id.atlassian.com/tokens and store it with thor-secret capture deploy-token\n',
+      stdout: '',
+    });
+    expect(world.api.requests).toStrictEqual([]);
+  });
+
+  it('asks for the issuer of a secret that does not record one', async () => {
+    const world = createWorld({ metadata: { issuer: undefined } });
+
+    const result = await run(['rotate', 'deploy-token'], world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('record it with thor-secret set deploy-token --issuer <name>');
+  });
+
+  it('exits 1 for a secret or a creating secret that is not stored', async () => {
+    const world = createWorld();
+
+    await expect(run(['rotate', 'absent'], world.effects)).resolves.toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining('"absent" is not stored'),
+    });
+    await expect(run(['rotate', 'deploy-token', '--with', 'absent:me'], world.effects)).resolves.toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining('The creating secret "absent:me" is not stored.'),
+    });
+    expect(world.api.requests).toStrictEqual([]);
+  });
+
+  it('exits 3 when Vercel cannot be reached', async () => {
+    const world = createWorld();
+    const effects: RunEffects = {
+      ...world.effects,
+      fetch: () => Promise.reject(new TypeError('fetch failed')),
+    };
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], effects);
+
+    expect(result.exitCode).toBe(3);
+    expect(result.stdout).toContain("rotation stopped at read-creating-token: Vercel's API could not be reached");
+  });
+
+  it('refuses the keychain backend', async () => {
+    const world = createWorld();
+
+    const result = await run(['rotate', 'deploy-token', '--backend', 'keychain'], world.effects);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('`rotate` requires the 1password backend');
+  });
+});
+
+// region | Helpers
+
+/**
+ * Builds effects over a fake vault holding `deploy-token`, whose issuer is Vercel and whose value is the team token
+ * `OLD`, and `vercel-admin`, whose value is the Full Account token `ADMIN`; a fake Vercel API holding `tokens`; and
+ * fake `gh` and `vercel`.
+ */
+function createWorld({
+  clis: clisOptions = {},
+  consumers = [{ address: GITHUB }, { address: VERCEL }, { address: VERCEL_OTHER }],
+  metadata = {},
+  op: opOptions = {},
+  tokens = [ADMIN_TOKEN, TEAM_TOKEN],
+}: {
+  clis?: FakeConsumerClisOptions;
+  consumers?: ReadonlyArray<{ address: string }>;
+  metadata?: Partial<Record<keyof SecretMetadata, string | undefined>>;
+  op?: FakeOpOptions;
+  tokens?: FakeVercelApiOptions['tokens'] & readonly FakeVercelToken[];
+} = {}): World {
+  const recorded = { issuer: 'Vercel', ...metadata };
+  const op = createFakeOp({
+    ...opOptions,
+    items: [
+      applySecretMetadata(
+        createFakeItem({ consumers, credential: OLD, id: 'id-deploy', title: 'deploy-token' }),
+        Object.fromEntries(Object.entries(recorded).filter(([, value]) => value !== undefined)),
+      ),
+      createFakeItem({ credential: ADMIN, id: 'id-admin', title: 'vercel-admin' }),
+    ],
+  });
+  const api = createFakeVercelApi({ tokens });
+  const clis = createFakeConsumerClis(clisOptions);
+  const harness = createHarness({ config: ONEPASSWORD_CONFIG, now: new Date(FAKE_VERCEL_NOW) });
+  const effects: RunEffects = {
+    ...harness.effects,
+    fetch: api.fetch,
+    openOnePasswordStore: (vault) =>
+      createOnePasswordStore({ resolveToken: () => 'ops_token', runOp: op.runOp, vault }),
+    runConsumerCli: clis.runCli,
+  };
+
+  return { api, clis, effects, op };
+}
+
+/** Asserts that the rotation created, stored, pushed, and redeployed nothing. */
+function expectUnchanged(world: World): void {
+  expect(world.api.requests.some(({ method }) => method !== 'GET')).toBe(false);
+  expect(world.op.calls.some(({ args }) => args[1] === 'edit')).toBe(false);
+  expect(world.clis.calls.some(({ args }) => args[0] === 'redeploy' || args[1] === 'add')).toBe(false);
+}
+
+/** Reads the metadata of the fake vault's item whose title is `title`. */
+function readMetadata(op: FakeOp, title: string): SecretMetadata {
+  const item = op.items.find((candidate) => candidate['title'] === title);
+  if (item === undefined) throw new Error(`The fake vault does not hold ${title}.`);
+
+  return readSecretMetadata(item);
+}
+
+/** What a test acts on: the effects, and the fakes behind them. */
+interface World {
+  readonly api: FakeVercelApi;
+  readonly clis: FakeConsumerClis;
+  readonly effects: RunEffects;
+  readonly op: FakeOp;
+}
+
+// endregion | Helpers

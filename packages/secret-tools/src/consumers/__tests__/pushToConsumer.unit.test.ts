@@ -112,9 +112,9 @@ describe(pushToConsumer, () => {
       const clis = createFakeConsumerClis({ vercelEntries: { 'team/project': [SINGLE_ENTRY] } });
       const options = createOptions(clis);
       let listings = 0;
-      const runCli: PushOptions['runCli'] = (program, args, stdin) => {
+      const runCli: PushOptions['runCli'] = (program, args, cliOptions) => {
         if (args[1] === 'ls') listings += 1;
-        const result = clis.runCli(program, args, stdin);
+        const result = clis.runCli(program, args, cliOptions);
         // Answer the second listing with the entry as it was before the write.
         return listings === 2 && args[1] === 'ls'
           ? { kind: 'ran', status: 0, stderr: '', stdout: JSON.stringify({ envs: [SINGLE_ENTRY] }) }

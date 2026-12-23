@@ -80,7 +80,11 @@ function pushToGithub(consumer: ConsumerAddress, value: string, { dryRun, runCli
   if (dryRun) return undefined;
 
   const repository = `${consumer.owner}/${consumer.container}`;
-  return describeFailure('gh', runCli('gh', ['secret', 'set', consumer.name, '--repo', repository], value), value);
+  return describeFailure(
+    'gh',
+    runCli('gh', ['secret', 'set', consumer.name, '--repo', repository], { stdin: value }),
+    value,
+  );
 }
 
 /**
@@ -108,7 +112,7 @@ function pushToVercel(consumer: ConsumerAddress, value: string, { dryRun, runCli
   if (layoutProblem !== undefined || dryRun) return layoutProblem;
 
   const args = ['env', 'add', target.name, '--environment', 'production,preview', '--sensitive', '--force', '--yes'];
-  const written = runCli('vercel', [...args, '--project', target.project, ...scopeArgs], value);
+  const written = runCli('vercel', [...args, '--project', target.project, ...scopeArgs], { stdin: value });
   const writeFailure = describeFailure('vercel', written, value);
   if (writeFailure !== undefined) return writeFailure;
 

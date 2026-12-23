@@ -10,15 +10,14 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 export function runConsumerCli(
   program: ConsumerProgram,
   args: readonly string[],
-  stdin?: string,
-  { timeoutMilliseconds }: ConsumerCliOptions = {},
+  { stdin, timeoutMilliseconds }: ConsumerCliOptions = {},
 ): ConsumerCliResult {
   const result = spawnSync(program, args, {
     encoding: 'utf8',
     input: stdin,
     maxBuffer: MAX_OUTPUT_BYTES,
     stdio: [stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-    ...(timeoutMilliseconds === undefined ? {} : { timeout: timeoutMilliseconds }),
+    ...(timeoutMilliseconds !== undefined && { timeout: timeoutMilliseconds }),
   });
 
   if (result.error !== undefined) {
@@ -34,8 +33,10 @@ export function runConsumerCli(
   return { kind: 'ran', status: result.status, stderr: result.stderr, stdout: result.stdout };
 }
 
-/** What a run of a consumer's program takes besides its arguments and stdin. */
+/** What a run of a consumer's program takes besides its arguments. */
 export interface ConsumerCliOptions {
+  /** The value to pass on stdin. */
+  readonly stdin?: string;
   /** Ends the program when it runs longer. */
   readonly timeoutMilliseconds?: number;
 }
@@ -53,7 +54,6 @@ export type ConsumerProgram = 'gh' | 'vercel';
 export type RunConsumerCli = (
   program: ConsumerProgram,
   args: readonly string[],
-  stdin?: string,
   options?: ConsumerCliOptions,
 ) => ConsumerCliResult;
 

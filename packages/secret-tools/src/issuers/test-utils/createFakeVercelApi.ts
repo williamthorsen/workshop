@@ -7,6 +7,7 @@ import { isRecord } from '@williamthorsen/toolbelt.objects';
  */
 export function createFakeVercelApi({
   failures = {},
+  now = FAKE_VERCEL_NOW,
   pageSize = 2,
   tokens = [],
 }: FakeVercelApiOptions = {}): FakeVercelApi {
@@ -32,7 +33,7 @@ export function createFakeVercelApi({
       return json(200, { pagination: { count: page.length, next, prev: null }, tokens: page.map(describe) });
     }
     if (route === 'POST /v3/user/tokens') {
-      if (!caller.scopes.some((scope) => scope.type === 'user')) {
+      if (caller.scopes.every((scope) => scope.type !== 'user')) {
         return json(403, { error: { message: 'To create a token you must be authenticated to scope "me"' } });
       }
       const request = isRecord(body) ? body : {};
@@ -40,7 +41,7 @@ export function createFakeVercelApi({
       const projectId = typeof request['projectId'] === 'string' ? request['projectId'] : undefined;
       created += 1;
       const token: FakeVercelToken = {
-        createdAt: NOW,
+        createdAt: now,
         expiresAt: typeof request['expiresAt'] === 'number' ? request['expiresAt'] : undefined,
         id: `tok_new${created}`,
         name: typeof request['name'] === 'string' ? request['name'] : '',
@@ -48,7 +49,7 @@ export function createFakeVercelApi({
         scopes: teamId === undefined ? [{ type: 'user' }] : [{ teamId, type: 'team' }],
         teamId,
         value: `vcp_NEW${created}value-${'x'.repeat(20)}`,
-        ...(projectId === undefined ? {} : { scope: 'project-only' }),
+        ...(projectId !== undefined && { scope: 'project-only' }),
       };
       held.push(token);
       return json(200, { bearerToken: token.value, token: describe(token) });
@@ -64,7 +65,7 @@ export function createFakeVercelApi({
     return json(404, { error: { message: `No route ${route}` } });
   }
 
-  const fetch: typeof globalThis.fetch = async (input, init) => {
+  const fetch: typeof globalThis.fetch = (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     const method = init?.method ?? 'GET';
     const headers = new Headers(init?.headers);
@@ -72,7 +73,7 @@ export function createFakeVercelApi({
     const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     requests.push({ bearer, body, method, path: url.pathname, query: url.search });
 
-    return answer(method, url, bearer, body);
+    return Promise.resolve(answer(method, url, bearer, body));
   };
 
   return { fetch, requests, tokens: held };
@@ -105,6 +106,8 @@ export interface FakeVercelApi {
 export interface FakeVercelApiOptions {
   /** Keyed by `<METHOD> <path>`, such as `POST /v3/user/tokens`. */
   readonly failures?: Readonly<Record<string, { readonly message: string; readonly status: number }>>;
+  /** The time, in milliseconds since the epoch, at which the fake creates tokens. */
+  readonly now?: number;
   readonly pageSize?: number;
   readonly tokens?: readonly FakeVercelToken[];
 }
@@ -147,7 +150,7 @@ function describe(token: FakeVercelToken): Record<string, unknown> {
 
 /** Builds a JSON response. */
 function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' }, status });
+  return Response.json(body, { headers: { 'content-type': 'application/json' }, status });
 }
 
 // endregion | Helpers

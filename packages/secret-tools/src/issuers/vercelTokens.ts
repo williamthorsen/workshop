@@ -1,10 +1,10 @@
 import { describeError } from '@williamthorsen/toolbelt.errors';
 import { isRecord } from '@williamthorsen/toolbelt.objects';
 
-/** A call's failure: Vercel not reached, a token not accepted, a refusal, or another failure. */
+/** A call's failure: Vercel not reached or failing, a token not accepted, a refusal, or another failure. */
 export interface ApiFailure {
   readonly detail: string;
-  readonly kind: 'failed' | 'refused' | 'unauthorized' | 'unreachable';
+  readonly kind: 'failed' | 'refused' | 'unauthorized' | 'unavailable' | 'unreachable';
 }
 
 /** The result of one call to the API. */
@@ -17,45 +17,14 @@ export type ApiResult<Data> =
  * token list by its prefix and suffix, and the successor takes its name, its scope, and its lifetime, counted from
  * `now`; a scope that the successor cannot reproduce is refused rather than widened.
  */
-export async function createSuccessorToken({
-  api,
-  creatingToken,
-  now,
-  oldValue,
-}: SuccessorInput): Promise<SuccessorResult> {
-  const current = await api.readCurrentToken(creatingToken);
-  if (!current.ok) return fail('read-creating-token', current.failure);
-  if (!current.data.scopes.some((scope) => scope.type === 'user')) {
-    return refuse(
-      'check-creating-token',
-      'the creating token does not have the Full Account scope, which Vercel requires to create a token',
-    );
-  }
+export async function createSuccessorToken(input: SuccessorInput): Promise<SuccessorResult> {
+  const plan = await planSuccessorToken(input);
+  if (!plan.ok) return plan;
 
-  const listed = await api.listTokens(creatingToken);
-  if (!listed.ok) return fail('find-old-token', listed.failure);
-  const matches = listed.data.filter(
-    ({ prefix, suffix }) => prefix !== '' && suffix !== '' && oldValue.startsWith(prefix) && oldValue.endsWith(suffix),
-  );
-  if (matches.length === 0) {
-    return refuse('find-old-token', "the account's active access tokens do not include the stored token");
-  }
-  const [old] = matches;
-  if (old === undefined || matches.length > 1) {
-    return refuse(
-      'find-old-token',
-      `${matches.length} of the account's tokens match the stored token's prefix and suffix`,
-    );
-  }
-
-  const scope = resolveScope(old);
-  if (typeof scope === 'string') return refuse('copy-scope', scope);
-
-  const expiresAt = old.expiresAt === undefined ? undefined : now().getTime() + (old.expiresAt - old.createdAt);
-  const created = await api.createToken(creatingToken, { expiresAt, name: old.name, ...scope });
+  const created = await input.api.createToken(input.creatingToken, plan.request);
   if (!created.ok) return fail('create-token', created.failure);
 
-  return { ok: true, oldTokenId: old.id, token: created.data.token, value: created.data.value };
+  return { ok: true, oldTokenId: plan.oldToken.id, token: created.data.token, value: created.data.value };
 }
 
 /** What `createToken` sends: the old token's name, scope, and expiry, in milliseconds since the epoch. */
@@ -78,7 +47,7 @@ export function createVercelTokenApi({ baseUrl = VERCEL_API_URL, fetch }: Vercel
       response = await fetch(`${baseUrl}${path}`, {
         method,
         headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body !== undefined && { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
       });
     } catch (error) {
@@ -102,8 +71,8 @@ export function createVercelTokenApi({ baseUrl = VERCEL_API_URL, fetch }: Vercel
       const query = teamId === undefined ? '' : `?teamId=${encodeURIComponent(teamId)}`;
       const body = {
         name,
-        ...(expiresAt === undefined ? {} : { expiresAt }),
-        ...(projectId === undefined ? {} : { projectId }),
+        ...(expiresAt !== undefined && { expiresAt }),
+        ...(projectId !== undefined && { projectId }),
       };
       const result = await request(token, 'POST', `/v3/user/tokens${query}`, body);
       if (!result.ok) return result;
@@ -147,7 +116,7 @@ export function createVercelTokenApi({ baseUrl = VERCEL_API_URL, fetch }: Vercel
 
         const pagination = isRecord(data) ? data['pagination'] : undefined;
         const next = isRecord(pagination) ? pagination['next'] : undefined;
-        if (next === null || next === undefined) return { ok: true, data: tokens };
+        if (typeof next !== 'string' && typeof next !== 'number') return { ok: true, data: tokens };
         cursor = String(next);
       }
 
@@ -168,6 +137,50 @@ export function createVercelTokenApi({ baseUrl = VERCEL_API_URL, fetch }: Vercel
   };
 }
 
+/**
+ * Makes every read and check that precedes the creation of a successor, and returns the old token with the request
+ * that would create its successor, or the step at which the creation would stop. It never writes, so a dry run
+ * calls it alone.
+ */
+export async function planSuccessorToken({
+  api,
+  creatingToken,
+  now,
+  oldValue,
+}: SuccessorInput): Promise<SuccessorPlan | SuccessorFailure> {
+  const current = await api.readCurrentToken(creatingToken);
+  if (!current.ok) return fail('read-creating-token', current.failure);
+  if (current.data.scopes.every((scope) => scope.type !== 'user')) {
+    return refuse(
+      'check-creating-token',
+      'the creating token does not have the Full Account scope, which Vercel requires to create a token',
+    );
+  }
+
+  const listed = await api.listTokens(creatingToken);
+  if (!listed.ok) return fail('find-old-token', listed.failure);
+  const matches = listed.data.filter(
+    ({ prefix, suffix }) => prefix !== '' && suffix !== '' && oldValue.startsWith(prefix) && oldValue.endsWith(suffix),
+  );
+  if (matches.length === 0) {
+    return refuse('find-old-token', "the account's active access tokens do not include the stored token");
+  }
+  const [old] = matches;
+  if (old === undefined || matches.length > 1) {
+    return refuse(
+      'find-old-token',
+      `${matches.length} of the account's tokens match the stored token's prefix and suffix`,
+    );
+  }
+
+  const scope = resolveScope(old);
+  if (typeof scope === 'string') return refuse('copy-scope', scope);
+
+  const expiresAt = old.expiresAt === undefined ? undefined : now().getTime() + (old.expiresAt - old.createdAt);
+
+  return { ok: true, oldToken: old, request: { expiresAt, name: old.name, ...scope } };
+}
+
 /** The step at which a successor was not created, why, and whether Vercel refused or could not be used. */
 export interface SuccessorFailure {
   readonly kind: ApiFailure['kind'] | 'refusal';
@@ -186,10 +199,17 @@ export interface SuccessorInput {
   readonly oldValue: string;
 }
 
+/** The old token and the request that creates its successor, as `planSuccessorToken` returns them. */
+export interface SuccessorPlan {
+  readonly ok: true;
+  readonly oldToken: VercelToken;
+  readonly request: CreateTokenRequest;
+}
+
 /** The successor's value and metadata with the old token's ID, or the step at which the creation stopped. */
 export type SuccessorResult =
-  | { readonly ok: true; readonly oldTokenId: string; readonly token: VercelToken; readonly value: string }
-  | SuccessorFailure;
+  | SuccessorFailure
+  | { readonly ok: true; readonly oldTokenId: string; readonly token: VercelToken; readonly value: string };
 
 /** The default base URL of Vercel's API. */
 export const VERCEL_API_URL = 'https://api.vercel.com';
@@ -239,6 +259,7 @@ const REQUEST_TIMEOUT_MILLISECONDS = 30_000;
 function classifyStatus(status: number): ApiFailure['kind'] {
   if (status === 401) return 'unauthorized';
   if (status === 403) return 'refused';
+  if (status >= 500) return 'unavailable';
 
   return 'failed';
 }

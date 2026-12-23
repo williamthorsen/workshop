@@ -92,7 +92,7 @@ function listVercelProjects(addresses: readonly string[]): Array<{ project: stri
     projects.set(`${consumer.owner}/${consumer.container}`, { project: consumer.container, team: consumer.owner });
   }
 
-  return [...projects.values()];
+  return projects.values().toArray();
 }
 
 /** Parses JSON, returning `undefined` for text that is not JSON. */
@@ -125,7 +125,7 @@ async function redeployProject(
     };
   }
 
-  const redeployed = runCli('vercel', ['redeploy', before.url, '--scope', team], undefined, {
+  const redeployed = runCli('vercel', ['redeploy', before.url, '--scope', team], {
     timeoutMilliseconds: REDEPLOY_TIMEOUT_MILLISECONDS,
   });
   const failure = describeRun(redeployed);
@@ -138,7 +138,8 @@ async function redeployProject(
           .findLast((line) => line.startsWith('https://'))
       : undefined;
 
-  for (const wait of url === undefined ? [] : [0, ...SERVING_WAITS_MILLISECONDS]) {
+  const waits = url === undefined ? [] : [0, ...SERVING_WAITS_MILLISECONDS];
+  for (const wait of waits) {
     if (wait > 0) await sleep(wait);
     const serving = findProductionUrl(team, project, runCli);
     if ('url' in serving && serving.url === url && url !== undefined) return { project: name, status: 'serving', url };

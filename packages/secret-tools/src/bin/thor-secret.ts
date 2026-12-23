@@ -23,6 +23,7 @@ import { findCheckRecordPath, readLastCompleted, writeLastCompleted } from '../e
 import { postNotification } from '../expiry-check/postNotification.ts';
 import { readPlistProgram } from '../expiry-check/readPlistProgram.ts';
 import { runsScript } from '../expiry-check/runsScript.ts';
+import { VERCEL_API_URL } from '../issuers/vercelTokens.ts';
 import { createOnePasswordStore, type OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import { runOp } from '../onepassword/runOp.ts';
 import { resolveToken } from '../onepassword/service-account-token.ts';
@@ -59,6 +60,7 @@ const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
       : createKeychainStore({ keychain: selection.keychain });
   },
   env: process.env,
+  fetch: fetch,
   fileExists: existsSync,
   homeDir,
   isStdinTty: () => process.stdin.isTTY,
@@ -75,6 +77,8 @@ const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
   runConsumerCli,
   runOp,
   runProducer,
+  sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+  vercelApiUrl: process.env['THOR_SECRET_VERCEL_API_URL'] ?? VERCEL_API_URL,
 });
 
 if (stdout !== '') process.stdout.write(stdout);

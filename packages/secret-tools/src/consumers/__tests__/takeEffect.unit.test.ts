@@ -34,7 +34,7 @@ describe(takeEffect, () => {
   it('takes no step for a GitHub consumer', async () => {
     const vercel = createFakeVercel();
 
-    expect(await takeEffect([GITHUB], { runCli: vercel.runCli, sleep: noWait })).toStrictEqual([]);
+    await expect(takeEffect([GITHUB], { runCli: vercel.runCli, sleep: noWait })).resolves.toStrictEqual([]);
     expect(vercel.calls).toStrictEqual([]);
   });
 
@@ -42,7 +42,10 @@ describe(takeEffect, () => {
     const vercel = createFakeVercel({ servingAfterReads: 3 });
     const waits: number[] = [];
 
-    const outcomes = await takeEffect([WEB], { runCli: vercel.runCli, sleep: async (ms) => void waits.push(ms) });
+    const outcomes = await takeEffect([WEB], {
+      runCli: vercel.runCli,
+      sleep: (ms) => Promise.resolve(void waits.push(ms)),
+    });
 
     expect(outcomes).toMatchObject([{ status: 'serving' }]);
     expect(waits).toStrictEqual([1000, 2000]);
@@ -112,7 +115,7 @@ function createFakeVercel({
   const redeploys: string[] = [];
   const readsAfterRedeploy = new Map<string, number>();
 
-  const runCli: RunConsumerCli = (_program, args, _stdin, options) => {
+  const runCli: RunConsumerCli = (_program, args, options) => {
     calls.push({ args, options });
     if (args[0] === 'api') {
       const project = decodeURIComponent(String(args[1]).replace('/v9/projects/', ''));

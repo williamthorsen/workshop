@@ -254,6 +254,7 @@ describe(createOnePasswordStore, () => {
       const fields = Array.isArray(op.items[0]?.['fields']) ? op.items[0]['fields'] : [];
       expect(fields.filter((field: unknown) => isRecord(field) && field['label'] === 'issuer')).toHaveLength(1);
     });
+
     it('writes and keeps the fields that a rotation records', () => {
       const { store } = createStore({ items: [presentWithMetadata(TITLE)] });
 
