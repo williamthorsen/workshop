@@ -27,7 +27,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     consumerClis = () => {
       throw new Error('The harness does not define the consumer CLIs.');
     },
-    config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
+    config = { ok: true, config: { backend: 'keychain', vault: undefined, leadDays: 14 }, path: HARNESS_CONFIG_PATH },
     failure,
     now = HARNESS_NOW,
     producers = {},

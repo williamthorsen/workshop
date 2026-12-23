@@ -42,6 +42,8 @@ The config's keys:
   backend: 1password      # or keychain
   1password:
     vault: <vault name>   # required by the 1password backend
+  expiry-check:
+    lead-days: 14         # the days before an expiry from which \`expiry-check run\` warns
 
 Exit codes:
   0  The command succeeded

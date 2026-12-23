@@ -8,7 +8,7 @@ const TOKEN_KEY = 'default||thor-secret.1password.service-account-token';
 const TOKEN = 'ops_SENTINEL-7f3a';
 const VAULT_CONFIG: UserConfigResult = {
   ok: true,
-  config: { backend: '1password', vault: 'work' },
+  config: { backend: '1password', vault: 'work', leadDays: 14 },
   path: HARNESS_CONFIG_PATH,
 };
 
