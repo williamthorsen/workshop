@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -42,6 +45,21 @@ describe(runConsumerCli, () => {
     useFakes(clis.tree.resolve('empty-bin'), clis.env);
 
     expect(runConsumerCli('vercel', ['env', 'ls'])).toStrictEqual({ kind: 'missing' });
+  });
+
+  it('ends a program that runs past its timeout and reports the timeout', () => {
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'slow-vercel-'));
+    try {
+      fs.writeFileSync(path.join(binDir, 'vercel'), '#!/bin/sh\nexec /bin/sleep 5\n', { mode: 0o755 });
+      useFakes(binDir, {});
+
+      expect(runConsumerCli('vercel', ['redeploy'], undefined, { timeoutMilliseconds: 200 })).toStrictEqual({
+        kind: 'failed',
+        detail: 'did not finish within 1 s',
+      });
+    } finally {
+      fs.rmSync(binDir, { force: true, recursive: true });
+    }
   });
 });
 
