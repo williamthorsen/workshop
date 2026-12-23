@@ -24,6 +24,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     op = { status: 0, stderr: '', stdout: '' },
     config = { ok: true, config: { backend: 'keychain', vault: undefined }, path: HARNESS_CONFIG_PATH },
     failure,
+    now = HARNESS_NOW,
     producers = {},
     promptAnswer = '',
     promptFailure,
@@ -66,6 +67,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
       },
       env,
       isStdinTty: () => tty,
+      now: () => now,
       openOnePasswordStore: (vault): OnePasswordStore => {
         state.openedVaults.push(vault);
         if (failure !== undefined) throw new SecretStoreError(failure);
@@ -138,6 +140,9 @@ export interface Harness {
 /** The path that the harness reports as the user config's. */
 export const HARNESS_CONFIG_PATH = '/home/me/.config/thor-secret/config.yaml';
 
+/** The time that the harness reports as now: 2027-01-10 at noon, local time. */
+export const HARNESS_NOW = new Date(2027, 0, 10, 12);
+
 /** The version that the harness resolves. */
 export const HARNESS_VERSION = '9.9.9';
 
@@ -148,6 +153,8 @@ export interface HarnessOptions {
   config?: UserConfigResult;
   env?: NodeJS.ProcessEnv;
   failure?: string;
+  /** What the clock reports; by default, `HARNESS_NOW`. */
+  now?: Date;
   /** How every run of `op` ends; an error makes the run throw it. */
   op?: Error | OpResult;
   /** Each producer's outcome by command; an error makes the producer reject with it. */

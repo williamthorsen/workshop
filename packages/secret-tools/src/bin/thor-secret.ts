@@ -29,6 +29,7 @@ const { exitCode, stderr, stdout } = await run(process.argv.slice(2), {
   },
   env: process.env,
   isStdinTty: () => process.stdin.isTTY,
+  now: () => new Date(),
   openOnePasswordStore,
   promptSecret: () => promptSecret(process.stdin, process.stderr),
   readStdin: () => readStreamText(process.stdin),

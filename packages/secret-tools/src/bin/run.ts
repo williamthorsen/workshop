@@ -5,6 +5,7 @@ import { USER_CONFIG_PATH, type UserConfigResult } from '../config/readUserConfi
 import type { OnePasswordStore } from '../onepassword/createOnePasswordStore.ts';
 import type { RunOp } from '../onepassword/runOp.ts';
 import { authCommand } from './authCommand.ts';
+import { listCommand } from './listCommand.ts';
 import { METADATA_FLAGS, type MetadataFlagValues, parseMetadataFlags } from './parseMetadataFlags.ts';
 import { EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
 import {
@@ -39,7 +40,8 @@ Backends:
              iCloud Keychain synchronization. Requires macOS.
   1password  A 1Password vault, which the 1Password CLI (\`op\`) reaches as a service account. A secret is one
              item whose title is <service>[:<account>], so a service name cannot contain a colon.
-             \`thor-secret auth set\` stores the service account's token.
+             \`thor-secret auth set\` stores the service account's token. Metadata and \`list\` require
+             this backend.
 
 --backend selects the backend for one command. Without it, the user config selects the backend:
 ~/${USER_CONFIG_PATH}, or the file that --config names. A missing default file selects the keychain.
@@ -99,6 +101,7 @@ read, so this does not raise a keychain access prompt.`,
           return stored ? EXIT_OK : EXIT_NO_RESULT;
         }),
     }),
+    list: listCommand,
     run: defineCommand({
       summary: 'Run a command with secrets in its environment',
       description: `Run a command with each secret set as an environment variable, then exit with the command's status. A
@@ -226,6 +229,8 @@ export interface RunEffects {
   readonly createStore: (selection: StoreSelection) => WritableSecretStore;
   readonly env: NodeJS.ProcessEnv;
   readonly isStdinTty: () => boolean;
+  /** Returns the current time, from which `list` counts the days left. */
+  readonly now: () => Date;
   /** Reads a secret from the terminal, echoing nothing and asking twice. */
   readonly promptSecret: () => Promise<string>;
   readonly readStdin: () => Promise<string>;
