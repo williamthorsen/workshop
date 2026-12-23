@@ -125,6 +125,7 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 - The service account read, created, edited, and deleted items in its vault, so the backend does not need a Business plan.
 - A shell without a terminal did not get a biometric prompt, with the desktop app's CLI integration turned on.
 - `op item get` prints a concealed field's value in its JSON whether or not `--reveal` is passed, so `list` discards each credential as it reads the item, and never prints or stores one.
+- `op item edit` accepted a new Consumers section and its fields in the item's JSON, and kept every other field. `op` prints a field whose value is empty without a `value` key, which `list` reads as never pushed.
 - `op service-account ratelimit` reported these [limits](https://developer.1password.com/docs/service-accounts/rate-limits/) for the account: 1,000 reads and 100 writes an hour for the token, and 1,000 requests a day for the whole account. Each read and each write counts as one request against the daily limit.
 
 | Command                                              | Reads    | Writes | Requests against the daily limit |

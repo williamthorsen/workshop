@@ -102,6 +102,14 @@ describe(readConsumers, () => {
     expect(readConsumers(item)).toStrictEqual([{ address: 'typed in the app', record: undefined }]);
   });
 
+  it('reads a field without a value, which op prints for an empty field, as never pushed', () => {
+    const item = buildItem();
+    const field = { section: CONSUMERS_SECTION, type: 'STRING', label: GITHUB };
+    const withField = { ...item, fields: [...readList(item, 'fields'), field], sections: [CONSUMERS_SECTION] };
+
+    expect(readConsumers(withField)).toStrictEqual([{ address: GITHUB, record: undefined }]);
+  });
+
   it('returns an empty list for an item without the section', () => {
     expect(readConsumers(buildItem({ withMetadata: true }))).toStrictEqual([]);
   });
