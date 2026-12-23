@@ -100,7 +100,7 @@ function isSectionField(field: Record<string, unknown>, label: string): boolean 
   return isRecord(section) && section['id'] === METADATA_SECTION.id && field['label'] === label;
 }
 
-/** Converts a stored epoch, in seconds, to its local `YYYY-MM-DD` date. `0` is the epoch that `op` stores when unset. */
+/** Converts a stored epoch, in seconds, to its local `YYYY-MM-DD` date. `op` stores `0` for an unset date. */
 function parseExpiryEpoch(value: unknown): string | undefined {
   const seconds = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : 0;
   if (seconds <= 0) return undefined;

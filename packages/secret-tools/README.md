@@ -25,7 +25,7 @@ pbpaste | thor-secret set atlassian-api-token
 export ATLASSIAN_API_TOKEN=$(thor-secret get atlassian-api-token --account me@example.com)
 ```
 
-`has` reports through its exit status whether a secret is stored, without reading it, and `delete` removes one. Each subcommand takes `--account <name>` and `--keychain <path>`, which acts on a keychain other than the default search list.
+`has` reports through its exit status whether a secret is stored, without reading it, and `delete` removes one. Each subcommand that acts on one secret takes `--account <name>` and `--keychain <path>`, which acts on a keychain other than the default search list.
 
 `get`, `has`, and `delete` exit 1 when no secret is stored, which a script can tell apart from a backend that cannot be reached (3) or a usage error (2):
 
