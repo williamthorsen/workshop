@@ -19,6 +19,7 @@ const PREVIOUS_METADATA = {
   expiresOn: '2027-01-01',
   issuer: 'Proven',
   pendingRevocation: 'key_older',
+  settings: { profile: 'admin', user: 'app-ses' },
   username: 'AKIAOLD',
 };
 
@@ -61,6 +62,25 @@ describe(rotateSecret, () => {
         stored: false,
       },
     });
+  });
+
+  it('pushes the secret and the key ID to one project, redeploying it once', async () => {
+    const world = createWorld({
+      consumers: [
+        { address: 'vercel:team/web/SES_SECRET_ACCESS_KEY', record: createPushRecord(OLD) },
+        { address: 'vercel:team/web/SES_ACCESS_KEY_ID#username', record: createPushRecord('AKIAOLD') },
+      ],
+    });
+
+    const outcome = await rotateSecret(world.input);
+
+    expect(outcome).toMatchObject({ exitCode: 0 });
+    const writes = world.clis.calls.filter(({ args }) => args[0] === 'env' && args[1] === 'add');
+    expect(writes.map(({ args, stdin }) => [args[2], stdin])).toStrictEqual([
+      ['SES_SECRET_ACCESS_KEY', NEW],
+      ['SES_ACCESS_KEY_ID', 'AKIANEW'],
+    ]);
+    expect(world.clis.redeploys).toStrictEqual(['team/web']);
   });
 
   it('names a successor that could not be deleted after a failed proof', async () => {
