@@ -2,16 +2,18 @@ import { SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { createFakeConsumerClis, type FakeConsumerClis } from '../../consumers/test-utils/createFakeConsumerClis.ts';
-import type { IssuerRoute, RouteResult } from '../../issuers/issuerRoute.ts';
+import type { Credential, IssuerRoute, RouteResult } from '../../issuers/issuerRoute.ts';
 import { createOnePasswordStore, type OnePasswordStore } from '../../onepassword/createOnePasswordStore.ts';
 import { applySecretMetadata } from '../../onepassword/secretMetadata.ts';
 import { createFakeItem, createFakeOp, type FakeOp } from '../../onepassword/test-utils/createFakeOp.ts';
+import { createPushRecord } from '../../onepassword/test-utils/createPushRecord.ts';
 import { rotateSecret } from '../rotateSecret.ts';
 import { createHarness } from '../test-utils/createHarness.ts';
 
 const OLD = 'OLD-SECRET-a1b2';
 const NEW = 'NEW-SECRET-c3d4';
 const QUERY = { service: 'ses-key' };
+const SES_CONSUMER = 'github:owner/repo/SES_SECRET';
 const SELECTION = { backend: '1password', vault: 'work' } as const;
 const PREVIOUS_METADATA = {
   expiresOn: '2027-01-01',
@@ -27,7 +29,11 @@ describe(rotateSecret, () => {
     const outcome = await rotateSecret(world.input);
 
     expect(world.route.calls).toStrictEqual(['create', 'prove']);
-    expect(world.storedAtProof).toStrictEqual({ consumerCalls: 0, value: NEW });
+    expect(world.storedAtProof).toStrictEqual({
+      consumerCalls: 0,
+      credential: { username: 'AKIANEW', value: NEW },
+      value: NEW,
+    });
     expect(world.clis.calls.length).toBeGreaterThan(0);
     expect(outcome).toMatchObject({ exitCode: 0, report: { proof: 'proved', stored: true } });
     expect(readItem(world.store)).toMatchObject({
@@ -95,21 +101,91 @@ describe(rotateSecret, () => {
     const outcome = await rotateSecret({ ...world.input, dryRun: true });
 
     expect(world.route.calls).toStrictEqual(['plan']);
-    expect(outcome).toMatchObject({ report: { pendingRevocation: 'key_old', proof: null } });
+    expect(outcome).toMatchObject({ report: { pendingRevocation: 'key_old', proof: null, resumed: false } });
+  });
+
+  it('resumes with the stored value while a consumer is behind it, creating nothing', async () => {
+    const world = createWorld({ consumers: [{ address: SES_CONSUMER, record: '' }] });
+
+    const outcome = await rotateSecret(world.input);
+
+    expect(world.route.calls).toStrictEqual(['prove']);
+    expect(world.storedAtProof.credential).toStrictEqual({ username: 'AKIAOLD', value: OLD });
+    expect(readItem(world.store)).toMatchObject({ metadata: PREVIOUS_METADATA, value: OLD });
+    expect(outcome).toMatchObject({
+      exitCode: 0,
+      report: {
+        behind: [SES_CONSUMER],
+        newToken: null,
+        pendingRevocation: 'key_older',
+        proof: 'proved',
+        resumed: true,
+        stored: false,
+      },
+    });
+  });
+
+  it('pushes every consumer in a resume, including those that are current', async () => {
+    const world = createWorld({
+      consumers: [
+        { address: SES_CONSUMER, record: createPushRecord(OLD) },
+        { address: 'github:owner/other/SES_SECRET', record: '' },
+      ],
+    });
+
+    const outcome = await rotateSecret(world.input);
+
+    expect(outcome).toMatchObject({
+      report: {
+        behind: ['github:owner/other/SES_SECRET'],
+        consumers: [
+          { address: SES_CONSUMER, status: 'pushed' },
+          { address: 'github:owner/other/SES_SECRET', status: 'pushed' },
+        ],
+      },
+    });
+  });
+
+  it('changes nothing when the proof fails in a resume', async () => {
+    const world = createWorld({
+      consumers: [{ address: SES_CONSUMER, record: '' }],
+      prove: refuse('send-proof', 'the key could not send'),
+    });
+
+    const outcome = await rotateSecret(world.input);
+
+    expect(world.route.calls).toStrictEqual(['prove']);
+    expect(world.clis.calls).toStrictEqual([]);
+    expect(readItem(world.store)).toMatchObject({ metadata: PREVIOUS_METADATA, value: OLD });
+    expect(outcome).toMatchObject({
+      exitCode: 1,
+      report: { failure: { reason: 'the key could not send', step: 'send-proof' }, proof: 'failed', stored: false },
+    });
+  });
+
+  it('neither plans nor proves a resume under --dry-run', async () => {
+    const world = createWorld({ consumers: [{ address: SES_CONSUMER, record: '' }] });
+
+    const outcome = await rotateSecret({ ...world.input, dryRun: true });
+
+    expect(world.route.calls).toStrictEqual([]);
+    expect(outcome).toMatchObject({ exitCode: 0, report: { proof: null, resumed: true } });
   });
 });
 
 // region | Helpers
 
 /**
- * Builds a rotation of `ses-key`, whose issuer is the fake route `Proven`, over a fake vault and a fake `gh`, with
- * one GitHub consumer.
+ * Builds a rotation of `ses-key`, whose issuer is the fake route `Proven`, over a fake vault and a fake `gh`, by
+ * default with one GitHub consumer that is current.
  */
 function createWorld({
+  consumers = [{ address: SES_CONSUMER, record: createPushRecord(OLD) }],
   deleteSuccessor = { data: undefined, ok: true },
   prove = { data: undefined, ok: true },
   restoreFails = false,
 }: {
+  readonly consumers?: ReadonlyArray<{ address: string; record: string }>;
   readonly deleteSuccessor?: RouteResult<undefined>;
   readonly prove?: RouteResult<undefined>;
   readonly restoreFails?: boolean;
@@ -118,7 +194,7 @@ function createWorld({
     items: [
       applySecretMetadata(
         createFakeItem({
-          consumers: [{ address: 'github:owner/repo/SES_SECRET' }],
+          consumers,
           credential: OLD,
           id: 'id-ses',
           title: 'ses-key',
@@ -138,7 +214,7 @@ function createWorld({
     : opened;
   const clis: FakeConsumerClis = createFakeConsumerClis();
   const calls: string[] = [];
-  const storedAtProof: { consumerCalls?: number; value?: string } = {};
+  const storedAtProof: { consumerCalls?: number; credential?: Credential; value?: string } = {};
   const route: IssuerRoute = {
     name: 'Proven',
     create: () => {
@@ -159,7 +235,7 @@ function createWorld({
     },
     prove: (credential) => {
       calls.push('prove');
-      expect(credential).toStrictEqual({ username: 'AKIANEW', value: NEW });
+      storedAtProof.credential = credential;
       storedAtProof.consumerCalls = clis.calls.length;
       storedAtProof.value = readItem(opened).value;
       return Promise.resolve(prove);

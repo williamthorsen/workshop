@@ -7,6 +7,7 @@ export function renderRotateJson(report: RotateReport): string {
   const document = {
     secret: report.secret,
     dryRun: report.dryRun,
+    resumed: report.resumed,
     issuer: report.issuer,
     creatingSecret: report.creatingSecret,
     newToken: report.newToken,
@@ -39,12 +40,17 @@ export function renderRotateText(report: RotateReport): string {
   const lines: string[] = [];
   const verb = report.dryRun ? 'would push' : 'pushed';
 
+  if (report.resumed) {
+    const resuming = report.dryRun ? 'would resume' : 'resuming';
+    lines.push(`${resuming} with the stored value of ${report.secret}; behind: ${report.behind.join(', ')}`);
+  }
+
   if (report.newToken !== null) {
     const expiry = report.newToken.expiresOn === null ? 'without an expiry' : `expiring ${report.newToken.expiresOn}`;
     lines.push(`created token ${report.newToken.id} with ${report.creatingSecret}, ${expiry}`);
   }
   if (report.stored) lines.push(`stored ${report.secret}`);
-  if (report.proof === 'proved') lines.push('proved the new token');
+  if (report.proof === 'proved') lines.push(report.resumed ? 'proved the stored value' : 'proved the new token');
   for (const outcome of report.consumers) {
     lines.push(
       outcome.status === 'failed' ? `failed ${outcome.address}: ${outcome.detail}` : `${verb} ${outcome.address}`,
@@ -58,6 +64,8 @@ export function renderRotateText(report: RotateReport): string {
 
 /** What a rotation did, as the renderers read it. Neither token's value is part of it. */
 export interface RotateReport {
+  /** The consumers that were behind the stored value, which make the run a resume. */
+  readonly behind: readonly string[];
   readonly consumers: readonly ConsumerPushOutcome[];
   /** The item's title of the secret whose token authenticated the creation. */
   readonly creatingSecret: string;
@@ -70,6 +78,8 @@ export interface RotateReport {
   readonly pendingRevocation: string | null;
   /** Whether the route proved the successor, or `null` when it did not reach a proof or does not have one. */
   readonly proof: 'failed' | 'proved' | null;
+  /** Whether the run resumed with the stored value rather than create a successor. */
+  readonly resumed: boolean;
   readonly secret: string;
   readonly stored: boolean;
 }
@@ -77,15 +87,14 @@ export interface RotateReport {
 // region | Helpers
 
 /** Describes how the rotation ended. */
-function describeClosing({ dryRun, failure, pendingRevocation, secret, stored }: RotateReport): string {
-  if (failure !== null) {
-    const kept = stored ? '' : `; ${secret} keeps its old value`;
-    return `rotation stopped at ${failure.step}: ${failure.reason}${kept}`;
-  }
-  if (dryRun) return `would rotate ${secret}, replacing token ${pendingRevocation ?? ''}`;
+function describeClosing(report: RotateReport): string {
+  const { dryRun, failure, pendingRevocation, resumed, secret } = report;
+  if (failure !== null) return `rotation stopped at ${failure.step}: ${failure.reason}${describeKept(report)}`;
+  if (dryRun)
+    return resumed ? `would resume ${secret}` : `would rotate ${secret}, replacing token ${pendingRevocation ?? ''}`;
+  if (pendingRevocation === null) return `every consumer of ${secret} has the stored value`;
 
-  const id = pendingRevocation ?? '';
-  return `token ${id} is ready to revoke once nothing uses it; revoke it with ${PROGRAM_NAME} revoke ${formatSecretArguments(secret)} --confirm ${id}`;
+  return `token ${pendingRevocation} is ready to revoke once nothing uses it; revoke it with ${PROGRAM_NAME} revoke ${formatSecretArguments(secret)} --confirm ${pendingRevocation}`;
 }
 
 /** Describes one project's redeploy. */
@@ -94,6 +103,13 @@ function describeDeployment(outcome: DeploymentOutcome): string {
   if (outcome.status === 'not-serving') return `redeployed ${outcome.project}, not serving: ${outcome.detail}`;
 
   return `failed to redeploy ${outcome.project} at ${outcome.step}: ${outcome.detail}`;
+}
+
+/** Describes what a failed run left as it was, as a suffix of its closing line. */
+function describeKept({ proof, resumed, secret, stored }: RotateReport): string {
+  if (!resumed) return stored ? '' : `; ${secret} keeps its old value`;
+
+  return proof === 'failed' ? `; ${secret} and its consumers are unchanged` : '';
 }
 
 /** Formats an item's title, `<service>` or `<service>:<account>`, as the arguments that name the secret. */

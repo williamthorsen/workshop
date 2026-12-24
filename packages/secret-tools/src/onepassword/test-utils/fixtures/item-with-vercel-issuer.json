@@ -98,7 +98,8 @@
         "label": "Consumers"
       },
       "type": "STRING",
-      "label": "github:owner/repo/TOKEN"
+      "label": "github:owner/repo/TOKEN",
+      "value": "2026-12-01T00:00:00Z sha256:e5b6956bab033c9a"
     },
     {
       "id": "consumerfieldbbbbbbbbbbbb",
@@ -107,7 +108,8 @@
         "label": "Consumers"
       },
       "type": "STRING",
-      "label": "vercel:team/project/TOKEN"
+      "label": "vercel:team/project/TOKEN",
+      "value": "2026-12-01T00:00:00Z sha256:e5b6956bab033c9a"
     },
     {
       "id": "fieldbbbbbbbbbbbbbbbbbbbbb",

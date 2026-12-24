@@ -8,7 +8,7 @@ import { findIssuerRoute } from '../issuers/findIssuerRoute.ts';
 import type { IssuerRoute, RouteContext, RouteFailure, Successor } from '../issuers/issuerRoute.ts';
 import { buildItemTitle } from '../onepassword/buildItemTitle.ts';
 import type { OnePasswordStore, PushResult, StoredSecret } from '../onepassword/createOnePasswordStore.ts';
-import { addPendingRevocation } from '../onepassword/pendingRevocation.ts';
+import { addPendingRevocation, parsePendingRevocation } from '../onepassword/pendingRevocation.ts';
 import { buildQuery } from './buildQuery.ts';
 import type { RotateReport } from './renderRotateResult.ts';
 import { EXIT_BACKEND, EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME } from './reportFailures.ts';
@@ -71,6 +71,8 @@ export interface RotateInput {
  * Runs a rotation's steps in order and returns its report: create, store, prove, push, and redeploy. A step that
  * fails stops the steps after it, except that a failed consumer does not stop the others or the redeploys of the
  * projects that were pushed. A failed proof restores the item's previous value before it deletes the successor.
+ * While a consumer is behind the stored value, the run resumes instead: it proves, pushes, and redeploys the stored
+ * value, and creates nothing.
  */
 export async function rotateSecret({
   dryRun,
@@ -99,7 +101,9 @@ export async function rotateSecret({
   }
   const creating = resolved.stored;
 
+  const behind = findBehindConsumers(stored);
   const report: RotateDraft = {
+    behind,
     consumers: [],
     creatingSecret,
     deployments: [],
@@ -109,6 +113,7 @@ export async function rotateSecret({
     newToken: null,
     pendingRevocation: null,
     proof: null,
+    resumed: behind.length > 0,
     secret,
     stored: false,
   };
@@ -119,6 +124,7 @@ export async function rotateSecret({
     stored: { metadata: stored.metadata, value: stored.value },
   };
 
+  if (report.resumed) return resumeRotation({ context, effects, query, report, route, store, stored });
   if (dryRun) return checkRotation(report, route, context, stored, effects);
 
   const created = await route.create(context);
@@ -159,20 +165,23 @@ export async function rotateSecret({
     report.proof = 'proved';
   }
 
-  const pushed = pushStoredSecret(query, store, effects);
-  if (typeof pushed === 'string') return failAt(report, 'push', pushed, EXIT_BACKEND);
-  if (pushed === undefined)
-    return failAt(report, 'push', `The secret "${secret}" is no longer stored.`, EXIT_NO_RESULT);
-  report.consumers = pushed.outcomes;
-
-  const pushedAddresses = pushed.outcomes.filter(({ status }) => status === 'pushed').map(({ address }) => address);
-  report.deployments = await takeEffect(pushedAddresses, { runCli: effects.runConsumerCli, sleep: effects.sleep });
-
-  const notes = pushed.recordFailure === undefined ? [] : [`the pushes were not recorded: ${pushed.recordFailure}`];
-  return finish(report, notes, pushed.recordFailure === undefined ? undefined : EXIT_BACKEND);
+  return pushAndRedeploy(report, query, store, effects);
 }
 
 // region | Helpers
+
+/** Runs each consumer's dry-run check of the field that it receives, pushing nothing. */
+function checkConsumers(stored: StoredSecret, effects: RunEffects): ConsumerPushOutcome[] {
+  const values = readFieldValues(stored);
+
+  return stored.addresses.map((address) =>
+    pushToConsumer(address, selectConsumerValue(address, values), {
+      dryRun: true,
+      now: effects.now,
+      runCli: effects.runConsumerCli,
+    }),
+  );
+}
 
 /**
  * Runs a dry run's reads and checks, the successor route's and each consumer's, and returns its report. Nothing is
@@ -189,14 +198,7 @@ async function checkRotation(
   if (!plan.ok) return failRoute(report, route, plan.failure);
 
   report.pendingRevocation = plan.data.pendingEntry;
-  const values = { credential: stored.value, username: stored.metadata.username };
-  report.consumers = stored.addresses.map((address) =>
-    pushToConsumer(address, selectConsumerValue(address, values), {
-      dryRun: true,
-      now: effects.now,
-      runCli: effects.runConsumerCli,
-    }),
-  );
+  report.consumers = checkConsumers(stored, effects);
   return finish(report);
 }
 
@@ -261,6 +263,18 @@ function failRoute(report: RotateDraft, route: IssuerRoute, failure: RouteFailur
 }
 
 /**
+ * Returns the addresses of the consumers that are behind a value that their field holds. A consumer of an empty field
+ * is not counted, since no push can make it current.
+ */
+function findBehindConsumers(stored: StoredSecret): string[] {
+  const values = readFieldValues(stored);
+
+  return stored.consumers
+    .filter(({ address, behind }) => behind && selectConsumerValue(address, values) !== undefined)
+    .map(({ address }) => address);
+}
+
+/**
  * Returns the report of a rotation that ran to its end, exiting 1 when a consumer, a redeploy, or a production
  * check failed, and noting a secret without consumers.
  */
@@ -279,6 +293,29 @@ function finish(report: RotateDraft, notes: readonly string[] = [], exitCode?: n
     notes: [...consumerNote, ...notes],
     report,
   };
+}
+
+/**
+ * Pushes the stored value to every consumer and redeploys each Vercel project that was pushed, returning the
+ * report: the steps that a rotation and a resume share once the value is proved.
+ */
+async function pushAndRedeploy(
+  report: RotateDraft,
+  query: SecretQuery,
+  store: OnePasswordStore,
+  effects: RunEffects,
+): Promise<RotateOutcome> {
+  const pushed = pushStoredSecret(query, store, effects);
+  if (typeof pushed === 'string') return failAt(report, 'push', pushed, EXIT_BACKEND);
+  if (pushed === undefined)
+    return failAt(report, 'push', `The secret "${report.secret}" is no longer stored.`, EXIT_NO_RESULT);
+  report.consumers = pushed.outcomes;
+
+  const pushedAddresses = pushed.outcomes.filter(({ status }) => status === 'pushed').map(({ address }) => address);
+  report.deployments = await takeEffect(pushedAddresses, { runCli: effects.runConsumerCli, sleep: effects.sleep });
+
+  const notes = pushed.recordFailure === undefined ? [] : [`the pushes were not recorded: ${pushed.recordFailure}`];
+  return finish(report, notes, pushed.recordFailure === undefined ? undefined : EXIT_BACKEND);
 }
 
 /**
@@ -301,12 +338,58 @@ function pushStoredSecret(
     if (!(error instanceof SecretStoreError)) throw error;
 
     const account = query.account === undefined ? '' : ` --account ${query.account}`;
-    return `${describeError(error)}; the new token is stored and no consumer has it yet, so run ${PROGRAM_NAME} push ${query.service}${account}, then redeploy each Vercel project that consumes it before revoking the old token`;
+    return `${describeError(error)}; the new token is stored, so run ${PROGRAM_NAME} rotate ${query.service}${account} again, which resumes with it, before revoking the old token`;
   }
+}
+
+/** Returns the values of the fields that a consumer can receive. */
+function readFieldValues(stored: StoredSecret): { credential: string; username: string | undefined } {
+  return { credential: stored.value, username: stored.metadata.username };
+}
+
+/**
+ * Resumes a rotation with the stored value: proves it, then pushes it to every consumer and redeploys. A failed
+ * proof stops the run, which has changed nothing. A dry run checks the consumers alone.
+ */
+async function resumeRotation({
+  context,
+  effects,
+  query,
+  report,
+  route,
+  store,
+  stored,
+}: {
+  readonly context: RouteContext;
+  readonly effects: RunEffects;
+  readonly query: SecretQuery;
+  readonly report: RotateDraft;
+  readonly route: IssuerRoute;
+  readonly store: OnePasswordStore;
+  readonly stored: StoredSecret;
+}): Promise<RotateOutcome> {
+  report.pendingRevocation = parsePendingRevocation(stored.metadata.pendingRevocation).at(-1) ?? null;
+  if (report.dryRun) {
+    report.consumers = checkConsumers(stored, effects);
+    return finish(report);
+  }
+
+  if (route.prove !== undefined) {
+    const { username } = stored.metadata;
+    const proved = await route.prove({ value: stored.value, ...(username !== undefined && { username }) }, context);
+    if (!proved.ok) {
+      report.proof = 'failed';
+      return failRoute(report, route, proved.failure);
+    }
+    report.proof = 'proved';
+  }
+
+  return pushAndRedeploy(report, query, store, effects);
 }
 
 /** A report under construction, whose fields each step fills in. */
 interface RotateDraft {
+  behind: readonly string[];
   consumers: readonly ConsumerPushOutcome[];
   creatingSecret: string;
   deployments: readonly DeploymentOutcome[];
@@ -316,6 +399,7 @@ interface RotateDraft {
   newToken: { readonly expiresOn: string | null; readonly id: string } | null;
   pendingRevocation: string | null;
   proof: 'failed' | 'proved' | null;
+  resumed: boolean;
   secret: string;
   stored: boolean;
 }

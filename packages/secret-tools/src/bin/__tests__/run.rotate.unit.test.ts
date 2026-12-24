@@ -22,6 +22,7 @@ import {
   type FakeOp,
   type FakeOpOptions,
 } from '../../onepassword/test-utils/createFakeOp.ts';
+import { createPushRecord } from '../../onepassword/test-utils/createPushRecord.ts';
 import { run, type RunEffects } from '../run.ts';
 import { createHarness, HARNESS_CONFIG_PATH } from '../test-utils/createHarness.ts';
 
@@ -46,6 +47,8 @@ const TEAM_TOKEN = createFakeVercelToken({
   teamId: 'team_1',
   value: OLD,
 });
+/** The username of the item that `createFakeItem` builds. */
+const FIXTURE_USERNAME = 'probe-user';
 const ADMIN_TOKEN = createFakeVercelToken({ expiresAt: undefined, id: 'tok_admin', value: ADMIN });
 
 describe('rotate', () => {
@@ -103,6 +106,7 @@ describe('rotate', () => {
     expect(JSON.parse(result.stdout)).toStrictEqual({
       secret: 'deploy-token',
       dryRun: false,
+      resumed: false,
       issuer: 'Vercel',
       creatingSecret: 'vercel-admin',
       newToken: { expiresOn: '2027-01-22', id: 'tok_new1' },
@@ -189,7 +193,7 @@ describe('rotate', () => {
     expect(readMetadata(world.op, 'deploy-token').pendingRevocation).toBe('tok_earlier,tok_old');
   });
 
-  it('reports a 1Password failure after the store at the push step, naming the push that recovers', async () => {
+  it('reports a 1Password failure after the store at the push step, naming the rerun that recovers', async () => {
     const world = createWorld();
     let edited = false;
     const effects: RunEffects = {
@@ -216,7 +220,7 @@ describe('rotate', () => {
       stored: true,
     });
     expect(result.stdout).toContain(
-      'so run thor-secret push deploy-token, then redeploy each Vercel project that consumes it before revoking the old token',
+      'the new token is stored, so run thor-secret rotate deploy-token again, which resumes with it, before revoking the old token',
     );
     expect(world.clis.calls).toStrictEqual([]);
   });
@@ -266,6 +270,7 @@ describe('rotate', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain(`failed ${KEY_ID}: the item does not have a username\nwould push ${GITHUB}`);
+    expect(result.stdout).toContain('would rotate deploy-token');
     expectUnchanged(world);
   });
 
@@ -285,6 +290,56 @@ describe('rotate', () => {
       ].join('\n'),
     );
     expect(world.api.requests.every(({ method }) => method === 'GET')).toBe(true);
+    expectUnchanged(world);
+  });
+
+  it('resumes with the stored value while a consumer is behind it, pushing every consumer and redeploying', async () => {
+    const world = createWorld({
+      consumers: [{ address: GITHUB, record: '' }, { address: VERCEL }],
+      metadata: { pendingRevocation: 'tok_old' },
+    });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(result.stdout).toBe(
+      [
+        `resuming with the stored value of deploy-token; behind: ${GITHUB}`,
+        `pushed ${GITHUB}`,
+        `pushed ${VERCEL}`,
+        'redeployed team/web, serving https://team-web-1.vercel.app',
+        'token tok_old is ready to revoke once nothing uses it; revoke it with thor-secret revoke deploy-token --confirm tok_old',
+        '',
+      ].join('\n'),
+    );
+    expect(world.api.requests).toStrictEqual([]);
+    expect(world.op.calls.filter(({ args }) => args[1] === 'edit')).toHaveLength(1);
+    expect(readMetadata(world.op, 'deploy-token').pendingRevocation).toBe('tok_old');
+  });
+
+  it('closes a resume without a token pending revocation by naming the stored value', async () => {
+    const world = createWorld({ consumers: [{ address: GITHUB, record: '' }] });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.stdout).toContain('every consumer of deploy-token has the stored value\n');
+  });
+
+  it('reports a resume under --dry-run and --json', async () => {
+    const world = createWorld({ consumers: [{ address: GITHUB, record: '' }] });
+
+    const text = await run(['rotate', 'deploy-token', '--with', 'vercel-admin', '--dry-run'], world.effects);
+    const json = await run(['rotate', 'deploy-token', '--with', 'vercel-admin', '--dry-run', '--json'], world.effects);
+
+    expect(text.stdout).toBe(
+      [
+        `would resume with the stored value of deploy-token; behind: ${GITHUB}`,
+        `would push ${GITHUB}`,
+        'would resume deploy-token',
+        '',
+      ].join('\n'),
+    );
+    expect(JSON.parse(json.stdout)).toMatchObject({ dryRun: true, newToken: null, resumed: true, stored: false });
     expectUnchanged(world);
   });
 
@@ -363,7 +418,8 @@ function createWorld({
   tokens = [ADMIN_TOKEN, TEAM_TOKEN],
 }: {
   clis?: FakeConsumerClisOptions;
-  consumers?: ReadonlyArray<{ address: string }>;
+  /** Each consumer is current unless it gives its own `record`. */
+  consumers?: ReadonlyArray<{ address: string; record?: string }>;
   metadata?: Partial<Record<keyof SecretMetadata, string | undefined>>;
   op?: FakeOpOptions;
   tokens?: FakeVercelApiOptions['tokens'] & readonly FakeVercelToken[];
@@ -373,7 +429,15 @@ function createWorld({
     ...opOptions,
     items: [
       applySecretMetadata(
-        createFakeItem({ consumers, credential: OLD, id: 'id-deploy', title: 'deploy-token' }),
+        createFakeItem({
+          consumers: consumers.map(({ address, record }) => ({
+            address,
+            record: record ?? recordCurrentPush(address, recorded.username ?? FIXTURE_USERNAME),
+          })),
+          credential: OLD,
+          id: 'id-deploy',
+          title: 'deploy-token',
+        }),
         Object.fromEntries(Object.entries(recorded).filter(([, value]) => value !== undefined)),
       ),
       createFakeItem({ credential: ADMIN, id: 'id-admin', title: 'vercel-admin' }),
@@ -406,6 +470,13 @@ function readMetadata(op: FakeOp, title: string): SecretMetadata {
   if (item === undefined) throw new Error(`The fake vault does not hold ${title}.`);
 
   return readSecretMetadata(item);
+}
+
+/** Builds the record of a push of the field that `address` receives, or an empty record for an empty field. */
+function recordCurrentPush(address: string, username: string): string {
+  const value = address.endsWith('#username') ? username : OLD;
+
+  return value === '' ? '' : createPushRecord(value);
 }
 
 /** What a test acts on: the effects, and the fakes behind them. */
