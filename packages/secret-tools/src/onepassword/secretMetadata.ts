@@ -40,14 +40,15 @@ export function applySecretMetadata(item: Record<string, unknown>, metadata: Sec
     sections = withSection(sections, METADATA_SECTION);
   }
   const settings = Object.entries(metadata.settings ?? {});
+  const settingsSection = findSettingsSection(sections);
   for (const [name, value] of settings) {
-    fields = upsertField(fields, (field) => isSectionField(field, SETTINGS_SECTION.id, name), {
-      section: SETTINGS_SECTION,
+    fields = upsertField(fields, (field) => isSettingsSection(field['section']) && field['label'] === name, {
+      section: settingsSection,
       type: 'STRING',
       label: name,
       value,
     });
-    sections = withSection(sections, SETTINGS_SECTION);
+    sections = withSection(sections, settingsSection);
   }
 
   return sections.length === 0 ? { ...item, fields } : { ...item, fields, sections };
@@ -132,6 +133,11 @@ const SECTION_FIELDS = [
   { key: 'tokenLabel', label: 'token label', type: 'STRING' },
 ] as const;
 
+/** Returns the item's settings section, or the section to add when the item does not have one. */
+function findSettingsSection(sections: readonly unknown[]): Record<string, unknown> {
+  return sections.find(isSettingsSection) ?? SETTINGS_SECTION;
+}
+
 /**
  * Converts a `YYYY-MM-DD` date to the epoch, in seconds, of its local midnight, which is what `op` itself stores for
  * the assignment `expires[date]=YYYY-MM-DD`.
@@ -152,6 +158,14 @@ function isSectionField(field: Record<string, unknown>, sectionId: string, label
   const section = field['section'];
 
   return isRecord(section) && section['id'] === sectionId && field['label'] === label;
+}
+
+/**
+ * Returns whether a section, or a field's reference to one, is the settings section, matched by its ID or by its
+ * label, since a section that the 1Password app creates has a generated ID.
+ */
+function isSettingsSection(section: unknown): section is Record<string, unknown> {
+  return isRecord(section) && (section['id'] === SETTINGS_SECTION.id || section['label'] === SETTINGS_SECTION.label);
 }
 
 /** Returns whether a field is the category's built-in username. */
@@ -178,12 +192,12 @@ function readFields(item: Record<string, unknown>): Array<Record<string, unknown
   return Array.isArray(fields) ? fields.filter(isRecord) : [];
 }
 
-/** Reads the non-empty fields of the `settings` section by label, or returns `undefined` when there are none. */
+/** Reads the non-empty fields of the settings section by label, or returns `undefined` when there are none. */
 function readSettings(fields: ReadonlyArray<Record<string, unknown>>): Record<string, string> | undefined {
   const settings: Record<string, string> = {};
   for (const field of fields) {
     const { label, section, value } = field;
-    if (!isRecord(section) || section['id'] !== SETTINGS_SECTION.id) continue;
+    if (!isSettingsSection(section)) continue;
     if (typeof label === 'string' && label !== '' && typeof value === 'string' && value !== '') {
       settings[label] = value;
     }
@@ -205,8 +219,8 @@ function upsertField(
 }
 
 /** Returns the sections with `section` appended, unless a section with its ID is already among them. */
-function withSection(sections: readonly unknown[], section: { readonly id: string }): readonly unknown[] {
-  return sections.some((existing) => isRecord(existing) && existing['id'] === section.id)
+function withSection(sections: readonly unknown[], section: Readonly<Record<string, unknown>>): readonly unknown[] {
+  return sections.some((existing) => isRecord(existing) && existing['id'] === section['id'])
     ? sections
     : [...sections, section];
 }

@@ -358,6 +358,30 @@ describe(createOnePasswordStore, () => {
 
       expect(store.readMetadata(QUERY)).toStrictEqual({ settings: { profile: 'admin' }, username: FIXTURE_USERNAME });
     });
+
+    it('reads and writes a Settings section that the 1Password app created under a generated ID', () => {
+      const item = present(TITLE);
+      const appSection = { id: 'Section_abc', label: 'Settings' };
+      const { op, store } = createStore({
+        items: [
+          {
+            ...item,
+            fields: [
+              ...readFixtureFields(item),
+              { label: 'profile', section: appSection, type: 'STRING', value: 'admin' },
+            ],
+            sections: [appSection],
+          },
+        ],
+      });
+
+      expect(store.readMetadata(QUERY)).toMatchObject({ settings: { profile: 'admin' } });
+
+      store.setSecret(QUERY, SECRET, { settings: { profile: 'ops', region: 'us-east-1' } });
+
+      expect(op.items[0]?.['sections']).toStrictEqual([appSection]);
+      expect(store.readMetadata(QUERY)).toMatchObject({ settings: { profile: 'ops', region: 'us-east-1' } });
+    });
   });
 
   describe('readSecret', () => {
