@@ -182,9 +182,10 @@ the item's own expiry, which the 1Password apps show, and --issuer, --renewal-ur
 Metadata section. --token-label records the label by which the issuer identifies the token, which \`revoke\`
 matches once a later \`capture --label\` replaces it; use it for a token stored before its label was recorded.
 Over an item that records a token label, a value requires --token-label, which is the recorded label when the
-value is unchanged; another label adds the recorded one to the item's \`pending revocation\`, for \`revoke\`.
-Metadata that the command does not name is kept. \`set\` changes metadata only together with
-a value; edit a field in the 1Password app to change it alone. The metadata options require the 1password backend.
+value is unchanged; another label adds the recorded one to the item's \`pending revocation\`, for \`revoke\`,
+and a label that is pending leaves it. Metadata that the command does not name is kept. \`set\` changes metadata
+only together with a value; edit a field in the 1Password app to change it alone. The metadata options require
+the 1password backend.
 
 The rest describes the keychain backend. The stored secret is read back and compared before this command
 reports success. Replacing an item that another program created can therefore raise a keychain access prompt,

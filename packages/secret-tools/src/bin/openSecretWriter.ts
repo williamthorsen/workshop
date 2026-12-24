@@ -1,7 +1,11 @@
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { buildItemTitle } from '../onepassword/buildItemTitle.ts';
-import { addPendingRevocation } from '../onepassword/pendingRevocation.ts';
+import {
+  addPendingRevocation,
+  parsePendingRevocation,
+  removePendingRevocation,
+} from '../onepassword/pendingRevocation.ts';
 import type { SecretMetadata } from '../onepassword/secretMetadata.ts';
 import { buildQuery } from './buildQuery.ts';
 import { type MetadataFlagValues, parseMetadataFlags, parseTokenLabel } from './parseMetadataFlags.ts';
@@ -14,7 +18,8 @@ import type { RunEffects } from './run.ts';
  * caller opens the writer before it reads a secret from anywhere. On the 1password backend, the writer's probe reads
  * the item's metadata and refuses a value that does not name its token's label when the item records one, so that a
  * recorded label always belongs to the current value. A write that names another label adds the recorded one to the
- * entries pending revocation, and `capture`'s probe refuses the recorded label, since `capture` stores a new token.
+ * entries pending revocation and removes the label that it names from them, and `capture`'s probe refuses the
+ * recorded label, since `capture` stores a new token.
  */
 export function openSecretWriter(
   service: string,
@@ -73,10 +78,14 @@ export function openSecretWriter(
     write: (value) => {
       const { pendingRevocation, tokenLabel: oldLabel } = recorded;
       const queued = newLabel !== undefined && oldLabel !== undefined && newLabel !== oldLabel;
+      const restored = newLabel !== undefined && parsePendingRevocation(pendingRevocation).includes(newLabel);
+      const kept = restored ? removePendingRevocation(pendingRevocation, newLabel) : pendingRevocation;
       store.setSecret(query, value, {
         ...metadata,
         ...(newLabel !== undefined && { tokenLabel: newLabel }),
-        ...(queued && { pendingRevocation: addPendingRevocation(pendingRevocation, oldLabel) }),
+        ...(queued
+          ? { pendingRevocation: addPendingRevocation(kept, oldLabel) }
+          : restored && { pendingRevocation: kept }),
       });
     },
   };

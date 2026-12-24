@@ -139,6 +139,22 @@ describe('set with metadata', () => {
       ]);
     });
 
+    it('removes a pending label that the value names, restoring its token as the current one', async () => {
+      const harness = createHarness({
+        config: ONEPASSWORD_CONFIG,
+        stdin: 'old',
+        stored: { [KEY]: 'new' },
+        storedMetadata: { [KEY]: { pendingRevocation: 'deploy 2026-06', tokenLabel: 'deploy 2026-12' } },
+      });
+
+      const result = await run(['set', 'token', '--token-label', 'deploy 2026-06'], harness.effects);
+
+      expect(result.exitCode).toBe(0);
+      expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([
+        { pendingRevocation: 'deploy 2026-12', tokenLabel: 'deploy 2026-06' },
+      ]);
+    });
+
     it('stores a value that names the recorded label, without adding anything pending revocation', async () => {
       const harness = createHarness({ ...LABELLED, config: ONEPASSWORD_CONFIG, stdin: 'old' });
 
