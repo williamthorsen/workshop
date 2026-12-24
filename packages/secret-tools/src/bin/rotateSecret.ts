@@ -5,6 +5,7 @@ import { selectConsumerValue } from '../consumers/parseConsumerAddress.ts';
 import { type ConsumerPushOutcome, pushToConsumer } from '../consumers/pushToConsumer.ts';
 import { type DeploymentOutcome, takeEffect } from '../consumers/takeEffect.ts';
 import { findIssuerRoute } from '../issuers/findIssuerRoute.ts';
+import type { IssuerRoute } from '../issuers/issuerRoute.ts';
 import {
   createSuccessorToken,
   planSuccessorToken,
@@ -68,6 +69,8 @@ export interface RotateInput {
   readonly dryRun: boolean;
   readonly effects: RunEffects;
   readonly query: SecretQuery;
+  /** The issuers whose API creates a successor without a person. */
+  readonly routes: readonly IssuerRoute[];
   readonly selection: StoreSelection;
   readonly store: OnePasswordStore;
   readonly withQuery: SecretQuery | undefined;
@@ -82,6 +85,7 @@ export async function rotateSecret({
   dryRun,
   effects,
   query,
+  routes,
   selection,
   store,
   withQuery,
@@ -91,7 +95,7 @@ export async function rotateSecret({
   if (stored === 'missing') return stop(EXIT_NO_RESULT, `The secret "${secret}" is not stored.`);
 
   const { issuer, renewalUrl } = stored.metadata;
-  const missingRoute = describeMissingRoute(query, issuer, renewalUrl);
+  const missingRoute = describeMissingRoute(routes, query, issuer, renewalUrl);
   if (missingRoute !== undefined || issuer === undefined) return stop(EXIT_NO_RESULT, missingRoute ?? '');
 
   const resolved = resolveCreatingSecret({ query, selection, store, stored, withQuery });
@@ -181,6 +185,7 @@ async function checkRotation(
  * does.
  */
 function describeMissingRoute(
+  routes: readonly IssuerRoute[],
   query: SecretQuery,
   issuer: string | undefined,
   renewalUrl: string | undefined,
@@ -189,7 +194,7 @@ function describeMissingRoute(
   if (issuer === undefined) {
     return `"${secret}" does not record its issuer; record it with ${PROGRAM_NAME} set ${query.service} --issuer <name>`;
   }
-  if (findIssuerRoute(issuer) !== undefined) return undefined;
+  if (findIssuerRoute(routes, issuer) !== undefined) return undefined;
 
   const page = renewalUrl ?? "the issuer's token page";
   return `${issuer} does not have a creation route; create the successor at ${page} under a new label and store it with ${PROGRAM_NAME} capture ${query.service} --label <label>`;

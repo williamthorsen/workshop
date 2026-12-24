@@ -3,6 +3,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 import { type SecretQuery, SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { findIssuerRoute } from '../issuers/findIssuerRoute.ts';
+import type { IssuerRoute } from '../issuers/issuerRoute.ts';
 import { type ApiFailure, matchesTokenValue, type VercelToken, type VercelTokenApi } from '../issuers/vercelTokens.ts';
 import { buildItemTitle } from '../onepassword/buildItemTitle.ts';
 import type { OnePasswordStore, StoredSecret } from '../onepassword/createOnePasswordStore.ts';
@@ -26,6 +27,8 @@ export interface RevokeInput {
   /** The token ID to revoke, or `undefined` to list the pending tokens and change nothing. */
   readonly confirm: string | undefined;
   readonly query: SecretQuery;
+  /** The issuers whose API revokes a token without a person. */
+  readonly routes: readonly IssuerRoute[];
   readonly selection: StoreSelection;
   readonly store: OnePasswordStore;
   readonly withQuery: SecretQuery | undefined;
@@ -44,6 +47,7 @@ export async function revokeSecret({
   browser,
   confirm,
   query,
+  routes,
   selection,
   store,
   withQuery,
@@ -56,7 +60,7 @@ export async function revokeSecret({
   if (typeof checked === 'string') return stop(checked);
   const { behindConsumers, issuer } = checked;
 
-  if (findIssuerRoute(issuer) === undefined) {
+  if (findIssuerRoute(routes, issuer) === undefined) {
     return revokeWithoutApi({ alreadyRevoked, behindConsumers, browser, confirm, issuer, query, store, stored });
   }
   if (alreadyRevoked) {
