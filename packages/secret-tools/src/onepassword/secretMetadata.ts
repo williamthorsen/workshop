@@ -2,9 +2,9 @@ import { isRecord } from '@williamthorsen/toolbelt.objects';
 
 /**
  * Applies metadata to an item's JSON, returning a new item: The expiry and the username replace the values of the
- * category's built-in `expires` and `username` fields, and each other value replaces the field with its label in the
- * `metadata` section, which is added when the item does not have it. Every field and section that the metadata does
- * not name is kept.
+ * category's built-in `expires` and `username` fields, each setting replaces the field with its name in the `settings`
+ * section, and each other value replaces the field with its label in the `metadata` section. A section is added when
+ * the item does not have it. Every field and section that the metadata does not name is kept.
  */
 export function applySecretMetadata(item: Record<string, unknown>, metadata: SecretMetadata): Record<string, unknown> {
   let fields = readFields(item);
@@ -31,15 +31,22 @@ export function applySecretMetadata(item: Record<string, unknown>, metadata: Sec
     const value = metadata[key];
     if (value === undefined) continue;
 
-    fields = upsertField(fields, (field) => isSectionField(field, label), {
+    fields = upsertField(fields, (field) => isSectionField(field, METADATA_SECTION.id, label), {
       section: METADATA_SECTION,
       type,
       label,
       value,
     });
-    if (sections.every((section) => !(isRecord(section) && section['id'] === METADATA_SECTION.id))) {
-      sections = [...sections, METADATA_SECTION];
-    }
+    sections = withSection(sections, METADATA_SECTION);
+  }
+  for (const [name, value] of Object.entries(metadata.settings ?? {})) {
+    fields = upsertField(fields, (field) => isSectionField(field, SETTINGS_SECTION.id, name), {
+      section: SETTINGS_SECTION,
+      type: 'STRING',
+      label: name,
+      value,
+    });
+    sections = withSection(sections, SETTINGS_SECTION);
   }
 
   return sections.length === 0 ? { ...item, fields } : { ...item, fields, sections };
@@ -57,7 +64,7 @@ export function clearSecretMetadata(item: Record<string, unknown>, key: keyof Se
   }
 
   const label = SECTION_FIELDS.find((field) => field.key === key)?.label ?? '';
-  return { ...item, fields: fields.filter((field) => !isSectionField(field, label)) };
+  return { ...item, fields: fields.filter((field) => !isSectionField(field, METADATA_SECTION.id, label)) };
 }
 
 /**
@@ -73,9 +80,11 @@ export function readSecretMetadata(item: Record<string, unknown>): SecretMetadat
   const username = fields.find(isUsernameField)?.['value'];
   if (typeof username === 'string' && username !== '') metadata.username = username;
   for (const { key, label } of SECTION_FIELDS) {
-    const value = fields.find((field) => isSectionField(field, label))?.['value'];
+    const value = fields.find((field) => isSectionField(field, METADATA_SECTION.id, label))?.['value'];
     if (typeof value === 'string' && value !== '') metadata[key] = value;
   }
+  const settings = readSettings(fields);
+  if (settings !== undefined) metadata.settings = settings;
 
   return metadata;
 }
@@ -92,6 +101,8 @@ export interface SecretMetadata {
   /** The address of the secret whose value authenticates the creation of this one's successor. */
   readonly rotatedWith?: string;
   readonly scope?: string;
+  /** The values that the issuer's route needs to reach the issuer, such as an account profile, keyed by name. */
+  readonly settings?: Readonly<Record<string, string>>;
   /** The label by which the issuer identifies the token that holds the current value. */
   readonly tokenLabel?: string;
   /** The value of the category's `username` field, such as the ID of a key whose secret is the credential. */
@@ -106,6 +117,9 @@ const USERNAME_FIELD_ID = 'username';
 
 /** The section that holds every metadata value except the expiry, which the category has a field of its own for. */
 const METADATA_SECTION = { id: 'metadata', label: 'Metadata' } as const;
+
+/** The section that holds the settings of the issuer's route, one field per setting, labelled by its name. */
+const SETTINGS_SECTION = { id: 'settings', label: 'Settings' } as const;
 
 /** The metadata values that live in the `metadata` section, each matched by its label. */
 const SECTION_FIELDS = [
@@ -132,11 +146,11 @@ function isExpiresField(field: Record<string, unknown>): boolean {
   return field['id'] === EXPIRES_FIELD_ID && field['section'] === undefined;
 }
 
-/** Returns whether a field is the one with the label in the `metadata` section. */
-function isSectionField(field: Record<string, unknown>, label: string): boolean {
+/** Returns whether a field is the one with the label in the section whose ID is `sectionId`. */
+function isSectionField(field: Record<string, unknown>, sectionId: string, label: string): boolean {
   const section = field['section'];
 
-  return isRecord(section) && section['id'] === METADATA_SECTION.id && field['label'] === label;
+  return isRecord(section) && section['id'] === sectionId && field['label'] === label;
 }
 
 /** Returns whether a field is the category's built-in username. */
@@ -163,6 +177,20 @@ function readFields(item: Record<string, unknown>): Array<Record<string, unknown
   return Array.isArray(fields) ? fields.filter(isRecord) : [];
 }
 
+/** Reads the non-empty fields of the `settings` section by label, or returns `undefined` when there are none. */
+function readSettings(fields: ReadonlyArray<Record<string, unknown>>): Record<string, string> | undefined {
+  const settings: Record<string, string> = {};
+  for (const field of fields) {
+    const { label, section, value } = field;
+    if (!isRecord(section) || section['id'] !== SETTINGS_SECTION.id) continue;
+    if (typeof label === 'string' && label !== '' && typeof value === 'string' && value !== '') {
+      settings[label] = value;
+    }
+  }
+
+  return Object.keys(settings).length === 0 ? undefined : settings;
+}
+
 /** Replaces the value of the first field that matches, or appends the field when none does. */
 function upsertField(
   fields: ReadonlyArray<Record<string, unknown>>,
@@ -173,6 +201,13 @@ function upsertField(
   if (index === -1) return [...fields, field];
 
   return fields.map((existing, position) => (position === index ? { ...existing, value: field['value'] } : existing));
+}
+
+/** Returns the sections with `section` appended, unless a section with its ID is already among them. */
+function withSection(sections: readonly unknown[], section: { readonly id: string }): readonly unknown[] {
+  return sections.some((existing) => isRecord(existing) && existing['id'] === section.id)
+    ? sections
+    : [...sections, section];
 }
 
 // endregion | Helpers
