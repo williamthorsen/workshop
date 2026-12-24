@@ -1,4 +1,4 @@
-/** Adds an entry to the comma-separated entries that an item records as pending revocation, keeping the earlier ones. */
+/** Adds an entry to the comma-separated entries that an item records as pending revocation, keeping earlier ones. */
 export function addPendingRevocation(recorded: string | undefined, entry: string): string {
   return [...parsePendingRevocation(recorded).filter((existing) => existing !== entry), entry].join(',');
 }
