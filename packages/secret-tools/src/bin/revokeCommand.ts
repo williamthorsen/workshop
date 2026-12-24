@@ -72,8 +72,8 @@ Exit codes:
      close, or the revoke control was still listed after the reload
   2  Usage or validation error, including the browser options or --already-revoked for an issuer with an API, and
      a browser that has no page, or several, that --page selects
-  3  1Password, Vercel, or the browser could not be reached, Vercel did not accept the creating token, or the
-     revoked token could not be removed from the item`,
+  3  1Password, the issuer, or the browser could not be reached, the issuer did not accept the creating token, or
+     the revoked token could not be removed from the item`,
   examples: [
     { command: '{invocation} vercel-deploy-token', description: 'List the tokens pending revocation' },
     {
