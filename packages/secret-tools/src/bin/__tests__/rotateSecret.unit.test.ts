@@ -6,6 +6,7 @@ import type { IssuerRoute, RouteResult } from '../../issuers/issuerRoute.ts';
 import { createOnePasswordStore, type OnePasswordStore } from '../../onepassword/createOnePasswordStore.ts';
 import { applySecretMetadata } from '../../onepassword/secretMetadata.ts';
 import { createFakeItem, createFakeOp, type FakeOp } from '../../onepassword/test-utils/createFakeOp.ts';
+import { createPushRecord } from '../../onepassword/test-utils/createPushRecord.ts';
 import { rotateSecret } from '../rotateSecret.ts';
 import { createHarness } from '../test-utils/createHarness.ts';
 
@@ -118,7 +119,7 @@ function createWorld({
     items: [
       applySecretMetadata(
         createFakeItem({
-          consumers: [{ address: 'github:owner/repo/SES_SECRET' }],
+          consumers: [{ address: 'github:owner/repo/SES_SECRET', record: createPushRecord(OLD) }],
           credential: OLD,
           id: 'id-ses',
           title: 'ses-key',

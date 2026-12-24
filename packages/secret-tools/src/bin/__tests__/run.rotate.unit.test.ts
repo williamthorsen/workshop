@@ -22,6 +22,7 @@ import {
   type FakeOp,
   type FakeOpOptions,
 } from '../../onepassword/test-utils/createFakeOp.ts';
+import { createPushRecord } from '../../onepassword/test-utils/createPushRecord.ts';
 import { run, type RunEffects } from '../run.ts';
 import { createHarness, HARNESS_CONFIG_PATH } from '../test-utils/createHarness.ts';
 
@@ -46,6 +47,8 @@ const TEAM_TOKEN = createFakeVercelToken({
   teamId: 'team_1',
   value: OLD,
 });
+/** The username of the item that `createFakeItem` builds. */
+const FIXTURE_USERNAME = 'probe-user';
 const ADMIN_TOKEN = createFakeVercelToken({ expiresAt: undefined, id: 'tok_admin', value: ADMIN });
 
 describe('rotate', () => {
@@ -363,7 +366,8 @@ function createWorld({
   tokens = [ADMIN_TOKEN, TEAM_TOKEN],
 }: {
   clis?: FakeConsumerClisOptions;
-  consumers?: ReadonlyArray<{ address: string }>;
+  /** Each consumer is current unless it gives its own `record`. */
+  consumers?: ReadonlyArray<{ address: string; record?: string }>;
   metadata?: Partial<Record<keyof SecretMetadata, string | undefined>>;
   op?: FakeOpOptions;
   tokens?: FakeVercelApiOptions['tokens'] & readonly FakeVercelToken[];
@@ -373,7 +377,15 @@ function createWorld({
     ...opOptions,
     items: [
       applySecretMetadata(
-        createFakeItem({ consumers, credential: OLD, id: 'id-deploy', title: 'deploy-token' }),
+        createFakeItem({
+          consumers: consumers.map(({ address, record }) => ({
+            address,
+            record: record ?? recordCurrentPush(address, recorded.username ?? FIXTURE_USERNAME),
+          })),
+          credential: OLD,
+          id: 'id-deploy',
+          title: 'deploy-token',
+        }),
         Object.fromEntries(Object.entries(recorded).filter(([, value]) => value !== undefined)),
       ),
       createFakeItem({ credential: ADMIN, id: 'id-admin', title: 'vercel-admin' }),
@@ -398,6 +410,13 @@ function expectUnchanged(world: World): void {
   expect(world.api.requests.some(({ method }) => method !== 'GET')).toBe(false);
   expect(world.op.calls.some(({ args }) => args[1] === 'edit')).toBe(false);
   expect(world.clis.calls.some(({ args }) => args[0] === 'redeploy' || args[1] === 'add')).toBe(false);
+}
+
+/** Builds the record of a push of the field that `address` receives, or an empty record for an empty field. */
+function recordCurrentPush(address: string, username: string): string {
+  const value = address.endsWith('#username') ? username : OLD;
+
+  return value === '' ? '' : createPushRecord(value);
 }
 
 /** Reads the metadata of the fake vault's item whose title is `title`. */
