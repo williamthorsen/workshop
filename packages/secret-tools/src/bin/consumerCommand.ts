@@ -15,9 +15,10 @@ const { defineCommand } = createCli<RunEffects>();
  */
 export const consumerCommand: Command<RunEffects> = defineCommand({
   summary: "Add or remove a place to which a secret's value is copied",
-  description: `Record a consumer of a secret, a place to which its value is copied, or remove one. \`push\` copies the
-value to every consumer, and \`list\` shows each consumer with its last push and whether it is behind the current
-value. Requires the 1password backend.`,
+  description: `Record a consumer of a secret, a place to which its value is copied, or remove one. A consumer receives
+the item's credential, or its username when the address ends in #username. \`push\` copies each consumer its field,
+and \`list\` shows each consumer with its last push and whether it is behind that field's current value. Requires
+the 1password backend.`,
   epilog: `Actions:
   add     Record the consumer; one already recorded is kept with its last push
   remove  Remove the consumer, exiting 1 if the secret does not have it
@@ -34,6 +35,10 @@ secret that is not stored makes 1. They count against the service account's limi
     {
       command: '{invocation} add npm-token github:williamthorsen/workshop/NPM_TOKEN',
       description: "Record a repository's Actions secret as a consumer",
+    },
+    {
+      command: '{invocation} add ses-key vercel:my-team/web-app/SES_ACCESS_KEY_ID#username',
+      description: "Record a variable that receives the item's username",
     },
     {
       command: '{invocation} remove database-url vercel:my-team/web-app/DATABASE_URL',

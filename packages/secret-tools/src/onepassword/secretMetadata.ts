@@ -1,9 +1,10 @@
 import { isRecord } from '@williamthorsen/toolbelt.objects';
 
 /**
- * Applies metadata to an item's JSON, returning a new item: The expiry replaces the value of the category's built-in
- * `expires` field, and each other value replaces the field with its label in the `metadata` section, which is added
- * when the item does not have it. Every field and section that the metadata does not name is kept.
+ * Applies metadata to an item's JSON, returning a new item: The expiry and the username replace the values of the
+ * category's built-in `expires` and `username` fields, and each other value replaces the field with its label in the
+ * `metadata` section, which is added when the item does not have it. Every field and section that the metadata does
+ * not name is kept.
  */
 export function applySecretMetadata(item: Record<string, unknown>, metadata: SecretMetadata): Record<string, unknown> {
   let fields = readFields(item);
@@ -16,6 +17,14 @@ export function applySecretMetadata(item: Record<string, unknown>, metadata: Sec
       type: 'DATE',
       label: 'expires',
       value: formatExpiryEpoch(metadata.expiresOn),
+    });
+  }
+  if (metadata.username !== undefined) {
+    fields = upsertField(fields, isUsernameField, {
+      id: USERNAME_FIELD_ID,
+      type: 'STRING',
+      label: 'username',
+      value: metadata.username,
     });
   }
   for (const { key, label, type } of SECTION_FIELDS) {
@@ -37,12 +46,12 @@ export function applySecretMetadata(item: Record<string, unknown>, metadata: Sec
 }
 
 /**
- * Removes the field that holds one metadata value from an item's JSON, returning a new item. The expiry is not among
- * the values, since it is the category's own field.
+ * Removes the field that holds one metadata value from an item's JSON, returning a new item. The expiry and the
+ * username are not among the values, since they are the category's own fields.
  */
 export function clearSecretMetadata(
   item: Record<string, unknown>,
-  key: Exclude<keyof SecretMetadata, 'expiresOn'>,
+  key: Exclude<keyof SecretMetadata, 'expiresOn' | 'username'>,
 ): Record<string, unknown> {
   const label = SECTION_FIELDS.find((field) => field.key === key)?.label ?? '';
 
@@ -59,6 +68,8 @@ export function readSecretMetadata(item: Record<string, unknown>): SecretMetadat
 
   const expiresOn = parseExpiryEpoch(fields.find(isExpiresField)?.['value']);
   if (expiresOn !== undefined) metadata.expiresOn = expiresOn;
+  const username = fields.find(isUsernameField)?.['value'];
+  if (typeof username === 'string' && username !== '') metadata.username = username;
   for (const { key, label } of SECTION_FIELDS) {
     const value = fields.find((field) => isSectionField(field, label))?.['value'];
     if (typeof value === 'string' && value !== '') metadata[key] = value;
@@ -81,11 +92,15 @@ export interface SecretMetadata {
   readonly scope?: string;
   /** The label by which the issuer identifies the token that holds the current value. */
   readonly tokenLabel?: string;
+  /** The value of the category's `username` field, such as the ID of a key whose secret is the credential. */
+  readonly username?: string;
 }
 
 // region | Helpers
 
 const EXPIRES_FIELD_ID = 'expires';
+
+const USERNAME_FIELD_ID = 'username';
 
 /** The section that holds every metadata value except the expiry, which the category has a field of its own for. */
 const METADATA_SECTION = { id: 'metadata', label: 'Metadata' } as const;
@@ -120,6 +135,11 @@ function isSectionField(field: Record<string, unknown>, label: string): boolean 
   const section = field['section'];
 
   return isRecord(section) && section['id'] === METADATA_SECTION.id && field['label'] === label;
+}
+
+/** Returns whether a field is the category's built-in username. */
+function isUsernameField(field: Record<string, unknown>): boolean {
+  return field['id'] === USERNAME_FIELD_ID && field['section'] === undefined;
 }
 
 /** Converts a stored epoch, in seconds, to its local `YYYY-MM-DD` date. `op` stores `0` for an unset date. */

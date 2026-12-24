@@ -178,14 +178,15 @@ it never enters an argument vector that any local process could read.
 
 On the 1password backend, a secret stored under a new service and account becomes a new API Credential item,
 and one stored over an existing item replaces the item's credential and keeps its other fields. --expires sets
-the item's own expiry, which the 1Password apps show, and --issuer, --renewal-url, and --scope set fields of its
-Metadata section. --token-label records the label by which the issuer identifies the token, which \`revoke\`
-matches once a later \`capture --label\` replaces it; use it for a token stored before its label was recorded.
-Over an item that records a token label, a value requires --token-label, which is the recorded label when the
-value is unchanged; another label adds the recorded one to the item's \`pending revocation\`, for \`revoke\`,
-and a label that is pending leaves it. Metadata that the command does not name is kept. \`set\` changes metadata
-only together with a value; edit a field in the 1Password app to change it alone. The metadata options require
-the 1password backend.
+the item's own expiry, which the 1Password apps show, --username sets its own username, such as the ID of a key
+whose secret is the value, and --issuer, --renewal-url, and --scope set fields of its Metadata section.
+--token-label records the label by which the issuer identifies the token, which \`revoke\` matches once a later
+\`capture --label\` replaces it; use it for a token stored before its label was recorded. Over an item that
+records a token label, a value requires --token-label, which is the recorded label when the value is unchanged;
+another label adds the recorded one to the item's \`pending revocation\`, for \`revoke\`, and a label that is
+pending leaves it. Metadata that the command does not name is kept. \`set\` changes metadata only together with
+a value; edit a field in the 1Password app to change it alone. The metadata options require the 1password
+backend.
 
 The rest describes the keychain backend. The stored secret is read back and compared before this command
 reports success. Replacing an item that another program created can therefore raise a keychain access prompt,

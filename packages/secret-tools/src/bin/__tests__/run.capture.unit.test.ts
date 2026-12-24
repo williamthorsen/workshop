@@ -56,7 +56,7 @@ describe('capture', () => {
 
   it('stores the metadata on the 1password backend', async () => {
     const { harness, result } = await capture(
-      [...ARGS, '--expires', '2027-01-15', '--issuer', 'Atlassian'],
+      [...ARGS, '--expires', '2027-01-15', '--issuer', 'Atlassian', '--username', 'me@example.com'],
       { shownValue: VALUE },
       { config: ONEPASSWORD_CONFIG },
     );
@@ -64,7 +64,7 @@ describe('capture', () => {
     expect(result.exitCode).toBe(0);
     expect(harness.state.metadataWrites).toStrictEqual([
       {
-        metadata: { expiresOn: '2027-01-15', issuer: 'Atlassian' },
+        metadata: { expiresOn: '2027-01-15', issuer: 'Atlassian', username: 'me@example.com' },
         query: { account: undefined, service: 'atlassian-api-token' },
       },
     ]);

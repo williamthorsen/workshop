@@ -11,12 +11,13 @@ import type { RunEffects } from './run.ts';
 
 const { defineCommand } = createCli<RunEffects>();
 
-/** The `push` command, which copies a secret's value to every consumer that its item records. */
+/** The `push` command, which copies to every consumer that a secret's item records the field that it receives. */
 export const pushCommand: Command<RunEffects> = defineCommand({
-  summary: "Copy a secret's value to every recorded consumer",
-  description: `Copy a secret's value to each of its consumers in turn, print one line per consumer with its outcome, and
-record each successful push, so that \`list\` no longer shows that consumer as behind. A consumer that fails does
-not stop the others. The value is never printed. Requires the 1password backend.`,
+  summary: 'Copy a secret to every recorded consumer',
+  description: `Copy a secret's value to each of its consumers in turn, or the item's username to a consumer whose
+address ends in #username, print one line per consumer with its outcome, and record each successful push, so that
+\`list\` no longer shows that consumer as behind. A consumer that fails, such as a #username consumer of an item
+without a username, does not stop the others. The value is never printed. Requires the 1password backend.`,
   epilog: `Consumers:
 ${formatConsumerForms('  ')}
 
@@ -63,8 +64,8 @@ Exit codes:
       const dryRun = flags.dryRun;
       const result = context
         .openOnePasswordStore(selection.vault)
-        .pushToConsumers(query, (value, addresses) =>
-          addresses.map((address) =>
+        .pushToConsumers(query, (consumers) =>
+          consumers.map(({ address, value }) =>
             pushToConsumer(address, value, { dryRun, now: context.now, runCli: context.runConsumerCli }),
           ),
         );

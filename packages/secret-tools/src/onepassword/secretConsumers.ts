@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 import { isRecord } from '@williamthorsen/toolbelt.objects';
 
+import { type ConsumerField, selectConsumerValue } from '../consumers/parseConsumerAddress.ts';
+
 /**
  * Adds a consumer to an item's JSON, returning a new item: The consumer becomes a field of the `consumers` section,
  * labelled with its address and without a push record, and the section is added when the item does not have it. An
@@ -20,6 +22,22 @@ export function addConsumerField(item: Record<string, unknown>, address: string)
     fields: [...fields, { section: CONSUMERS_SECTION, type: 'STRING', label: address, value: '' }],
     sections: hasSection ? sections : [...sections, CONSUMERS_SECTION],
   };
+}
+
+/** A consumer of a secret, as `listSecrets` reports it. */
+export interface ConsumerState {
+  /** The field's label, which `thor-secret` writes as the consumer's address. */
+  readonly address: string;
+  /** Whether the consumer was never pushed, or was last pushed a value other than the current one. */
+  readonly behind: boolean;
+  /** The time of the last push, as `YYYY-MM-DDTHH:MM:SSZ`, or `null` when the consumer was never pushed. */
+  readonly pushedAt: string | null;
+}
+
+/** A consumer with the value of the field that it receives, `undefined` when that field is empty. */
+export interface ConsumerValue {
+  readonly address: string;
+  readonly value: string | undefined;
 }
 
 /** Returns the fingerprint of a value that a push record stores: the first 16 hex characters of its SHA-256. */
@@ -69,6 +87,33 @@ export function readConsumers(item: Record<string, unknown>): RecordedConsumer[]
       address: typeof field['label'] === 'string' ? field['label'] : '',
       record: parsePushRecord(field['value']),
     }));
+}
+
+/**
+ * Reads an item's consumers with whether each is behind the current value of the field that it receives, by the
+ * fingerprint of its last push. A consumer whose field is empty is behind, since there is not a value to compare.
+ */
+export function readConsumerStates(
+  item: Record<string, unknown>,
+  values: Readonly<Record<ConsumerField, string | undefined>>,
+): ConsumerState[] {
+  return readConsumers(item).map(({ address, record }) => {
+    const current = selectConsumerValue(address, values);
+
+    return {
+      address,
+      behind: record === undefined || current === undefined || record.fingerprint !== fingerprintValue(current),
+      pushedAt: record?.pushedAt ?? null,
+    };
+  });
+}
+
+/** Reads an item's consumers, in the item's order, each with the value of the field that it receives. */
+export function readConsumerValues(
+  item: Record<string, unknown>,
+  values: Readonly<Record<ConsumerField, string | undefined>>,
+): ConsumerValue[] {
+  return readConsumers(item).map(({ address }) => ({ address, value: selectConsumerValue(address, values) }));
 }
 
 /** A consumer as an item records it, with its push record, which is `undefined` when it was never pushed. */

@@ -13,9 +13,10 @@ import {
 /**
  * Copies a value to the consumer at `address`, or under `dryRun` runs only the reads that precede the write. Every
  * failure of the consumer is returned as an outcome, so that the caller goes on to the next consumer, and the value
- * reaches `gh` or `vercel` on stdin alone and never appears in an outcome.
+ * reaches `gh` or `vercel` on stdin alone and never appears in an outcome. An `undefined` value, which a `#username`
+ * consumer of an item without a username receives, fails before any read.
  */
-export function pushToConsumer(address: string, value: string, options: PushOptions): ConsumerPushOutcome {
+export function pushToConsumer(address: string, value: string | undefined, options: PushOptions): ConsumerPushOutcome {
   let consumer: ConsumerAddress;
   try {
     consumer = parseConsumerAddress(address);
@@ -25,6 +26,7 @@ export function pushToConsumer(address: string, value: string, options: PushOpti
     const forms = CONSUMER_TYPES.map(({ form }) => form).join(' or ');
     return { address, status: 'failed', detail: `not a consumer address; a consumer is addressed as ${forms}` };
   }
+  if (value === undefined) return { address, status: 'failed', detail: `the item does not have a ${consumer.field}` };
 
   const problem =
     consumer.type === 'github' ? pushToGithub(consumer, value, options) : pushToVercel(consumer, value, options);

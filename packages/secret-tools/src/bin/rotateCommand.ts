@@ -13,10 +13,11 @@ const { defineCommand } = createCli<RunEffects>();
 /** The `rotate` command, which replaces a secret with a successor that its issuer's API creates. */
 export const rotateCommand: Command<RunEffects> = defineCommand({
   summary: "Replace a secret with a successor that its issuer's API creates",
-  description: `Create the successor of a stored token through its issuer's API, store it with its expiry, push it to
-every consumer, and redeploy each Vercel project that consumes it, so that the new value takes effect. The old
-token is left valid, and its ID is added to the IDs that the item records as pending revocation, for
-\`${PROGRAM_NAME} revoke --confirm <id>\` to revoke once the developer confirms. Requires the 1password backend.`,
+  description: `Create the successor of a stored token through its issuer's API, store it with its expiry, push each
+consumer its field, the new token or, for a #username consumer, the item's username, and redeploy each Vercel
+project that consumes it, so that the new value takes effect. The old token is left valid, and its ID is added to
+the IDs that the item records as pending revocation, for \`${PROGRAM_NAME} revoke --confirm <id>\` to revoke once
+the developer confirms. Requires the 1password backend.`,
   epilog: `Issuers:
   Vercel  The secret's issuer metadata names Vercel. The successor takes the old token's name, scope (the
           account, a team, or one project), and lifetime, counted from now; a scope that it cannot copy is

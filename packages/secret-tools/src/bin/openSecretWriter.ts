@@ -36,7 +36,7 @@ export function openSecretWriter(
   if (selection.backend !== '1password') {
     if (Object.keys(metadata).length > 0 || label !== undefined) {
       throw new UsageError(
-        '--expires, --issuer, --label, --renewal-url, --scope, and --token-label require the 1password backend. Select it with --backend 1password or in the config.',
+        '--expires, --issuer, --label, --renewal-url, --scope, --token-label, and --username require the 1password backend. Select it with --backend 1password or in the config.',
       );
     }
     const store = effects.createStore(selection);

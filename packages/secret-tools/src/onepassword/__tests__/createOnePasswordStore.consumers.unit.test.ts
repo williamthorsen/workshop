@@ -2,7 +2,7 @@ import { SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { createOnePasswordStore } from '../createOnePasswordStore.ts';
-import { fingerprintValue, formatPushRecord } from '../secretConsumers.ts';
+import { type ConsumerValue, fingerprintValue, formatPushRecord } from '../secretConsumers.ts';
 import {
   createFakeItem,
   createFakeOp,
@@ -16,6 +16,9 @@ const QUERY = { account: 'me', service: 'token' };
 const TITLE = 'token:me';
 const GITHUB = 'github:owner/repo/TOKEN';
 const VERCEL = 'vercel:team/project/TOKEN';
+const USERNAME_CONSUMER = 'vercel:team/project/TOKEN_ID#username';
+/** The value of the `username` field in the recorded items of the fixtures. */
+const FIXTURE_USERNAME = 'probe-user';
 const RECORD = '2026-12-23T12:00:00Z sha256:0123456789abcdef';
 const CONSUMERS_SECTION = { id: 'consumers', label: 'Consumers' };
 const DUPLICATE_MESSAGE =
@@ -134,13 +137,13 @@ describe('the consumers of createOnePasswordStore', () => {
   });
 
   describe('pushToConsumers', () => {
-    it('passes the value and the addresses in order, then records each pushed consumer for list', () => {
+    it('passes the consumers in order with the value, then records each pushed consumer for list', () => {
       const consumers = [{ address: GITHUB }, { address: VERCEL }, { address: 'vercel:team/other/TOKEN' }];
       const { op, store } = createStore({ items: [present(TITLE, SECRET, consumers)] });
-      const received: Array<{ addresses: readonly string[]; value: string }> = [];
+      const received: Array<readonly ConsumerValue[]> = [];
 
-      const result = store.pushToConsumers(QUERY, (value, addresses) => {
-        received.push({ addresses, value });
+      const result = store.pushToConsumers(QUERY, (pushed) => {
+        received.push(pushed);
         return [
           { address: GITHUB, pushedAt: '2026-12-23T15:00:00Z', status: 'pushed' },
           { address: VERCEL, detail: 'HTTP 403', status: 'failed' },
@@ -148,7 +151,13 @@ describe('the consumers of createOnePasswordStore', () => {
         ];
       });
 
-      expect(received).toStrictEqual([{ addresses: [GITHUB, VERCEL, 'vercel:team/other/TOKEN'], value: SECRET }]);
+      expect(received).toStrictEqual([
+        [
+          { address: GITHUB, value: SECRET },
+          { address: VERCEL, value: SECRET },
+          { address: 'vercel:team/other/TOKEN', value: SECRET },
+        ],
+      ]);
       expect(result).toMatchObject({ recordFailure: undefined });
       expect(store.listSecrets()[0]?.consumers).toStrictEqual([
         { address: GITHUB, behind: false, pushedAt: '2026-12-23T15:00:00Z' },
@@ -156,6 +165,48 @@ describe('the consumers of createOnePasswordStore', () => {
         { address: 'vercel:team/other/TOKEN', behind: false, pushedAt: '2026-12-23T15:00:01Z' },
       ]);
       expect(op.items[0]).toMatchObject({ tags: ['probe-tag'] });
+    });
+
+    it("passes a #username consumer the item's username and compares its record with that field", () => {
+      const consumers = [{ address: USERNAME_CONSUMER }, { address: VERCEL }];
+      const { store } = createStore({ items: [present(TITLE, SECRET, consumers)] });
+      const received: Array<readonly ConsumerValue[]> = [];
+
+      store.pushToConsumers(QUERY, (pushed) => {
+        received.push(pushed);
+        return pushed.map(({ address }) => ({ address, pushedAt: '2026-12-23T15:00:00Z', status: 'pushed' }));
+      });
+
+      expect(received).toStrictEqual([
+        [
+          { address: USERNAME_CONSUMER, value: FIXTURE_USERNAME },
+          { address: VERCEL, value: SECRET },
+        ],
+      ]);
+      expect(store.listSecrets()[0]?.consumers.map(({ behind }) => behind)).toStrictEqual([false, false]);
+
+      store.setSecret(QUERY, SECRET, { username: 'AKIANEW' });
+
+      expect(store.listSecrets()[0]?.consumers.map(({ behind }) => behind)).toStrictEqual([true, false]);
+    });
+
+    it('passes a #username consumer of an item without a username an undefined value and lists it as behind', () => {
+      const item = present(TITLE, SECRET, [{ address: USERNAME_CONSUMER, record: RECORD }]);
+      const fields = readFixtureFields(item).map((field) =>
+        field['id'] === 'username' ? { ...field, value: '' } : field,
+      );
+      const { store } = createStore({ items: [{ ...item, fields }] });
+      const received: Array<readonly ConsumerValue[]> = [];
+
+      store.pushToConsumers(QUERY, (pushed) => {
+        received.push(pushed);
+        return [];
+      });
+
+      expect(received).toStrictEqual([[{ address: USERNAME_CONSUMER, value: undefined }]]);
+      expect(store.listSecrets()[0]?.consumers).toStrictEqual([
+        { address: USERNAME_CONSUMER, behind: true, pushedAt: '2026-12-23T12:00:00Z' },
+      ]);
     });
 
     it('reads the item again before the edit, keeping a change made during the push', () => {

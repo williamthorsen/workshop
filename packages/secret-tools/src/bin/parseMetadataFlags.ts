@@ -3,9 +3,9 @@ import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 import type { SecretMetadata } from '../onepassword/secretMetadata.ts';
 
 /**
- * Validates the metadata options of `set`, returning the metadata that they name, or `undefined` when none is given.
- * An empty value, an expiry that is not a real `YYYY-MM-DD` date, and a renewal URL that is not an absolute `http` or
- * `https` URL are usage errors.
+ * Validates the metadata options of `set` and `capture`, returning the metadata that they name, or `undefined` when
+ * none is given. An empty value, an expiry that is not a real `YYYY-MM-DD` date, and a renewal URL that is not an
+ * absolute `http` or `https` URL are usage errors.
  */
 export function parseMetadataFlags(flags: MetadataFlagValues): SecretMetadata | undefined {
   const metadata: { -readonly [Key in keyof SecretMetadata]: SecretMetadata[Key] } = {};
@@ -16,6 +16,7 @@ export function parseMetadataFlags(flags: MetadataFlagValues): SecretMetadata | 
     metadata.renewalUrl = parseRenewalUrl(requireValue('--renewal-url', flags.renewalUrl));
   }
   if (flags.scope !== undefined) metadata.scope = requireValue('--scope', flags.scope);
+  if (flags.username !== undefined) metadata.username = requireValue('--username', flags.username);
   if (flags.tokenLabel !== undefined) metadata.tokenLabel = parseTokenLabel('--token-label', flags.tokenLabel);
 
   return Object.keys(metadata).length === 0 ? undefined : metadata;
@@ -54,6 +55,11 @@ export const METADATA_FLAGS = {
     description: 'Record what the secret grants access to (1password backend only)',
     valueHint: 'text',
   },
+  username: {
+    type: 'string',
+    description: "Record the item's username, such as a key's ID (1password backend only)",
+    valueHint: 'value',
+  },
 } as const;
 
 /** The parsed values of the metadata options. */
@@ -64,6 +70,7 @@ export interface MetadataFlagValues {
   readonly scope: string | undefined;
   /** Set only by `set`, whose `--token-label` is not among the shared options. */
   readonly tokenLabel?: string | undefined;
+  readonly username: string | undefined;
 }
 
 // region | Helpers

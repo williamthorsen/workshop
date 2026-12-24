@@ -1,3 +1,4 @@
+import { isRecord } from '@williamthorsen/toolbelt.objects';
 import { describe, expect, it } from 'vitest';
 
 import type { UserConfigResult } from '../../config/readUserConfig.ts';
@@ -24,6 +25,9 @@ const ONEPASSWORD_CONFIG: UserConfigResult = {
 const SECRET = 'SENTINEL-7f3a';
 const GITHUB = 'github:owner/repo/TOKEN';
 const VERCEL = 'vercel:team/project/TOKEN';
+const KEY_ID = 'vercel:team/project/TOKEN_ID#username';
+/** The value of the `username` field in the recorded items of the fixtures. */
+const FIXTURE_USERNAME = 'probe-user';
 const NOW = new Date('2026-12-23T15:00:00Z');
 
 describe('push', () => {
@@ -65,6 +69,46 @@ describe('push', () => {
     expect(listed.stdout).toMatch(
       /"address": "vercel:team\/project\/TOKEN",\s*"pushedAt": "2026-12-23T15:00:00Z",\s*"behind": false/,
     );
+  });
+
+  it("pushes a #username consumer the item's username and lists it as behind once the username changes", async () => {
+    const world = createWorld({ consumers: [{ address: VERCEL }, { address: KEY_ID }], stdin: SECRET });
+
+    const result = await run(['push', 'token', '--account', 'me'], world.effects);
+
+    expect(result.exitCode).toBe(0);
+    const writes = world.clis.calls.filter(({ args }) => args[1] === 'add');
+    expect(writes.map(({ args, stdin }) => [args[2], stdin])).toStrictEqual([
+      ['TOKEN', SECRET],
+      ['TOKEN_ID', FIXTURE_USERNAME],
+    ]);
+    expect((await run(['list', '--json'], world.effects)).stdout).not.toContain('"behind": true');
+
+    await run(['set', 'token', '--account', 'me', '--username', 'AKIANEW'], world.effects);
+
+    const listed = await run(['list', '--json'], world.effects);
+    expect(listed.stdout).toMatch(/"address": "vercel:team\/project\/TOKEN",\s*"pushedAt": "[^"]+",\s*"behind": false/);
+    expect(listed.stdout).toMatch(
+      /"address": "vercel:team\/project\/TOKEN_ID#username",\s*"pushedAt": "[^"]+",\s*"behind": true/,
+    );
+  });
+
+  it('fails a #username consumer of an item without a username alone, and exits 1', async () => {
+    const world = createWorld({ consumers: [{ address: KEY_ID }, { address: GITHUB }], username: '' });
+
+    const result = await run(['push', 'token', '--account', 'me'], world.effects);
+
+    expect(result).toStrictEqual({
+      exitCode: 1,
+      stderr: '',
+      stdout: [
+        `failed ${KEY_ID}: the item does not have a username`,
+        `pushed ${GITHUB}`,
+        'pushed 1 of 2 consumers of token:me; 1 failed',
+        '',
+      ].join('\n'),
+    });
+    expect(world.clis.calls.map(({ program }) => program)).toStrictEqual(['gh']);
   });
 
   it('prints the result as JSON under --json', async () => {
@@ -192,17 +236,34 @@ function createWorld({
   clis: clisOptions = {},
   consumers = [{ address: GITHUB }, { address: VERCEL }],
   op: opOptions = {},
+  stdin,
+  username,
 }: {
   clis?: FakeConsumerClisOptions;
   consumers?: ReadonlyArray<{ address: string }>;
   op?: FakeOpOptions;
+  /** What `set` reads as the value. */
+  stdin?: string;
+  /** Replaces the value of the fixture's `username` field. */
+  username?: string;
 } = {}): { clis: FakeConsumerClis; effects: RunEffects; op: FakeOp } {
+  const item = createFakeItem({ consumers, credential: SECRET, id: 'id-token', title: 'token:me' });
+  const fields = Array.isArray(item['fields']) ? item['fields'] : [];
   const op = createFakeOp({
     ...opOptions,
-    items: [createFakeItem({ consumers, credential: SECRET, id: 'id-token', title: 'token:me' })],
+    items: [
+      username === undefined
+        ? item
+        : {
+            ...item,
+            fields: fields.map((field: unknown) =>
+              isRecord(field) && field['id'] === 'username' ? { ...field, value: username } : field,
+            ),
+          },
+    ],
   });
   const clis = createFakeConsumerClis(clisOptions);
-  const harness = createHarness({ config: ONEPASSWORD_CONFIG, now: NOW });
+  const harness = createHarness({ config: ONEPASSWORD_CONFIG, now: NOW, ...(stdin !== undefined && { stdin }) });
   const effects: RunEffects = {
     ...harness.effects,
     openOnePasswordStore: (vault) =>
