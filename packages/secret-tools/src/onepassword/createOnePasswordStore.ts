@@ -10,6 +10,7 @@ import {
 import type { ConsumerPushOutcome } from '../consumers/pushToConsumer.ts';
 import { buildItemTitle } from './buildItemTitle.ts';
 import { describeOpFailure } from './describeOpFailure.ts';
+import { parsePendingRevocation } from './pendingRevocation.ts';
 import type { OpResult, RunOp } from './runOp.ts';
 import {
   addConsumerField,
@@ -18,7 +19,6 @@ import {
   removeConsumerField,
   setPushRecord,
 } from './secretConsumers.ts';
-import { parsePendingRevocation } from './pendingRevocation.ts';
 import { applySecretMetadata, clearSecretMetadata, readSecretMetadata, type SecretMetadata } from './secretMetadata.ts';
 import { TOKEN_ENV_VARIABLE } from './service-account-token.ts';
 
