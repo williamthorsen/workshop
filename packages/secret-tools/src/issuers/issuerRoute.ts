@@ -23,7 +23,10 @@ export interface IssuerRoute {
   describePending(entries: readonly string[], context: RouteContext): Promise<RouteResult<PendingEntry[]>>;
   /** Makes every read and check that precedes a creation, without writing anything. */
   plan(context: RouteContext): Promise<RouteResult<{ readonly pendingEntry: string }>>;
-  /** Proves that a value works, after it is stored and before any consumer receives it. */
+  /**
+   * Proves that a value works, after it is stored and before a rotation pushes it; a resume proves the stored value,
+   * which some consumers may already have received.
+   */
   prove?(credential: Credential, context: RouteContext): Promise<RouteResult<undefined>>;
   /**
    * Revokes one entry pending revocation, returning `gone` for one that the issuer no longer lists. It refuses the
