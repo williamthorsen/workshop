@@ -185,9 +185,7 @@ function failRoute(report: RevokeDraft, { creatingSecretHint }: IssuerRoute, fai
     reason: hinted ? `${failure.reason}; name ${creatingSecretHint} with --with <service>[:<account>]` : failure.reason,
     step: failure.step,
   };
-  const backend = failure.kind === 'unauthorized' || failure.kind === 'unavailable' || failure.kind === 'unreachable';
-
-  return { exitCode: backend ? EXIT_BACKEND : EXIT_NO_RESULT, kind: 'reported', report };
+  return { exitCode: failure.kind === 'backend' ? EXIT_BACKEND : EXIT_NO_RESULT, kind: 'reported', report };
 }
 
 /**

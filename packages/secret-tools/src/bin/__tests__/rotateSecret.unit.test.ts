@@ -195,7 +195,7 @@ function readItem(store: OnePasswordStore) {
 
 /** Builds a failed step whose reason the issuer gave. */
 function refuse(step: string, reason: string): RouteResult<undefined> {
-  return { failure: { kind: 'refusal', reason, step }, ok: false };
+  return { failure: { kind: 'failed', reason, step }, ok: false };
 }
 
 // endregion | Helpers

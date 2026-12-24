@@ -87,7 +87,7 @@ export function createVercelRoute({ api }: { readonly api: VercelTokenApi }): Is
       if (matchesTokenValue(target, stored.value)) {
         return {
           failure: {
-            kind: 'refusal',
+            kind: 'failed',
             reason: `token ${entry} matches the current value of "${secret}"`,
             step: 'check-token',
           },
@@ -108,6 +108,11 @@ export function createVercelRoute({ api }: { readonly api: VercelTokenApi }): Is
 /** Builds what `planSuccessorToken` and `createSuccessorToken` take from a route's context. */
 function buildSuccessorInput(api: VercelTokenApi, { creatingValue, effects, stored }: RouteContext): SuccessorInput {
   return { api, creatingToken: creatingValue, now: effects.now, oldValue: stored.value };
+}
+
+/** Classifies a call's failure: whether Vercel could not serve the request or did not accept the creating token. */
+function classifyKind(kind: ApiFailure['kind']): RouteFailure['kind'] {
+  return kind === 'unauthorized' || kind === 'unavailable' || kind === 'unreachable' ? 'backend' : 'failed';
 }
 
 /** Describes one pending entry from the token that Vercel lists under its ID, or as gone when Vercel lists none. */
@@ -134,7 +139,7 @@ function formatDate(time: number): string {
 /** Builds a route failure from a call's failure, which a Full Account creating secret may avoid when unauthorized. */
 function fromApiFailure(step: string, failure: ApiFailure): RouteFailure {
   return {
-    kind: failure.kind,
+    kind: classifyKind(failure.kind),
     reason: failure.detail,
     step,
     ...(failure.kind === 'unauthorized' && { needsCreatingSecret: true }),
@@ -143,7 +148,12 @@ function fromApiFailure(step: string, failure: ApiFailure): RouteFailure {
 
 /** Builds a route failure from a successor's failure, which a Full Account creating secret avoids at its check. */
 function fromSuccessorFailure({ kind, reason, step }: SuccessorFailure): RouteFailure {
-  return { kind, reason, step, ...(step === 'check-creating-token' && { needsCreatingSecret: true }) };
+  return {
+    kind: kind === 'refusal' ? 'failed' : classifyKind(kind),
+    reason,
+    step,
+    ...(step === 'check-creating-token' && { needsCreatingSecret: true }),
+  };
 }
 
 // endregion | Helpers

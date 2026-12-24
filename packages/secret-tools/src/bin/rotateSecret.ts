@@ -245,9 +245,7 @@ function describeRouteFailure(
 
 /** Returns the exit code for a failure of a route: 3 when the issuer cannot serve the request, else 1. */
 function exitCodeFor(failure: RouteFailure): number {
-  return failure.kind === 'unauthorized' || failure.kind === 'unavailable' || failure.kind === 'unreachable'
-    ? EXIT_BACKEND
-    : EXIT_NO_RESULT;
+  return failure.kind === 'backend' ? EXIT_BACKEND : EXIT_NO_RESULT;
 }
 
 /** Records the step at which the rotation stopped and returns the report with the exit code. */
@@ -407,7 +405,7 @@ async function undoUnprovedSuccessor({
     restoreFailure = describeError(error);
   }
   if (restoreFailure !== undefined) {
-    const held = `the previous value could not be restored (${restoreFailure}), so "${report.secret}" holds the new token ${successor.id}, which was not deleted; no consumer has it and the old value is still valid, so store the old value with ${PROGRAM_NAME} set`;
+    const held = `the previous value could not be restored (${restoreFailure}), so "${report.secret}" holds the new token ${successor.id}, which was not deleted; no consumer has it and the old value is still valid, so restore the old value from the item's history in 1Password`;
     return failAt(report, failure.step, `${reason}; ${held}`, EXIT_BACKEND);
   }
   report.stored = false;

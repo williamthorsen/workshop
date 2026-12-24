@@ -17,6 +17,7 @@ export interface IssuerRoute {
   readonly name: string;
   /** Creates the successor of the stored value, and may run `plan` first. */
   create(context: RouteContext): Promise<RouteResult<Successor>>;
+  /** Deletes a successor that a failed store or proof leaves unused, which no consumer has received. */
   deleteSuccessor(successor: Successor, context: RouteContext): Promise<RouteResult<undefined>>;
   /** Describes each entry that the item records as pending revocation, as the issuer reports it. */
   describePending(entries: readonly string[], context: RouteContext): Promise<RouteResult<PendingEntry[]>>;
@@ -56,7 +57,11 @@ export interface RouteContext {
 
 /** The step at which a route stopped, why, and whether the issuer refused or could not be used. */
 export interface RouteFailure {
-  readonly kind: 'failed' | 'refusal' | 'refused' | 'unauthorized' | 'unavailable' | 'unreachable';
+  /**
+   * `backend` when the issuer could not be reached, could not serve the request, or did not accept the creating
+   * secret, which exits 3; `failed` for any other stop, such as a refusal or an unexpected answer, which exits 1.
+   */
+  readonly kind: 'backend' | 'failed';
   /** Whether a creating secret named with `--with` would avoid the failure. */
   readonly needsCreatingSecret?: boolean;
   readonly reason: string;
