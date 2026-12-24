@@ -1,3 +1,5 @@
+import type { PendingEntry } from '../issuers/issuerRoute.ts';
+
 /** Renders a revocation as one JSON document, with `null` for each value that the revocation did not reach. */
 export function renderRevokeJson(report: RevokeReport): string {
   const document = {
@@ -31,17 +33,10 @@ export function renderRevokeText(report: RevokeReport): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** One token that the item records as pending revocation, as the issuer reports it. */
-export interface RevokeEntry {
-  /** The token's creation date, `YYYY-MM-DD`, or `null` when the issuer does not list it. */
-  readonly createdOn: string | null;
-  readonly expiresOn: string | null;
-  readonly id: string;
-  /** The date of the token's last use, or `null` when it was not used or the issuer does not list it. */
-  readonly lastUsedOn: string | null;
-  readonly name: string | null;
+/** One token that the item records as pending revocation, as the issuer reports it, or as this run revoked it. */
+export interface RevokeEntry extends Omit<PendingEntry, 'status'> {
   /** `gone` when the issuer no longer lists the token, `revoked` once this run revoked it. */
-  readonly status: 'gone' | 'pending' | 'revoked';
+  readonly status: PendingEntry['status'] | 'revoked';
 }
 
 /** What a revocation found and did, as the renderers read it. A token's value is not part of it. */

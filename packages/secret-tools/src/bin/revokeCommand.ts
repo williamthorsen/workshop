@@ -1,7 +1,6 @@
 import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { createIssuerRoutes } from '../issuers/createIssuerRoutes.ts';
-import { createVercelTokenApi } from '../issuers/vercelTokens.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { DEFAULT_TIMEOUT_SECONDS, parseEndpoint, parseTimeout, requireOption } from './parseBrowserFlags.ts';
 import { renderRevokeJson, renderRevokeText } from './renderRevokeResult.ts';
@@ -152,7 +151,7 @@ Exit codes:
       const query = buildQuery(operands.service, flags.account, selection);
       const withQuery = flags.with === undefined ? undefined : parseSecretAddress(flags.with, selection);
       const outcome = await revokeSecret({
-        api: createVercelTokenApi({ baseUrl: context.vercelApiUrl, fetch: context.fetch }),
+        effects: context,
         routes: createIssuerRoutes({ fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
         ...(browser !== undefined && { browser }),
         ...(flags.alreadyRevoked && { alreadyRevoked: true }),
