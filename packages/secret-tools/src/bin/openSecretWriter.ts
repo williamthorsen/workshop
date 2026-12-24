@@ -13,8 +13,8 @@ import type { RunEffects } from './run.ts';
  * over it. Every refusal that the options decide, such as metadata on the keychain backend, happens here, so that a
  * caller opens the writer before it reads a secret from anywhere. On the 1password backend, the writer's probe reads
  * the item's metadata and refuses a value that does not name its token's label when the item records one, so that a
- * recorded label always belongs to the current value. With `capture`'s `--label`, the probe also refuses the recorded
- * label, and the write adds the recorded label to the entries pending revocation.
+ * recorded label always belongs to the current value. A write that names another label adds the recorded one to the
+ * entries pending revocation, and `capture`'s probe refuses the recorded label, since `capture` stores a new token.
  */
 export function openSecretWriter(
   service: string,
@@ -72,10 +72,10 @@ export function openSecretWriter(
     secret,
     write: (value) => {
       const { pendingRevocation, tokenLabel: oldLabel } = recorded;
-      const queued = label !== undefined && oldLabel !== undefined;
+      const queued = newLabel !== undefined && oldLabel !== undefined && newLabel !== oldLabel;
       store.setSecret(query, value, {
         ...metadata,
-        ...(label !== undefined && { tokenLabel: label }),
+        ...(newLabel !== undefined && { tokenLabel: newLabel }),
         ...(queued && { pendingRevocation: addPendingRevocation(pendingRevocation, oldLabel) }),
       });
     },

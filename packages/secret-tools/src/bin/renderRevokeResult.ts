@@ -111,7 +111,13 @@ function describeEntry({ createdOn, expiresOn, id, lastUsedOn, name, status }: R
 
 /** Describes one pending label of an issuer without an API, whose page the listing does not read. */
 function describeLabelEntry({ id, status }: RevokeEntry): string {
-  return `token ${id}  ${status === 'revoked' ? 'revoked' : 'pending revocation in the browser'}`;
+  const state = {
+    gone: 'no longer listed by the issuer',
+    pending: 'pending revocation in the browser',
+    revoked: 'revoked',
+  } as const satisfies Record<RevokeEntry['status'], string>;
+
+  return `token ${id}  ${state[status]}`;
 }
 
 // endregion | Helpers

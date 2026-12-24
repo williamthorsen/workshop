@@ -128,7 +128,18 @@ describe('set with metadata', () => {
       expect(harness.secrets.get(KEY)).toBe('old');
     });
 
-    it('stores a value that names its label, without adding anything pending revocation', async () => {
+    it('adds the recorded label to the entries pending revocation when the value names another label', async () => {
+      const harness = createHarness({ ...LABELLED, config: ONEPASSWORD_CONFIG, stdin: 'new' });
+
+      const result = await run(['set', 'token', '--token-label', 'deploy 2026-12'], harness.effects);
+
+      expect(result.exitCode).toBe(0);
+      expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([
+        { pendingRevocation: 'deploy 2026-06', tokenLabel: 'deploy 2026-12' },
+      ]);
+    });
+
+    it('stores a value that names the recorded label, without adding anything pending revocation', async () => {
       const harness = createHarness({ ...LABELLED, config: ONEPASSWORD_CONFIG, stdin: 'old' });
 
       const result = await run(['set', 'token', '--token-label', 'deploy 2026-06', '--scope', 'all'], harness.effects);

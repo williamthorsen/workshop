@@ -368,7 +368,7 @@ describe('revoke in the browser', () => {
       exitCode: 0,
       stderr: '',
       stdout: [
-        'token old 2026-06  pending revocation in the browser',
+        'token old 2026-06  no longer listed by the issuer',
         'token old 2026-06 is no longer listed; removed it from the tokens pending revocation on deploy-token',
         '',
       ].join('\n'),
