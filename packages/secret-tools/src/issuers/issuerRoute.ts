@@ -13,6 +13,8 @@ export interface Credential {
 export interface IssuerRoute {
   /** The wording of the `--with` hint for a failure that a better creating secret would fix. */
   readonly creatingSecretHint?: string;
+  /** The steps that create an item's first value, for an issuer whose route can create one without a stored value. */
+  readonly firstIssue?: FirstIssueSteps;
   /** The issuer's name, which a secret's `issuer` metadata names. */
   readonly name: string;
   /** Creates the successor of the stored value, and may run `plan` first. */
@@ -33,6 +35,38 @@ export interface IssuerRoute {
    * entry that holds the stored value.
    */
   revoke(entry: string, context: RouteContext): Promise<RouteResult<'gone' | 'revoked'>>;
+}
+
+/** The steps that create an item's first value, before the item exists. */
+export interface FirstIssueSteps {
+  /** Makes every check of `plan`, then creates the first value. */
+  issue(context: IssueContext): Promise<RouteResult<IssuedValue>>;
+  /** Makes every read and check that precedes the creation of a first value, without writing anything. */
+  plan(context: IssueContext): Promise<RouteResult<IssuePlan>>;
+}
+
+/** What a first-issue step receives, since the item that a `RouteContext` describes does not exist yet. */
+export interface IssueContext {
+  readonly effects: { readonly now: () => Date; readonly sleep: (ms: number) => Promise<void> };
+  /** The title of the item to create. */
+  readonly secret: string;
+  /** The settings to record in the item's Settings section. */
+  readonly settings: Readonly<Record<string, string>>;
+}
+
+/** A first value that a route created, with the entries that the new item records as pending revocation. */
+export interface IssuedValue extends IssuePlan {
+  /** The expiry date, `YYYY-MM-DD`, or `undefined` for a value that does not expire. */
+  readonly expiresOn?: string;
+  /** The issuer's ID of the value, which `deleteSuccessor` deletes. */
+  readonly id: string;
+  readonly username?: string;
+  readonly value: string;
+}
+
+/** What a first issue would record: the issuer's IDs of the values that the first value is to replace. */
+export interface IssuePlan {
+  readonly pendingEntries: readonly string[];
 }
 
 /** One entry pending revocation as the issuer reports it, with `null` for what the issuer does not list. */

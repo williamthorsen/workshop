@@ -11,6 +11,7 @@ export interface Credential {
 
 /** An issuer whose API creates, proves, deletes, and revokes a secret's values without a person. */
 export interface IssuerRoute {
+  readonly firstIssue: FirstIssueSteps;
   readonly name: string;
   create(context: RouteContext): Promise<RouteResult<Successor>>;
   deleteSuccessor(successor: Successor, context: RouteContext): Promise<RouteResult<undefined>>;
@@ -18,6 +19,32 @@ export interface IssuerRoute {
   plan(context: RouteContext): Promise<RouteResult<{ readonly pendingEntry: string }>>;
   prove(credential: Credential, context: RouteContext): Promise<RouteResult<undefined>>;
   revoke(entry: string, context: RouteContext): Promise<RouteResult<'gone' | 'revoked'>>;
+}
+
+/** The steps that create an item's first value, before the item exists. */
+export interface FirstIssueSteps {
+  issue(context: IssueContext): Promise<RouteResult<IssuedValue>>;
+  plan(context: IssueContext): Promise<RouteResult<IssuePlan>>;
+}
+
+/** What a first-issue step receives: the new item's title, its settings, and the effects of time. */
+export interface IssueContext {
+  readonly effects: { readonly now: () => Date; readonly sleep: (ms: number) => Promise<void> };
+  readonly secret: string;
+  readonly settings: Readonly<Record<string, string>>;
+}
+
+/** A first value that a route created, with the entries that the new item records as pending revocation. */
+export interface IssuedValue extends IssuePlan {
+  readonly expiresOn?: string;
+  readonly id: string;
+  readonly username?: string;
+  readonly value: string;
+}
+
+/** What a first issue would record: the issuer's IDs of the values that the first value is to replace. */
+export interface IssuePlan {
+  readonly pendingEntries: readonly string[];
 }
 
 /** One entry pending revocation as the issuer reports it, with `null` for what the issuer does not list. */
