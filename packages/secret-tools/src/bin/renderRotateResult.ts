@@ -2,6 +2,13 @@ import type { ConsumerPushOutcome } from '../consumers/pushToConsumer.ts';
 import type { DeploymentOutcome } from '../consumers/takeEffect.ts';
 import { PROGRAM_NAME } from './reportFailures.ts';
 
+/** Formats an item's title, `<service>` or `<service>:<account>`, as the arguments that name the secret. */
+export function formatSecretArguments(secret: string): string {
+  const colon = secret.indexOf(':');
+
+  return colon === -1 ? secret : `${secret.slice(0, colon)} --account ${secret.slice(colon + 1)}`;
+}
+
 /** Renders a rotation as one JSON document, with `null` for each field that the rotation did not reach. */
 export function renderRotateJson(report: RotateReport): string {
   const document = {
@@ -110,13 +117,6 @@ function describeKept({ proof, resumed, secret, stored }: RotateReport): string 
   if (!resumed) return stored ? '' : `; ${secret} keeps its old value`;
 
   return proof === 'failed' ? `; ${secret} and its consumers are unchanged` : '';
-}
-
-/** Formats an item's title, `<service>` or `<service>:<account>`, as the arguments that name the secret. */
-function formatSecretArguments(secret: string): string {
-  const colon = secret.indexOf(':');
-
-  return colon === -1 ? secret : `${secret.slice(0, colon)} --account ${secret.slice(colon + 1)}`;
 }
 
 // endregion | Helpers
