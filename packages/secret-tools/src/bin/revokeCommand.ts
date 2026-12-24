@@ -48,10 +48,10 @@ longer matches anything. --timeout is how long each wait may take (default: ${DE
 The page's text never reaches any output.
 
 --confirm takes a token ID that \`${PROGRAM_NAME} rotate\` reported and recorded, or a label that \`capture --label\`
-recorded, never a token's value, and revokes only an entry that the item records as pending revocation. It refuses while a consumer of the secret is behind its
-current value, since that consumer may still use the old token, and refuses a token that matches the current
-value. A Vercel token that Vercel no longer lists is removed from the item without a request to revoke it. A token's
-value never reaches an argument or any output.
+recorded, never a token's value, and revokes only an entry that the item records as pending revocation. It refuses
+while a consumer of the secret is behind its current value, since that consumer may still use the old token, and
+refuses a Vercel token that matches the current value. A Vercel token that Vercel no longer lists is removed from
+the item without a request to revoke it. A token's value never reaches an argument or any output.
 
 --json prints the secret, the issuer, the route (\`api\` or \`browser\`), the creating secret (\`null\` in the
 browser), the confirmed entry, each pending token (its ID, status,

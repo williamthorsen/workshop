@@ -38,8 +38,8 @@ require the 1password backend.
 
 --label records the label under which the new token was created, which the agent typed into the issuer's form, as the
 item's \`token label\`. When the item already records a label, that label is the old token's: \`capture\` adds it to
-the item's \`pending revocation\`, for \`${PROGRAM_NAME} revoke\` to revoke in the browser, and refuses a --label equal to
-it before the click. --label requires the 1password backend and refuses a label that contains a comma.
+the item's \`pending revocation\`, for \`${PROGRAM_NAME} revoke\` to revoke in the browser, and refuses a --label
+equal to it before the click. --label requires the 1password backend and refuses a label that contains a comma.
 
 --json prints the secret, whether the click was made, whether the value was stored, whether the page was left, the
 fingerprint, and the failed step with its reason.
