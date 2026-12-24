@@ -38,7 +38,7 @@ describe('thor-secret rotate', () => {
         'pushed github:owner/repo/TOKEN',
         'pushed vercel:team/project/TOKEN',
         'redeployed team/project, serving https://redeployed-project-abc.vercel.app',
-        'token tok_old is ready to revoke once nothing uses it; its ID is recorded on example-service:example-account',
+        'token tok_old is ready to revoke once nothing uses it; revoke it with thor-secret revoke example-service --account example-account --confirm tok_old',
         '',
       ].join('\n'),
     });

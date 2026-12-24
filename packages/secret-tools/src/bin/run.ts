@@ -23,6 +23,7 @@ import {
   type SelectionFlagValues,
   type StoreSelection,
 } from './resolveStoreSelection.ts';
+import { revokeCommand } from './revokeCommand.ts';
 import { rotateCommand } from './rotateCommand.ts';
 import { runWithSecrets } from './runWithSecrets.ts';
 import { stripOneTrailingNewline } from './stripOneTrailingNewline.ts';
@@ -106,6 +107,7 @@ read, so this does not raise a keychain access prompt.`,
     }),
     list: listCommand,
     push: pushCommand,
+    revoke: revokeCommand,
     rotate: rotateCommand,
     run: defineCommand({
       summary: 'Run a command with secrets in its environment',

@@ -123,6 +123,7 @@ export interface FakeVercelRequest {
 
 /** A token that the fake holds, with its value. */
 export interface FakeVercelToken {
+  readonly activeAt?: number;
   readonly createdAt: number;
   deleted?: boolean;
   readonly expiresAt: number | undefined;

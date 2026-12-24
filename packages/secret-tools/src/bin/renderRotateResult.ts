@@ -1,5 +1,6 @@
 import type { ConsumerPushOutcome } from '../consumers/pushToConsumer.ts';
 import type { DeploymentOutcome } from '../consumers/takeEffect.ts';
+import { PROGRAM_NAME } from './reportFailures.ts';
 
 /** Renders a rotation as one JSON document, with `null` for each field that the rotation did not reach. */
 export function renderRotateJson(report: RotateReport): string {
@@ -79,7 +80,8 @@ function describeClosing({ dryRun, failure, pendingRevocation, secret, stored }:
   }
   if (dryRun) return `would rotate ${secret}, replacing token ${pendingRevocation ?? ''}`;
 
-  return `token ${pendingRevocation ?? ''} is ready to revoke once nothing uses it; its ID is recorded on ${secret}`;
+  const id = pendingRevocation ?? '';
+  return `token ${id} is ready to revoke once nothing uses it; revoke it with ${PROGRAM_NAME} revoke ${formatSecretArguments(secret)} --confirm ${id}`;
 }
 
 /** Describes one project's redeploy. */
@@ -88,6 +90,13 @@ function describeDeployment(outcome: DeploymentOutcome): string {
   if (outcome.status === 'not-serving') return `redeployed ${outcome.project}, not serving: ${outcome.detail}`;
 
   return `failed to redeploy ${outcome.project} at ${outcome.step}: ${outcome.detail}`;
+}
+
+/** Formats an item's title, `<service>` or `<service>:<account>`, as the arguments that name the secret. */
+function formatSecretArguments(secret: string): string {
+  const colon = secret.indexOf(':');
+
+  return colon === -1 ? secret : `${secret.slice(0, colon)} --account ${secret.slice(colon + 1)}`;
 }
 
 // endregion | Helpers

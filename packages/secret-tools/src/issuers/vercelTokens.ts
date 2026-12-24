@@ -137,6 +137,11 @@ export function createVercelTokenApi({ baseUrl = VERCEL_API_URL, fetch }: Vercel
   };
 }
 
+/** Returns whether a value is the token's, by the prefix and suffix of the value that Vercel shows for the token. */
+export function matchesTokenValue({ prefix, suffix }: VercelToken, value: string): boolean {
+  return prefix !== '' && suffix !== '' && value.startsWith(prefix) && value.endsWith(suffix);
+}
+
 /**
  * Makes every read and check that precedes the creation of a successor, and returns the old token with the request
  * that would create its successor, or the step at which the creation would stop. It never writes, so a dry run
@@ -159,9 +164,7 @@ export async function planSuccessorToken({
 
   const listed = await api.listTokens(creatingToken);
   if (!listed.ok) return fail('find-old-token', listed.failure);
-  const matches = listed.data.filter(
-    ({ prefix, suffix }) => prefix !== '' && suffix !== '' && oldValue.startsWith(prefix) && oldValue.endsWith(suffix),
-  );
+  const matches = listed.data.filter((token) => matchesTokenValue(token, oldValue));
   if (matches.length === 0) {
     return refuse('find-old-token', "the account's active access tokens do not include the stored token");
   }
@@ -216,6 +219,8 @@ export const VERCEL_API_URL = 'https://api.vercel.com';
 
 /** A token's metadata as Vercel's API reports it, with times in milliseconds since the epoch. */
 export interface VercelToken {
+  /** When the token was last used, or `undefined` when Vercel does not report a use. */
+  readonly activeAt: number | undefined;
   readonly createdAt: number;
   readonly expiresAt: number | undefined;
   readonly id: string;
@@ -284,6 +289,7 @@ function parseToken(entry: unknown): VercelToken | undefined {
 
   const scopes = Array.isArray(entry['scopes']) ? entry['scopes'].filter(isRecord) : [];
   return {
+    activeAt: typeof entry['activeAt'] === 'number' ? entry['activeAt'] : undefined,
     createdAt: entry['createdAt'],
     expiresAt: typeof entry['expiresAt'] === 'number' ? entry['expiresAt'] : undefined,
     id: entry['id'],

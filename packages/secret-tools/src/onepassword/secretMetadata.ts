@@ -37,6 +37,19 @@ export function applySecretMetadata(item: Record<string, unknown>, metadata: Sec
 }
 
 /**
+ * Removes the field that holds one metadata value from an item's JSON, returning a new item. The expiry is not among
+ * the values, since it is the category's own field.
+ */
+export function clearSecretMetadata(
+  item: Record<string, unknown>,
+  key: Exclude<keyof SecretMetadata, 'expiresOn'>,
+): Record<string, unknown> {
+  const label = SECTION_FIELDS.find((field) => field.key === key)?.label ?? '';
+
+  return { ...item, fields: readFields(item).filter((field) => !isSectionField(field, label)) };
+}
+
+/**
  * Reads the metadata of an item's JSON. A value that cannot be read, such as an expiry that is not a positive epoch,
  * is left unset, since a person may edit the item in the 1Password app.
  */

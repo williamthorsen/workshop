@@ -172,6 +172,19 @@ describe(createVercelTokenApi, () => {
     expect(result).toStrictEqual({ ok: false, failure: { detail: "Vercel's API answered 400", kind: 'failed' } });
   });
 
+  it('lists each token with its last use, and without one for a token that Vercel reports unused', async () => {
+    const fake = createFakeVercelApi({
+      tokens: [creator(), createFakeVercelToken({ activeAt: FAKE_VERCEL_NOW, id: 'tok_old', value: OLD })],
+    });
+    const api = createVercelTokenApi({ baseUrl: BASE, fetch: fake.fetch });
+
+    const listed = await api.listTokens(CREATOR);
+    expect(listed.ok && listed.data.map(({ activeAt, id }) => ({ activeAt, id }))).toStrictEqual([
+      { activeAt: undefined, id: 'tok_creator' },
+      { activeAt: FAKE_VERCEL_NOW, id: 'tok_old' },
+    ]);
+  });
+
   it('deletes a token by its ID', async () => {
     const fake = createFakeVercelApi({ tokens: [creator(), createFakeVercelToken({ id: 'tok_old', value: OLD })] });
     const api = createVercelTokenApi({ baseUrl: BASE, fetch: fake.fetch });
