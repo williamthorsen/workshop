@@ -102,13 +102,42 @@ describe('set with metadata', () => {
     ]);
   });
 
-  it('stores without metadata through the selected store, as before', async () => {
+  it('stores without metadata through the 1Password store, naming no metadata', async () => {
     const harness = createHarness({ config: ONEPASSWORD_CONFIG, stdin: 's3cret' });
 
     await run(['set', 'token'], harness.effects);
 
     expect(harness.secrets.get('vault:work||token')).toBe('s3cret');
-    expect(harness.state.openedVaults).toStrictEqual([]);
+    expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([{}]);
+  });
+
+  describe('over an item that records a token label', () => {
+    const KEY = 'vault:work||token';
+    const LABELLED = { stored: { [KEY]: 'old' }, storedMetadata: { [KEY]: { tokenLabel: 'deploy 2026-06' } } };
+
+    it('refuses a value without --token-label before reading it', async () => {
+      const harness = createHarness({ ...LABELLED, config: ONEPASSWORD_CONFIG, promptAnswer: 'typed', tty: true });
+
+      const result = await run(['set', 'token', '--expires', '2027-01-15'], harness.effects);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(
+        '"token" records "deploy 2026-06" as its token\'s label; name the token that holds the value with --token-label <label>, which is "deploy 2026-06" when the value is unchanged.',
+      );
+      expect(harness.state.prompted).toBe(false);
+      expect(harness.secrets.get(KEY)).toBe('old');
+    });
+
+    it('stores a value that names its label, without adding anything pending revocation', async () => {
+      const harness = createHarness({ ...LABELLED, config: ONEPASSWORD_CONFIG, stdin: 'old' });
+
+      const result = await run(['set', 'token', '--token-label', 'deploy 2026-06', '--scope', 'all'], harness.effects);
+
+      expect(result.exitCode).toBe(0);
+      expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([
+        { scope: 'all', tokenLabel: 'deploy 2026-06' },
+      ]);
+    });
   });
 
   it('lists the metadata options in the help of set', async () => {

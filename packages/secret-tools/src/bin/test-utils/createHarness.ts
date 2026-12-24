@@ -157,6 +157,11 @@ export function createHarness(options: HarnessOptions = {}): Harness {
           pushToConsumers: () => {
             throw new Error('The harness does not push; open a store over a fake op to test a push.');
           },
+          readMetadata: (query) => {
+            const key = buildKey(query, selection);
+
+            return secrets.has(key) ? (storedMetadata[key] ?? {}) : 'missing';
+          },
           readSecret: (query) => {
             const key = buildKey(query, selection);
             const value = secrets.get(key);

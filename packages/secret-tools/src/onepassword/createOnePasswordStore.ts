@@ -215,6 +215,12 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       return { outcomes, recordFailure: undefined };
     },
 
+    readMetadata(query) {
+      const id = findItemId(query);
+
+      return id === undefined ? 'missing' : readSecretMetadata(readItem(id, { reveal: false }));
+    },
+
     readSecret(query) {
       const id = findItemId(query);
       if (id === undefined) return 'missing';
@@ -308,6 +314,8 @@ export interface OnePasswordStore extends WritableSecretStore {
     query: SecretQuery,
     push: (value: string, addresses: readonly string[]) => readonly ConsumerPushOutcome[],
   ): 'missing' | PushResult;
+  /** Reads a secret's metadata without revealing its value, returning `missing` when the secret is not stored. */
+  readMetadata(query: SecretQuery): 'missing' | SecretMetadata;
   /**
    * Reads a secret's value with its metadata and its consumers' addresses, in the item's order, returning `missing`
    * when the secret is not stored.

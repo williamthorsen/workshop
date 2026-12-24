@@ -39,7 +39,8 @@ require the 1password backend.
 --label records the label under which the new token was created, which the agent typed into the issuer's form, as the
 item's \`token label\`. When the item already records a label, that label is the old token's: \`capture\` adds it to
 the item's \`pending revocation\`, for \`${PROGRAM_NAME} revoke\` to revoke in the browser, and refuses a --label
-equal to it before the click. --label requires the 1password backend and refuses a label that contains a comma.
+equal to it before the click. Over an item that records a label, --label is required. --label requires the 1password
+backend and refuses a label that contains a comma.
 
 --json prints the secret, whether the click was made, whether the value was stored, whether the page was left, the
 fingerprint, and the failed step with its reason.
@@ -49,7 +50,7 @@ Exit codes:
   1  The element to click was not found, the value selector already matched text before the click, the value did
      not appear after the click, or the value was stored and the page could not be reloaded
   2  Usage or validation error, including a browser that has no page, or several, that --page selects, and a
-     --label that the item already records
+     --label that the item already records or that is missing over an item that records one
   3  The store or the browser could not be reached before the click, or the store failed after it`,
   examples: [
     {
@@ -104,7 +105,7 @@ Exit codes:
     const timeoutMilliseconds = parseTimeout(flags.timeout) * 1000;
 
     return reportFailures(stderr, async () => {
-      const writer = openSecretWriter(operands.service, flags, context);
+      const writer = openSecretWriter(operands.service, flags, context, 'capture');
       const urlPrefix = flags.page;
       const result = await captureSecret({
         clickSelector,

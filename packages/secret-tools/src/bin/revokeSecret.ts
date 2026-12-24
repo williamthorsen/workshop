@@ -15,6 +15,11 @@ import { resolveCreatingSecret } from './rotateSecret.ts';
 
 /** What `revokeSecret` takes. */
 export interface RevokeInput {
+  /**
+   * Removes the confirmed label without opening a page, once the developer confirms that the issuer no longer lists
+   * its token. Only an issuer without an API takes it.
+   */
+  readonly alreadyRevoked?: boolean;
   readonly api: VercelTokenApi;
   /** The page and the selectors that revoke a token in the browser, which only an issuer without an API takes. */
   readonly browser?: BrowserRevocation;
@@ -34,6 +39,7 @@ export interface RevokeInput {
  * a refusal that the item alone decides comes before any request at all.
  */
 export async function revokeSecret({
+  alreadyRevoked = false,
   api,
   browser,
   confirm,
@@ -51,7 +57,10 @@ export async function revokeSecret({
   const { behindConsumers, issuer } = checked;
 
   if (findIssuerRoute(issuer) === undefined) {
-    return revokeWithoutApi({ behindConsumers, browser, confirm, issuer, query, store, stored });
+    return revokeWithoutApi({ alreadyRevoked, behindConsumers, browser, confirm, issuer, query, store, stored });
+  }
+  if (alreadyRevoked) {
+    throw new UsageError(`${issuer} reports its tokens through its API; revoke without --already-revoked.`);
   }
   if (browser !== undefined) {
     throw new UsageError(`${issuer} has a revocation API; revoke without --endpoint and the browser's selectors.`);
@@ -207,6 +216,40 @@ function formatDate(time: number): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
+/**
+ * Removes a label from the entries pending revocation and completes the report, exiting 3 when the item cannot be
+ * updated, with the token's state and the `forget` command that removes the label on a later run.
+ */
+function removeLabel({
+  forget,
+  label,
+  query,
+  report,
+  store,
+  tokenState,
+}: {
+  readonly forget: string;
+  readonly label: string;
+  readonly query: SecretQuery;
+  readonly report: RevokeDraft;
+  readonly store: OnePasswordStore;
+  readonly tokenState: 'no longer listed' | 'revoked';
+}): RevokeOutcome {
+  try {
+    report.removed = store.removePendingRevocation(query, label) === 'removed';
+  } catch (error) {
+    if (!(error instanceof SecretStoreError)) throw error;
+
+    report.failure = {
+      reason: `${describeError(error)}; it is ${tokenState}, and its label is still recorded on "${report.secret}"; remove it with ${forget}`,
+      step: 'record',
+    };
+    return { exitCode: EXIT_BACKEND, kind: 'reported', report };
+  }
+
+  return { exitCode: EXIT_OK, kind: 'reported', report };
+}
+
 /** A report under construction, whose fields each step fills in. */
 interface RevokeDraft {
   behindConsumers: readonly string[];
@@ -226,6 +269,7 @@ interface RevokeDraft {
  * usage error; a browser that cannot be reached, and an item that cannot be updated after the revocation, exit 3.
  */
 async function revokeWithoutApi({
+  alreadyRevoked,
   behindConsumers,
   browser,
   confirm,
@@ -234,6 +278,7 @@ async function revokeWithoutApi({
   store,
   stored,
 }: {
+  readonly alreadyRevoked: boolean;
   readonly behindConsumers: readonly string[];
   readonly browser: BrowserRevocation | undefined;
   readonly confirm: string | undefined;
@@ -256,6 +301,12 @@ async function revokeWithoutApi({
   };
   if (confirm === undefined) return { exitCode: EXIT_OK, kind: 'reported', report };
 
+  const forget = `${PROGRAM_NAME} revoke ${query.service}${query.account === undefined ? '' : ` --account ${query.account}`} --confirm "${confirm}" --already-revoked`;
+  if (alreadyRevoked) {
+    report.entries = report.entries.map((entry) => (entry.id === confirm ? { ...entry, status: 'gone' } : entry));
+    return removeLabel({ forget, label: confirm, query, report, store, tokenState: 'no longer listed' });
+  }
+
   if (browser === undefined) {
     const page = stored.metadata.renewalUrl ?? "the issuer's token page";
     return stop(
@@ -269,26 +320,18 @@ async function revokeWithoutApi({
     throw new UsageError(`${failure.reason} Name the page with --page <url-prefix>.`);
   }
   if (failure !== undefined) {
-    report.failure = { reason: failure.reason, step: failure.step };
+    const mayBeGone = failure.step === 'find-revoke' || failure.step === 'wait-close';
+    const reason = mayBeGone
+      ? `${failure.reason} When the developer confirms that the issuer no longer lists the token, remove its label with ${forget}`
+      : failure.reason;
+    report.failure = { reason, step: failure.step };
     const unreachable = failure.step === 'open-page';
 
     return { exitCode: unreachable ? EXIT_BACKEND : EXIT_NO_RESULT, kind: 'reported', report };
   }
   report.entries = report.entries.map((entry) => (entry.id === confirm ? { ...entry, status: 'revoked' } : entry));
 
-  try {
-    report.removed = store.removePendingRevocation(query, confirm) === 'removed';
-  } catch (error) {
-    if (!(error instanceof SecretStoreError)) throw error;
-
-    report.failure = {
-      reason: `${describeError(error)}; it is revoked, and its label is still recorded on "${secret}"`,
-      step: 'record',
-    };
-    return { exitCode: EXIT_BACKEND, kind: 'reported', report };
-  }
-
-  return { exitCode: EXIT_OK, kind: 'reported', report };
+  return removeLabel({ forget, label: confirm, query, report, store, tokenState: 'revoked' });
 }
 
 /** Returns the outcome of a revocation that stopped before any report, which exits 1. */

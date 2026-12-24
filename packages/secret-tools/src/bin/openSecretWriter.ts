@@ -10,19 +10,30 @@ import type { RunEffects } from './run.ts';
 
 /**
  * Validates the options of a command that stores a secret, opens the store that they select, and returns a writer
- * over it. Every refusal, such as metadata on the keychain backend, happens here, so that a caller opens the writer
- * before it reads a secret from anywhere. With a token's label, the writer's probe reads the label that the item
- * records, refusing the same label, and its write records the new label and adds the old one to the entries pending
- * revocation.
+ * over it. Every refusal that the options decide, such as metadata on the keychain backend, happens here, so that a
+ * caller opens the writer before it reads a secret from anywhere. On the 1password backend, the writer's probe reads
+ * the item's metadata and refuses a value that does not name its token's label when the item records one, so that a
+ * recorded label always belongs to the current value. With `capture`'s `--label`, the probe also refuses the recorded
+ * label, and the write adds the recorded label to the entries pending revocation.
  */
-export function openSecretWriter(service: string, flags: SecretWriterFlagValues, effects: RunEffects): SecretWriter {
-  const metadata = parseMetadataFlags(flags);
+export function openSecretWriter(
+  service: string,
+  flags: SecretWriterFlagValues,
+  effects: RunEffects,
+  command: 'capture' | 'set',
+): SecretWriter {
+  const metadata = parseMetadataFlags(flags) ?? {};
   const label = flags.label === undefined ? undefined : parseTokenLabel('--label', flags.label);
   const selection = resolveStoreSelection(flags, effects.readUserConfig);
   const query = buildQuery(service, flags.account, selection);
   const secret = buildItemTitle(query);
 
-  if (metadata === undefined && label === undefined) {
+  if (selection.backend !== '1password') {
+    if (Object.keys(metadata).length > 0 || label !== undefined) {
+      throw new UsageError(
+        '--expires, --issuer, --label, --renewal-url, --scope, and --token-label require the 1password backend. Select it with --backend 1password or in the config.',
+      );
+    }
     const store = effects.createStore(selection);
 
     return {
@@ -34,29 +45,25 @@ export function openSecretWriter(service: string, flags: SecretWriterFlagValues,
     };
   }
 
-  if (selection.backend !== '1password') {
-    throw new UsageError(
-      '--expires, --issuer, --label, --renewal-url, --scope, and --token-label require the 1password backend. Select it with --backend 1password or in the config.',
-    );
-  }
   const store = effects.openOnePasswordStore(selection.vault);
-
-  if (label === undefined) {
-    return {
-      probe: () => {
-        store.hasSecret(query);
-      },
-      secret,
-      write: (value) => store.setSecret(query, value, metadata),
-    };
-  }
-
+  const newLabel = label ?? metadata.tokenLabel;
   let recorded: SecretMetadata = {};
+
   return {
     probe: () => {
-      const stored = store.readSecret(query);
-      recorded = stored === 'missing' ? {} : stored.metadata;
-      if (recorded.tokenLabel === label) {
+      const read = store.readMetadata(query);
+      recorded = read === 'missing' ? {} : read;
+      const recordedLabel = recorded.tokenLabel;
+      if (recordedLabel === undefined) return;
+
+      if (newLabel === undefined) {
+        throw new UsageError(
+          command === 'capture'
+            ? `"${secret}" records "${recordedLabel}" as its token's label; name the new token with --label <label>.`
+            : `"${secret}" records "${recordedLabel}" as its token's label; name the token that holds the value with --token-label <label>, which is "${recordedLabel}" when the value is unchanged.`,
+        );
+      }
+      if (label === recordedLabel) {
         throw new UsageError(
           `"${secret}" already records "${label}" as its token's label, and the issuer refuses a duplicate; name the new token with another --label.`,
         );
@@ -65,10 +72,11 @@ export function openSecretWriter(service: string, flags: SecretWriterFlagValues,
     secret,
     write: (value) => {
       const { pendingRevocation, tokenLabel: oldLabel } = recorded;
+      const queued = label !== undefined && oldLabel !== undefined;
       store.setSecret(query, value, {
         ...metadata,
-        tokenLabel: label,
-        ...(oldLabel !== undefined && { pendingRevocation: addPendingRevocation(pendingRevocation, oldLabel) }),
+        ...(label !== undefined && { tokenLabel: label }),
+        ...(queued && { pendingRevocation: addPendingRevocation(pendingRevocation, oldLabel) }),
       });
     },
   };
@@ -76,7 +84,10 @@ export function openSecretWriter(service: string, flags: SecretWriterFlagValues,
 
 /** Stores one secret in the store that a command's options select. */
 export interface SecretWriter {
-  /** Asks the store whether the secret exists, which throws when the store cannot be reached. */
+  /**
+   * Asks the store about the secret, which throws a `SecretStoreError` when the store cannot be reached and a
+   * `UsageError` when the item records a label that the options do not account for.
+   */
   readonly probe: () => void;
   /** The item's title, `<service>[:<account>]`. */
   readonly secret: string;

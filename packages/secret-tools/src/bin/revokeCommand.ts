@@ -12,6 +12,7 @@ import type { RunEffects } from './run.ts';
 
 /** The flags that `revoke` reads to revoke a token in the browser. */
 interface BrowserFlagValues {
+  readonly alreadyRevoked: boolean | undefined;
   readonly confirm: string | undefined;
   readonly confirmSelector: string | undefined;
   readonly dialogSelector: string | undefined;
@@ -47,6 +48,11 @@ waits for the dialog to close, reloads the page, and removes the label from the 
 longer matches anything. --timeout is how long each wait may take (default: ${DEFAULT_TIMEOUT_SECONDS} seconds).
 The page's text never reaches any output.
 
+--already-revoked removes the confirmed label from the item without opening a page, for a token that the issuer no
+longer lists, such as one that a run revoked before it could update the item. An agent passes it only after the
+developer confirms that the token is gone from the issuer's page. It takes --confirm <label>, and only an issuer
+without an API takes it.
+
 --confirm takes a token ID that \`${PROGRAM_NAME} rotate\` reported and recorded, or a label that \`capture --label\`
 recorded, never a token's value, and revokes only an entry that the item records as pending revocation. It refuses
 while a consumer of the secret is behind its current value, since that consumer may still use the old token, and
@@ -54,18 +60,18 @@ refuses a Vercel token that matches the current value. A Vercel token that Verce
 the item without a request to revoke it. A token's value never reaches an argument or any output.
 
 --json prints the secret, the issuer, the route (\`api\` or \`browser\`), the creating secret (\`null\` in the
-browser), the confirmed entry, each pending token (its ID, status,
-name, and dates), each consumer that is behind, whether the item was updated, and the step at which a failure
-stopped the revocation.
+browser), the confirmed entry, each pending token (its ID, status, name, and dates), each consumer that is behind,
+whether the item was updated, and the step at which a failure stopped the revocation.
 
 Exit codes:
-  0  The pending tokens are listed, or the confirmed token is revoked and removed from the item
+  0  The pending tokens are listed, or the confirmed token is revoked, or confirmed as already revoked, and
+     removed from the item
   1  The secret is not stored, nothing is pending, the entry is not pending, a consumer is behind, the creating
      secret is not stored, or the issuer refused the request; in the browser, the browser options are missing, the
      revoke selector does not match one element, the dialog did not appear, did not name the label, or did not
      close, or the revoke control was still listed after the reload
-  2  Usage or validation error, including the browser options for an issuer with an API and a browser that has no
-     page, or several, that --page selects
+  2  Usage or validation error, including the browser options or --already-revoked for an issuer with an API, and
+     a browser that has no page, or several, that --page selects
   3  1Password, Vercel, or the browser could not be reached, Vercel did not accept the creating token, or the
      revoked token could not be removed from the item`,
   examples: [
@@ -85,6 +91,10 @@ Exit codes:
   ],
   flags: {
     ...SECRET_FLAGS,
+    alreadyRevoked: {
+      type: 'boolean',
+      description: 'Remove the confirmed label without opening a page, since the issuer no longer lists its token',
+    },
     confirm: {
       type: 'string',
       description: 'Revoke the pending token with this ID or label',
@@ -143,6 +153,7 @@ Exit codes:
       const outcome = await revokeSecret({
         api: createVercelTokenApi({ baseUrl: context.vercelApiUrl, fetch: context.fetch }),
         ...(browser !== undefined && { browser }),
+        ...(flags.alreadyRevoked && { alreadyRevoked: true }),
         confirm: flags.confirm?.trim(),
         query,
         selection,
@@ -164,10 +175,17 @@ Exit codes:
 
 /**
  * Returns the browser route that the flags select, or `undefined` without `--endpoint`. A browser option without
- * `--endpoint`, `--endpoint` without `--confirm` or with `--with`, and a missing selector are usage errors.
+ * `--endpoint`, `--endpoint` without `--confirm` or with `--with` or `--already-revoked`, `--already-revoked` without
+ * `--confirm`, and a missing selector are usage errors.
  */
 function parseBrowserRevocation(flags: BrowserFlagValues, context: RunEffects): BrowserRevocation | undefined {
   const { confirmSelector, dialogSelector, endpoint, page, revokeSelector, timeout } = flags;
+  if (flags.alreadyRevoked === true) {
+    if (flags.confirm === undefined) throw new UsageError('--already-revoked requires --confirm <label>.');
+    if (endpoint !== undefined) {
+      throw new UsageError('--already-revoked removes a label without a page and cannot be used with --endpoint.');
+    }
+  }
   if (endpoint === undefined) {
     const given = [
       ['--confirm-selector', confirmSelector],

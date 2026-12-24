@@ -181,8 +181,9 @@ and one stored over an existing item replaces the item's credential and keeps it
 the item's own expiry, which the 1Password apps show, and --issuer, --renewal-url, and --scope set fields of its
 Metadata section. --token-label records the label by which the issuer identifies the token, which \`revoke\`
 matches once a later \`capture --label\` replaces it; use it for a token stored before its label was recorded.
-Metadata that the command does not name is kept. \`set\` changes metadata only together with a
-value; edit a field in the 1Password app to change it alone. The metadata options require the 1password backend.
+Over an item that records a token label, a value requires --token-label, which is the recorded label when the
+value is unchanged. Metadata that the command does not name is kept. \`set\` changes metadata only together with
+a value; edit a field in the 1Password app to change it alone. The metadata options require the 1password backend.
 
 The rest describes the keychain backend. The stored secret is read back and compared before this command
 reports success. Replacing an item that another program created can therefore raise a keychain access prompt,
@@ -320,7 +321,8 @@ async function readSecret(effects: RunEffects): Promise<string> {
  * typed into this process.
  */
 async function runSet(service: string, flags: SecretWriterFlagValues, effects: RunEffects): Promise<number> {
-  const writer = openSecretWriter(service, flags, effects);
+  const writer = openSecretWriter(service, flags, effects, 'set');
+  writer.probe();
   writer.write(await readSecret(effects));
 
   return EXIT_OK;

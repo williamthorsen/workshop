@@ -269,6 +269,27 @@ describe(createOnePasswordStore, () => {
     });
   });
 
+  describe('readMetadata', () => {
+    it('returns missing for a secret that is not stored', () => {
+      const { store } = createStore({ items: [present('other')] });
+
+      expect(store.readMetadata(QUERY)).toBe('missing');
+    });
+
+    it('reads the metadata without revealing the value, also of an item without a credential', () => {
+      const { op, store } = createStore({ items: [presentWithMetadata(TITLE), present('blank', '')] });
+
+      expect(store.readMetadata(QUERY)).toStrictEqual({
+        expiresOn: '2027-01-15',
+        issuer: 'Example Inc.',
+        renewalUrl: 'https://example.com/tokens',
+        scope: 'read:all',
+      });
+      expect(store.readMetadata({ service: 'blank' })).toStrictEqual({});
+      expect(op.calls.some(({ args }) => args.includes('--reveal'))).toBe(false);
+    });
+  });
+
   describe('readSecret', () => {
     it('returns missing for a secret that is not stored', () => {
       const { store } = createStore({ items: [present('other')] });

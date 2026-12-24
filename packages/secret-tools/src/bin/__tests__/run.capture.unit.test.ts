@@ -104,6 +104,24 @@ describe('capture', () => {
       ]);
     });
 
+    it('refuses a capture without --label over an item that records a label, before the page opens', async () => {
+      const { calls, result } = await capture(
+        ARGS,
+        { shownValue: VALUE },
+        {
+          config: ONEPASSWORD_CONFIG,
+          stored: { [KEY]: 'old-value' },
+          storedMetadata: { [KEY]: { tokenLabel: 'old' } },
+        },
+      );
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(
+        '"atlassian-api-token" records "old" as its token\'s label; name the new token with --label <label>.',
+      );
+      expect(calls).toStrictEqual([]);
+    });
+
     it('refuses the label that the item already records, before the page opens', async () => {
       const { calls, harness, result } = await capture(
         [...ARGS, '--label', 'same'],

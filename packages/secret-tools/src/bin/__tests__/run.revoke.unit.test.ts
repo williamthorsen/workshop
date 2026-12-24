@@ -344,6 +344,49 @@ describe('revoke in the browser', () => {
     expectUnchanged(world);
   });
 
+  it('names --already-revoked when the revoke control is not on the page', async () => {
+    const world = createWorld({ metadata: ATLASSIAN, page: { revokeTargets: 0 } });
+
+    const result = await run(CONFIRM_ARGS, world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain(
+      'revocation stopped at find-revoke: The revoke selector matches 0 elements, and one is expected. When the developer confirms that the issuer no longer lists the token, remove its label with thor-secret revoke deploy-token --confirm "old 2026-06" --already-revoked',
+    );
+    expectUnchanged(world);
+  });
+
+  it('removes a label with --already-revoked without opening a page', async () => {
+    const world = createWorld({ metadata: ATLASSIAN });
+
+    const result = await run(
+      ['revoke', 'deploy-token', '--confirm', 'old 2026-06', '--already-revoked'],
+      world.effects,
+    );
+
+    expect(result).toStrictEqual({
+      exitCode: 0,
+      stderr: '',
+      stdout: [
+        'token old 2026-06  pending revocation in the browser',
+        'token old 2026-06 is no longer listed; removed it from the tokens pending revocation on deploy-token',
+        '',
+      ].join('\n'),
+    });
+    expect(world.devToolsCalls).toStrictEqual([]);
+    expect(readMetadata(world.op, 'deploy-token').pendingRevocation).toBeUndefined();
+  });
+
+  it('refuses --already-revoked for an issuer with an API', async () => {
+    const world = createWorld();
+
+    const result = await run(['revoke', 'deploy-token', '--confirm', 'tok_old', '--already-revoked'], world.effects);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('Vercel reports its tokens through its API; revoke without --already-revoked.');
+    expectUnchanged(world);
+  });
+
   it('keeps the label pending when the revoke control is still listed after the reload', async () => {
     const world = createWorld({ metadata: ATLASSIAN, page: { revokeTargetsAfterReload: 1 } });
 
@@ -389,7 +432,7 @@ describe('revoke in the browser', () => {
 
     expect(result.exitCode).toBe(3);
     expect(result.stdout).toMatch(
-      /^revocation stopped at record: 1Password: .+; it is revoked, and its label is still recorded on "deploy-token"$/m,
+      /^revocation stopped at record: 1Password: .+; it is revoked, and its label is still recorded on "deploy-token"; remove it with thor-secret revoke deploy-token --confirm "old 2026-06" --already-revoked$/m,
     );
   });
 
@@ -460,6 +503,12 @@ describe('revoke in the browser', () => {
       '--with authenticates an API and cannot be used with --endpoint.',
     ],
     ['a missing selector', ['--confirm', 'old 2026-06', '--endpoint', ENDPOINT], '--revoke-selector is required.'],
+    ['--already-revoked without --confirm', ['--already-revoked'], '--already-revoked requires --confirm <label>.'],
+    [
+      '--already-revoked with --endpoint',
+      ['--confirm', 'old 2026-06', '--already-revoked', ...BROWSER_ARGS],
+      '--already-revoked removes a label without a page and cannot be used with --endpoint.',
+    ],
   ])('refuses %s before reading the item', async (_case, options, message) => {
     const world = createWorld({ metadata: ATLASSIAN });
 
