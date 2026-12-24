@@ -56,6 +56,104 @@ describe(createAwsClient, () => {
     });
   });
 
+  describe('listAccessKeys', () => {
+    it("returns each key's ID and creation time", () => {
+      using fake = createFakeCommand('aws', [
+        {
+          match: ['iam', 'list-access-keys', '--user-name', 'app-ses'],
+          stdout: JSON.stringify({
+            AccessKeyMetadata: [
+              { AccessKeyId: 'AKIAOLD', CreateDate: '2026-11-01T08:00:00+00:00', Status: 'Active' },
+              { AccessKeyId: 'AKIANEW', CreateDate: '2026-12-01T08:00:00+00:00', Status: 'Active' },
+            ],
+          }),
+        },
+      ]);
+
+      expect(createClient(fake.env).listAccessKeys('app-ses')).toStrictEqual({
+        kind: 'ok',
+        accessKeys: [
+          { accessKeyId: 'AKIAOLD', createdAt: '2026-11-01T08:00:00+00:00' },
+          { accessKeyId: 'AKIANEW', createdAt: '2026-12-01T08:00:00+00:00' },
+        ],
+      });
+    });
+
+    it('reports a key without a creation time as malformed output', () => {
+      using fake = createFakeCommand('aws', [
+        {
+          match: ['iam', 'list-access-keys'],
+          stdout: JSON.stringify({ AccessKeyMetadata: [{ AccessKeyId: 'AKIA' }] }),
+        },
+      ]);
+
+      expect(createClient(fake.env).listAccessKeys('app-ses')).toMatchObject({
+        kind: 'failed',
+        detail: 'aws list-access-keys returned output of an unexpected shape',
+      });
+    });
+
+    it('reports a refused call as failed, with its code', () => {
+      using fake = createFakeCommand('aws', [failWith(['iam', 'list-access-keys'], 'AccessDenied', 'ListAccessKeys')]);
+
+      expect(createClient(fake.env).listAccessKeys('app-ses')).toMatchObject({ kind: 'failed', code: 'AccessDenied' });
+    });
+  });
+
+  describe('getAccessKeyLastUsed', () => {
+    it('returns when the key was last used', () => {
+      using fake = createFakeCommand('aws', [
+        {
+          match: ['iam', 'get-access-key-last-used', '--access-key-id', 'AKIAOLD'],
+          stdout: JSON.stringify({
+            AccessKeyLastUsed: {
+              LastUsedDate: '2026-12-20T10:00:00+00:00',
+              Region: 'ca-central-1',
+              ServiceName: 'ses',
+            },
+            UserName: 'app-ses',
+          }),
+        },
+      ]);
+
+      expect(createClient(fake.env).getAccessKeyLastUsed('AKIAOLD')).toStrictEqual({
+        kind: 'ok',
+        lastUsedAt: '2026-12-20T10:00:00+00:00',
+      });
+    });
+
+    it('returns undefined for a key that has not been used', () => {
+      using fake = createFakeCommand('aws', [
+        {
+          match: ['iam', 'get-access-key-last-used'],
+          stdout: JSON.stringify({ AccessKeyLastUsed: { Region: 'N/A', ServiceName: 'N/A' }, UserName: 'app-ses' }),
+        },
+      ]);
+
+      expect(createClient(fake.env).getAccessKeyLastUsed('AKIANEW')).toStrictEqual({
+        kind: 'ok',
+        lastUsedAt: undefined,
+      });
+    });
+
+    it('reports a key that IAM does not have as absent', () => {
+      using fake = createFakeCommand('aws', [
+        failWith(['iam', 'get-access-key-last-used'], 'NoSuchEntity', 'GetAccessKeyLastUsed'),
+      ]);
+
+      expect(createClient(fake.env).getAccessKeyLastUsed('AKIAGONE')).toStrictEqual({ kind: 'absent' });
+    });
+
+    it('reports output without the last-use record as malformed', () => {
+      using fake = createFakeCommand('aws', [{ match: ['iam', 'get-access-key-last-used'], stdout: '{}' }]);
+
+      expect(createClient(fake.env).getAccessKeyLastUsed('AKIAOLD')).toMatchObject({
+        kind: 'failed',
+        detail: 'aws get-access-key-last-used returned output of an unexpected shape',
+      });
+    });
+  });
+
   it('reports a missing aws as missing', () => {
     const client = createAwsClient({ env: { PATH: '/nonexistent' }, profile: 'admin', region: 'ca-central-1' });
 

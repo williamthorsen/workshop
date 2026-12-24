@@ -1,7 +1,8 @@
 import type { AccessKey } from '../clients/aws/createAwsClient.ts';
+import { describeAwsFailure } from '../clients/aws/describeAwsFailure.ts';
+import { describeVercelFailure } from '../clients/vercel/describeVercelFailure.ts';
 import type { PendingKey } from '../ses/createPendingKeyStore.ts';
 import { proveSendingKey } from '../ses/proveSendingKey.ts';
-import { describeAwsFailure, describeVercelFailure } from './describeCommandFailure.ts';
 import {
   type CompletedStep,
   KEY_ID_VARIABLE,
