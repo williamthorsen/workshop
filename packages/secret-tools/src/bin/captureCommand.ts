@@ -38,6 +38,11 @@ match any element that shows text, or the new token could not be told apart from
 for the value after the click. --expires, --issuer, --renewal-url, and --scope record metadata as \`set\` does and
 require the 1password backend.
 
+--label records the label under which the new token was created, which the agent typed into the issuer's form, as the
+item's \`token label\`. When the item already records a label, that label is the old token's: \`capture\` adds it to
+the item's \`pending revocation\`, for \`${PROGRAM_NAME} revoke\` to revoke in the browser, and refuses a --label equal to
+it before the click. --label requires the 1password backend and refuses a label that contains a comma.
+
 --json prints the secret, whether the click was made, whether the value was stored, whether the page was left, the
 fingerprint, and the failed step with its reason.
 
@@ -45,14 +50,16 @@ Exit codes:
   0  The token was stored and the page reloaded
   1  The element to click was not found, the value selector already matched text before the click, the value did
      not appear after the click, or the value was stored and the page could not be reloaded
-  2  Usage or validation error, including a browser that has no page, or several, that --page selects
+  2  Usage or validation error, including a browser that has no page, or several, that --page selects, and a
+     --label that the item already records
   3  The store or the browser could not be reached before the click, or the store failed after it`,
   examples: [
     {
       command:
         '{invocation} atlassian-api-token --account me@example.com --endpoint http://127.0.0.1:19400 \\\n' +
         '  --page https://id.atlassian.com/ --click-selector \'[data-testid="submitLabel"]\' \\\n' +
-        '  --value-selector \'[data-testid="apiTokenField"]\' --expires 2027-01-15 --issuer Atlassian',
+        '  --value-selector \'[data-testid="apiTokenField"]\' --expires 2027-01-15 --issuer Atlassian \\\n' +
+        "  --label 'atlassian-api-token 2026-12-24'",
       description: "Store the token that Atlassian's API-token dialog creates",
     },
   ],
@@ -70,6 +77,11 @@ Exit codes:
       valueHint: 'url',
     },
     json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
+    label: {
+      type: 'string',
+      description: 'Record the label under which the issuer created the token (1password backend only)',
+      valueHint: 'label',
+    },
     page: {
       type: 'string',
       description: 'Act on the page whose URL starts with this prefix (default: the only page)',
