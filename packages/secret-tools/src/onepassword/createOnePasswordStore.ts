@@ -18,7 +18,8 @@ import {
   removeConsumerField,
   setPushRecord,
 } from './secretConsumers.ts';
-import { applySecretMetadata, readSecretMetadata, type SecretMetadata } from './secretMetadata.ts';
+import { parsePendingRevocation } from './pendingRevocation.ts';
+import { applySecretMetadata, clearSecretMetadata, readSecretMetadata, type SecretMetadata } from './secretMetadata.ts';
 import { TOKEN_ENV_VARIABLE } from './service-account-token.ts';
 
 /**
@@ -222,6 +223,7 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
 
       return {
         addresses: readConsumers(item).map(({ address }) => address),
+        consumers: readConsumerStates(item),
         metadata: readSecretMetadata(item),
         value: requireCredential(item, query),
       };
@@ -234,6 +236,23 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       const outcome = editItem(id, query, (item) =>
         hasConsumer(item, address) ? removeConsumerField(item, address) : undefined,
       );
+
+      return outcome === 'edited' ? 'removed' : 'absent';
+    },
+
+    removePendingRevocation(query, entry) {
+      const id = findItemId(query);
+      if (id === undefined) return 'missing';
+
+      const outcome = editItem(id, query, (item) => {
+        const entries = parsePendingRevocation(readSecretMetadata(item).pendingRevocation);
+        if (!entries.includes(entry)) return undefined;
+
+        const remaining = entries.filter((existing) => existing !== entry);
+        return remaining.length === 0
+          ? clearSecretMetadata(item, 'pendingRevocation')
+          : applySecretMetadata(item, { pendingRevocation: remaining.join(',') });
+      });
 
       return outcome === 'edited' ? 'removed' : 'absent';
     },
@@ -299,6 +318,12 @@ export interface OnePasswordStore extends WritableSecretStore {
    * `missing` when the secret is not stored.
    */
   removeConsumer(query: SecretQuery, address: string): 'absent' | 'missing' | 'removed';
+  /**
+   * Removes one entry from the entries that a secret records as pending revocation, editing no other field and
+   * removing the field with its last entry. Returns `absent` when the entry is not pending and `missing` when the
+   * secret is not stored.
+   */
+  removePendingRevocation(query: SecretQuery, entry: string): 'absent' | 'missing' | 'removed';
   /** Stores a secret with the metadata that it is given, keeping every field of an existing item that it does not name. */
   setSecret(query: SecretQuery, secret: string, metadata?: SecretMetadata): void;
 }
@@ -328,6 +353,7 @@ export interface SecretRecord {
 /** A secret's value with what its item records about it. */
 export interface StoredSecret {
   readonly addresses: readonly string[];
+  readonly consumers: readonly ConsumerState[];
   readonly metadata: SecretMetadata;
   readonly value: string;
 }

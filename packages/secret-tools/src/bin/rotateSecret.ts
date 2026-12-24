@@ -14,6 +14,7 @@ import {
 } from '../issuers/vercelTokens.ts';
 import { buildItemTitle } from '../onepassword/buildItemTitle.ts';
 import type { OnePasswordStore, PushResult, StoredSecret } from '../onepassword/createOnePasswordStore.ts';
+import { addPendingRevocation } from '../onepassword/pendingRevocation.ts';
 import { buildQuery } from './buildQuery.ts';
 import type { RotateReport } from './renderRotateResult.ts';
 import { EXIT_BACKEND, EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME } from './reportFailures.ts';
@@ -117,16 +118,6 @@ export async function rotateSecret({
 }
 
 // region | Helpers
-
-/** Adds a token ID to the comma-separated IDs that an item records as pending revocation, keeping the earlier ones. */
-function addPendingRevocation(recorded: string | undefined, id: string): string {
-  const ids = (recorded ?? '')
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== '' && entry !== id);
-
-  return [...ids, id].join(',');
-}
 
 /**
  * Runs a dry run's reads and checks, the successor route's and each consumer's, and returns its report. Nothing is

@@ -219,6 +219,27 @@ describe('the consumers of createOnePasswordStore', () => {
     });
   });
 
+  describe('readSecret', () => {
+    it('reports a consumer last pushed the current value as current, and any other as behind', () => {
+      const current = `2026-12-23T12:00:00Z sha256:${fingerprintValue(SECRET)}`;
+      const { store } = createStore({
+        items: [
+          present(TITLE, SECRET, [
+            { address: GITHUB, record: current },
+            { address: VERCEL, record: RECORD },
+          ]),
+        ],
+      });
+
+      expect(store.readSecret(QUERY)).toMatchObject({
+        consumers: [
+          { address: GITHUB, behind: false, pushedAt: '2026-12-23T12:00:00Z' },
+          { address: VERCEL, behind: true, pushedAt: '2026-12-23T12:00:00Z' },
+        ],
+      });
+    });
+  });
+
   describe('listSecrets', () => {
     it('returns each consumer with its last push and whether it is behind the credential', () => {
       const current = formatPushRecord({ at: new Date('2026-12-23T12:00:00Z'), fingerprint: fingerprintValue(SECRET) });

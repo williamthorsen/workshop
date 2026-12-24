@@ -284,6 +284,7 @@ describe(createOnePasswordStore, () => {
 
       expect(store.readSecret(QUERY)).toStrictEqual({
         addresses: ['github:owner/repo/TOKEN'],
+        consumers: [{ address: 'github:owner/repo/TOKEN', behind: true, pushedAt: null }],
         metadata: {
           expiresOn: '2027-01-15',
           issuer: 'Example Inc.',
@@ -299,6 +300,43 @@ describe(createOnePasswordStore, () => {
       const { store } = createStore({ items: [present(TITLE, '')] });
 
       expect(() => store.readSecret(QUERY)).toThrow(SecretStoreError);
+    });
+  });
+
+  describe('removePendingRevocation', () => {
+    it('removes one entry, keeping the others and the value', () => {
+      const { op, store } = createStore({ items: [present(TITLE)] });
+      store.setSecret(QUERY, SECRET, { pendingRevocation: 'tok_1,tok_2' });
+
+      expect(store.removePendingRevocation(QUERY, 'tok_1')).toBe('removed');
+
+      expect(store.readSecret(QUERY)).toMatchObject({ metadata: { pendingRevocation: 'tok_2' }, value: SECRET });
+      expect(JSON.stringify(op.calls.map(({ args }) => args))).not.toContain(SECRET);
+    });
+
+    it('removes the field with its last entry', () => {
+      const { op, store } = createStore({ items: [present(TITLE)] });
+      store.setSecret(QUERY, SECRET, { pendingRevocation: 'tok_1' });
+
+      expect(store.removePendingRevocation(QUERY, 'tok_1')).toBe('removed');
+
+      expect(readFixtureFields(op.items[0] ?? {}).some((field) => field['label'] === 'pending revocation')).toBe(false);
+      expect(store.readSecret(QUERY)).toMatchObject({ metadata: {} });
+    });
+
+    it('returns absent for an entry that is not pending, editing nothing', () => {
+      const { op, store } = createStore({ items: [present(TITLE)] });
+      store.setSecret(QUERY, SECRET, { pendingRevocation: 'tok_1' });
+      const before = op.calls.length;
+
+      expect(store.removePendingRevocation(QUERY, 'tok_9')).toBe('absent');
+      expect(op.calls.slice(before).map(({ args }) => args[1])).toStrictEqual(['list', 'get']);
+    });
+
+    it('returns missing when the secret is not stored', () => {
+      const { store } = createStore();
+
+      expect(store.removePendingRevocation(QUERY, 'tok_1')).toBe('missing');
     });
   });
 
