@@ -40,6 +40,35 @@ describe(pushToConsumer, () => {
     });
   });
 
+  describe('a #username consumer', () => {
+    it('writes the variable that the address names, with the value on stdin', () => {
+      const clis = createFakeConsumerClis();
+
+      expect(pushToConsumer(`${VERCEL}#username`, 'AKIAEXAMPLE', createOptions(clis))).toMatchObject({
+        address: `${VERCEL}#username`,
+        status: 'pushed',
+      });
+      expect(clis.calls.filter(({ args }) => args[1] === 'add')).toStrictEqual([
+        expect.objectContaining({ args: expect.arrayContaining(['TOKEN']), stdin: 'AKIAEXAMPLE' }),
+      ]);
+      expect(JSON.stringify(clis.calls.map(({ args }) => args))).not.toContain('AKIAEXAMPLE');
+    });
+
+    it.each([
+      ['a push', false],
+      ['a dry run', true],
+    ])('fails %s without a username before running anything', (_label, dryRun) => {
+      const clis = createFakeConsumerClis();
+
+      expect(pushToConsumer(`${GITHUB}#username`, undefined, createOptions(clis, { dryRun }))).toStrictEqual({
+        address: `${GITHUB}#username`,
+        detail: 'the item does not have a username',
+        status: 'failed',
+      });
+      expect(clis.calls).toStrictEqual([]);
+    });
+  });
+
   describe('a Vercel consumer', () => {
     it('lists the entries, writes the sensitive variable on stdin, and confirms the new entry', () => {
       const clis = createFakeConsumerClis({ vercelEntries: { 'team/project': [SINGLE_ENTRY] } });

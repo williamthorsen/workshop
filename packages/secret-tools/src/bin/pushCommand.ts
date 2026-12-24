@@ -63,8 +63,8 @@ Exit codes:
       const dryRun = flags.dryRun;
       const result = context
         .openOnePasswordStore(selection.vault)
-        .pushToConsumers(query, (value, addresses) =>
-          addresses.map((address) =>
+        .pushToConsumers(query, (consumers) =>
+          consumers.map(({ address, value }) =>
             pushToConsumer(address, value, { dryRun, now: context.now, runCli: context.runConsumerCli }),
           ),
         );

@@ -1,6 +1,7 @@
 import { describeError } from '@williamthorsen/toolbelt.errors';
 import { type SecretQuery, SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import { selectConsumerValue } from '../consumers/parseConsumerAddress.ts';
 import { type ConsumerPushOutcome, pushToConsumer } from '../consumers/pushToConsumer.ts';
 import { type DeploymentOutcome, takeEffect } from '../consumers/takeEffect.ts';
 import { findIssuerRoute } from '../issuers/findIssuerRoute.ts';
@@ -164,8 +165,13 @@ async function checkRotation(
   if (!plan.ok) return failAt(report, plan.step, describeSuccessorFailure(plan, report), exitCodeFor(plan));
 
   report.pendingRevocation = plan.oldToken.id;
+  const values = { credential: stored.value, username: stored.metadata.username };
   report.consumers = stored.addresses.map((address) =>
-    pushToConsumer(address, stored.value, { dryRun: true, now: effects.now, runCli: effects.runConsumerCli }),
+    pushToConsumer(address, selectConsumerValue(address, values), {
+      dryRun: true,
+      now: effects.now,
+      runCli: effects.runConsumerCli,
+    }),
   );
   return finish(report);
 }
@@ -249,8 +255,8 @@ function pushStoredSecret(
   effects: RunEffects,
 ): PushResult | string | undefined {
   try {
-    const pushed = store.pushToConsumers(query, (value, addresses) =>
-      addresses.map((address) =>
+    const pushed = store.pushToConsumers(query, (consumers) =>
+      consumers.map(({ address, value }) =>
         pushToConsumer(address, value, { dryRun: false, now: effects.now, runCli: effects.runConsumerCli }),
       ),
     );

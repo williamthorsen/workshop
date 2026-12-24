@@ -7,6 +7,7 @@ import {
   type WritableSecretStore,
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
+import type { ConsumerField } from '../consumers/parseConsumerAddress.ts';
 import type { ConsumerPushOutcome } from '../consumers/pushToConsumer.ts';
 import { buildItemTitle } from './buildItemTitle.ts';
 import { describeOpFailure } from './describeOpFailure.ts';
@@ -14,8 +15,12 @@ import { parsePendingRevocation } from './pendingRevocation.ts';
 import type { OpResult, RunOp } from './runOp.ts';
 import {
   addConsumerField,
+  type ConsumerState,
+  type ConsumerValue,
   fingerprintValue,
   readConsumers,
+  readConsumerStates,
+  readConsumerValues,
   removeConsumerField,
   setPushRecord,
 } from './secretConsumers.ts';
@@ -178,7 +183,11 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       return listItems().map(({ id, title }) => {
         const item = readItem(id, { reveal: false });
 
-        return { consumers: readConsumerStates(item), metadata: readSecretMetadata(item), title };
+        return {
+          consumers: readConsumerStates(item, readFieldValues(item)),
+          metadata: readSecretMetadata(item),
+          title,
+        };
       });
     },
 
@@ -187,21 +196,22 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       if (id === undefined) return 'missing';
 
       const item = readItem(id, { reveal: true });
-      const value = requireCredential(item, query);
-
-      const outcomes = push(
-        value,
-        readConsumers(item).map(({ address }) => address),
-      );
+      const consumers = readConsumerValues(item, {
+        ...readFieldValues(item),
+        credential: requireCredential(item, query),
+      });
+      const outcomes = push(consumers);
       const pushed = outcomes.filter((outcome) => outcome.status === 'pushed');
       if (pushed.length === 0) return { outcomes, recordFailure: undefined };
 
-      const fingerprint = fingerprintValue(value);
       try {
         editItem(id, query, (current) => {
           let edited = current;
           for (const { address, pushedAt } of pushed) {
-            edited = setPushRecord(edited, address, { at: new Date(pushedAt), fingerprint });
+            const value = consumers.find((consumer) => consumer.address === address)?.value;
+            if (value === undefined) continue;
+
+            edited = setPushRecord(edited, address, { at: new Date(pushedAt), fingerprint: fingerprintValue(value) });
           }
 
           return edited;
@@ -229,7 +239,7 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
 
       return {
         addresses: readConsumers(item).map(({ address }) => address),
-        consumers: readConsumerStates(item),
+        consumers: readConsumerStates(item, readFieldValues(item)),
         metadata: readSecretMetadata(item),
         value: requireCredential(item, query),
       };
@@ -285,16 +295,6 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
   };
 }
 
-/** A consumer of a secret, as `listSecrets` reports it. */
-export interface ConsumerState {
-  /** The field's label, which `thor-secret` writes as the consumer's address. */
-  readonly address: string;
-  /** Whether the consumer was never pushed, or was last pushed a value other than the current one. */
-  readonly behind: boolean;
-  /** The time of the last push, as `YYYY-MM-DDTHH:MM:SSZ`, or `null` when the consumer was never pushed. */
-  readonly pushedAt: string | null;
-}
-
 /** A secret store over a 1Password vault, which also records and lists each secret's metadata and consumers. */
 export interface OnePasswordStore extends WritableSecretStore {
   /**
@@ -305,14 +305,14 @@ export interface OnePasswordStore extends WritableSecretStore {
   /** Returns each item in the vault with its metadata and consumers, never with its value. */
   listSecrets(): SecretRecord[];
   /**
-   * Reads a secret's value and its consumers' addresses, in the item's order, and passes them to `push`, then
-   * records each pushed consumer's push with the fingerprint of that value in one edit. A failure of that edit is
-   * returned as `recordFailure`, since the pushes that it would record already happened. Returns `missing` when the
-   * secret is not stored.
+   * Reads a secret's consumers, in the item's order, each with the value of the field that it receives, and passes
+   * them to `push`, then records each pushed consumer's push with the fingerprint of its value in one edit. A failure
+   * of that edit is returned as `recordFailure`, since the pushes that it would record already happened. Returns
+   * `missing` when the secret is not stored.
    */
   pushToConsumers(
     query: SecretQuery,
-    push: (value: string, addresses: readonly string[]) => readonly ConsumerPushOutcome[],
+    push: (consumers: readonly ConsumerValue[]) => readonly ConsumerPushOutcome[],
   ): 'missing' | PushResult;
   /** Reads a secret's metadata without revealing its value, returning `missing` when the secret is not stored. */
   readMetadata(query: SecretQuery): 'missing' | SecretMetadata;
@@ -412,26 +412,21 @@ function parseJson(stdout: string): unknown {
   }
 }
 
-/**
- * Reads an item's consumers with whether each is behind its current credential, by the fingerprint of its last push.
- * A consumer of an item without a credential value is behind, since there is not a value to compare.
- */
-function readConsumerStates(item: Record<string, unknown>): ConsumerState[] {
-  const credential = findCredentialField(item)?.['value'];
-  const current = typeof credential === 'string' && credential !== '' ? fingerprintValue(credential) : undefined;
-
-  return readConsumers(item).map(({ address, record }) => ({
-    address,
-    behind: record === undefined || record.fingerprint !== current,
-    pushedAt: record?.pushedAt ?? null,
-  }));
-}
-
 /** Returns an item's fields, or an empty list for an item without a list of them. */
 function readFields(item: Record<string, unknown>): readonly unknown[] {
   const fields = item['fields'];
 
   return Array.isArray(fields) ? fields : [];
+}
+
+/** Returns the value of each field that a consumer can receive, `undefined` for an empty one. */
+function readFieldValues(item: Record<string, unknown>): Record<ConsumerField, string | undefined> {
+  const credential = findCredentialField(item)?.['value'];
+
+  return {
+    credential: typeof credential === 'string' && credential !== '' ? credential : undefined,
+    username: readSecretMetadata(item).username,
+  };
 }
 
 /** Returns the token, or throws when a source does not supply one. */

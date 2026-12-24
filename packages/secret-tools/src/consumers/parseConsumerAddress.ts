@@ -72,6 +72,23 @@ export function parseConsumerAddress(address: string): ConsumerAddress {
   );
 }
 
+/**
+ * Returns the value that the consumer at `address` receives: the value of its field, `undefined` when that field is
+ * empty. An address that does not parse receives the credential, so that its push fails with the form's error.
+ */
+export function selectConsumerValue(
+  address: string,
+  values: Readonly<Record<ConsumerField, string | undefined>>,
+): string | undefined {
+  try {
+    return values[parseConsumerAddress(address).field];
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+
+    return values.credential;
+  }
+}
+
 // region | Helpers
 
 /** The one suffix that an address accepts, which names the item's field. */

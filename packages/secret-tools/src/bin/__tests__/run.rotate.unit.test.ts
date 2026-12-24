@@ -36,6 +36,7 @@ const ADMIN = 'vcp_ADMINfullvalue-d4e5f6';
 const GITHUB = 'github:owner/repo/VERCEL_TOKEN';
 const VERCEL = 'vercel:team/web/VERCEL_TOKEN';
 const VERCEL_OTHER = 'vercel:team/web/DEPLOY_TOKEN';
+const KEY_ID = 'vercel:team/web/TOKEN_ID#username';
 const TEAM_TOKEN = createFakeVercelToken({
   createdAt: FAKE_VERCEL_NOW - 10 * DAY,
   expiresAt: FAKE_VERCEL_NOW + 20 * DAY,
@@ -239,6 +240,32 @@ describe('rotate', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain(`pushed ${GITHUB}\nfailed ${VERCEL}: Error: forbidden`);
     expect(world.clis.redeploys).toStrictEqual([]);
+  });
+
+  it("pushes a #username consumer the item's username rather than the new token", async () => {
+    const world = createWorld({
+      consumers: [{ address: VERCEL }, { address: KEY_ID }],
+      metadata: { username: 'id-1' },
+    });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.exitCode).toBe(0);
+    const writes = world.clis.calls.filter(({ args }) => args[1] === 'add');
+    expect(writes.map(({ args, stdin }) => [args[2], stdin === 'id-1'])).toStrictEqual([
+      ['VERCEL_TOKEN', false],
+      ['TOKEN_ID', true],
+    ]);
+  });
+
+  it('fails a #username consumer of an item without a username under --dry-run', async () => {
+    const world = createWorld({ consumers: [{ address: KEY_ID }, { address: GITHUB }], metadata: { username: '' } });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin', '--dry-run'], world.effects);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain(`failed ${KEY_ID}: the item does not have a username\nwould push ${GITHUB}`);
+    expectUnchanged(world);
   });
 
   it('runs only reads under --dry-run', async () => {
