@@ -287,6 +287,23 @@ describe(createOnePasswordStore, () => {
       expect(store.readMetadata({ service: 'bare' })).toStrictEqual({ username: 'AKIABARE' });
     });
 
+    it('writes each setting to a field of the settings section, keeping the settings that it does not name', () => {
+      const { op, store } = createStore({ items: [present(TITLE)] });
+
+      store.setSecret(QUERY, SECRET, { settings: { profile: 'admin', region: 'ca-central-1' } });
+      store.setSecret(QUERY, SECRET, { settings: { region: 'us-east-1' } });
+
+      const item = op.items[0] ?? {};
+      expect(item).toMatchObject({ sections: [{ label: 'Meta' }, { id: 'settings', label: 'Settings' }] });
+      expect(readFixtureFields(item).filter((field) => field['label'] === 'region')).toStrictEqual([
+        { label: 'region', section: { id: 'settings', label: 'Settings' }, type: 'STRING', value: 'us-east-1' },
+      ]);
+      expect(store.readMetadata(QUERY)).toStrictEqual({
+        settings: { profile: 'admin', region: 'us-east-1' },
+        username: FIXTURE_USERNAME,
+      });
+    });
+
     it('writes and keeps the fields that a rotation records', () => {
       const { store } = createStore({ items: [presentWithMetadata(TITLE)] });
 
@@ -320,6 +337,50 @@ describe(createOnePasswordStore, () => {
       });
       expect(store.readMetadata({ service: 'blank' })).toStrictEqual({ username: FIXTURE_USERNAME });
       expect(op.calls.some(({ args }) => args.includes('--reveal'))).toBe(false);
+    });
+
+    it('reads the settings section, ignoring an empty field and a field of another section with the same label', () => {
+      const item = present(TITLE);
+      const settings = { id: 'settings', label: 'Settings' };
+      const { store } = createStore({
+        items: [
+          {
+            ...item,
+            fields: [
+              ...readFixtureFields(item),
+              { label: 'profile', section: settings, type: 'STRING', value: 'admin' },
+              { label: 'user', section: settings, type: 'STRING', value: '' },
+              { label: 'region', section: { id: 'other' }, type: 'STRING', value: 'us-east-1' },
+            ],
+          },
+        ],
+      });
+
+      expect(store.readMetadata(QUERY)).toStrictEqual({ settings: { profile: 'admin' }, username: FIXTURE_USERNAME });
+    });
+
+    it('reads and writes a Settings section that the 1Password app created under a generated ID', () => {
+      const item = present(TITLE);
+      const appSection = { id: 'Section_abc', label: 'Settings' };
+      const { op, store } = createStore({
+        items: [
+          {
+            ...item,
+            fields: [
+              ...readFixtureFields(item),
+              { label: 'profile', section: appSection, type: 'STRING', value: 'admin' },
+            ],
+            sections: [appSection],
+          },
+        ],
+      });
+
+      expect(store.readMetadata(QUERY)).toMatchObject({ settings: { profile: 'admin' } });
+
+      store.setSecret(QUERY, SECRET, { settings: { profile: 'ops', region: 'us-east-1' } });
+
+      expect(op.items[0]?.['sections']).toStrictEqual([appSection]);
+      expect(store.readMetadata(QUERY)).toMatchObject({ settings: { profile: 'ops', region: 'us-east-1' } });
     });
   });
 

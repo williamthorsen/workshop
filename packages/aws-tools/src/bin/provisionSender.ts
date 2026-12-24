@@ -1,10 +1,11 @@
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import type { AwsClient, AwsFailure } from '../clients/aws/createAwsClient.ts';
+import { describeAwsFailure } from '../clients/aws/describeAwsFailure.ts';
 import type { VercelClient, VercelFailure } from '../clients/vercel/createVercelClient.ts';
+import { describeVercelFailure } from '../clients/vercel/describeVercelFailure.ts';
 import { arePoliciesEqual, buildSendPolicy, type SendPolicy } from '../ses/buildSendPolicy.ts';
 import type { PendingKey, PendingKeyStore } from '../ses/createPendingKeyStore.ts';
-import { describeAwsFailure, describeVercelFailure } from './describeCommandFailure.ts';
 import {
   type ProvisionOptions,
   type ProvisionSenderFlags,

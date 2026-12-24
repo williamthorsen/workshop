@@ -157,7 +157,7 @@ A consumer that fails does not stop the others, and its line names the reason wi
 
 ### Rotating a secret
 
-`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer of the credential and the username to each [`#username` consumer](#consumers), and redeploys each Vercel project that consumes it. It leaves the old token valid, adds its ID to the comma-separated IDs that the item records as `pending revocation`, and names the [`revoke`](#revoking-an-old-value) command that revokes it. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
+`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer of the credential and the username to each [`#username` consumer](#consumers), and redeploys each Vercel project that consumes it. It leaves the old token valid, adds its ID to the comma-separated IDs that the item records as `pending revocation`, and names the [`revoke`](#revoking-an-old-value) command that revokes it. The secret's `issuer` metadata selects the route; [Vercel](#vercel-tokens) and [AWS SES](#ses-sending-keys) are the issuers with a route.
 
 While a consumer is behind a value that its field holds, `rotate` resumes rather than rotates: It proves the stored value, pushes it to every consumer, current ones included, and redeploys, without creating a successor. A rotation that stopped once the successor was stored therefore finishes on its next run, and a consumer added since the last rotation receives the push that a rotation would give it. The next run rotates once every consumer has the stored value; a consumer that cannot receive it, such as a GitHub repository that no longer exists, keeps each run a resume until [`consumer remove`](#consumers) removes it. A resume reports the token that the item last recorded as pending revocation.
 
@@ -169,7 +169,7 @@ redeployed my-team/web-app, serving https://web-app-m4p7.vercel.app
 token tok_8Qa1 is ready to revoke once nothing uses it; revoke it with thor-secret revoke vercel-deploy-token --confirm tok_8Qa1
 ```
 
-A route may prove the successor, such as by sending with it, after `rotate` stores it and before any consumer receives it. A failed proof restores the item's previous value and metadata, then deletes the successor, so the item, the consumers, and the issuer are left as they were, as they are after a failed proof in a resume; when the restore itself fails, the successor is kept, since the item holds it, and the report names it. Vercel's route does not have a proof.
+A route may prove the successor, such as by sending with it, after `rotate` stores it and before any consumer receives it. A failed proof restores the item's previous value and metadata, then deletes the successor, so the item, the consumers, and the issuer are left as they were, as they are after a failed proof in a resume; when the restore itself fails, the successor is kept, since the item holds it, and the report names it. Vercel's route does not have a proof, and the AWS SES route has one.
 
 ```bash
 thor-secret rotate vercel-deploy-token --with vercel-admin-token --dry-run
@@ -185,9 +185,25 @@ redeployed my-team/web-app, serving https://web-app-k3j2.vercel.app
 token tok_8Qa1 is ready to revoke once nothing uses it; revoke it with thor-secret revoke vercel-deploy-token --confirm tok_8Qa1
 ```
 
+For an issuer without a route, `rotate` names the page that the item's `renewal url` records, at which to create the successor under a new label and store it with [`capture --label`](#capturing-a-token-from-a-browser). `--dry-run` runs every read and check, never the proof, and sends Vercel only reads; `--json` prints the result, with `resumed` for a run that resumed and `proof` as `proved`, `failed`, or `null` for a rotation that did not reach a proof. `thor-secret rotate --help` lists the exit codes.
+
+#### Vercel tokens
+
 Vercel creates a token only for a request authenticated by a token with the Full Account scope, so a team or project token is rotated with the stored Full Account token that `--with` names; the item records it as `rotated with`, and a later `rotate` uses it without the option. A Full Account token rotates itself. The successor takes the old token's name, scope, and lifetime, counted from the rotation; `rotate` finds the old token in the account's list by the prefix and suffix that Vercel shows of its value, and refuses rather than widen a scope that it cannot copy. A token that cannot be stored is deleted, so a failed rotation leaves the old value in force, and the report names the step at which it stopped; when 1Password fails after the store, rerunning `rotate` resumes with the stored token.
 
-For an issuer without a route, `rotate` names the page that the item's `renewal url` records, at which to create the successor under a new label and store it with [`capture --label`](#capturing-a-token-from-a-browser). `--dry-run` runs every read and check, never the proof, and sends Vercel only reads; `--json` prints the result, with `resumed` for a run that resumed and `proof` as `proved`, `failed`, or `null` for a rotation that did not reach a proof. `thor-secret rotate --help` lists the exit codes.
+#### SES sending keys
+
+An item whose `issuer` is `AWS SES` holds an IAM user's access key for sending mail through Amazon SES: its secret as the value and its ID as the username, which a [`#username` consumer](#consumers) receives. The route reaches AWS through `aws` (v2), which must be on `PATH` and logged in, under the settings that the item records as fields of a section labelled `Settings`, each field labelled by its name:
+
+| Setting    | Value                                                                |
+| ---------- | -------------------------------------------------------------------- |
+| `profile`  | The `aws` profile with which every step runs                         |
+| `region`   | The region of the SES identity                                       |
+| `user`     | The IAM user that holds the key                                      |
+| `from`     | The From address from which the key may send                         |
+| `identity` | Optional: the SES identity of `from` (default: the domain of `from`) |
+
+`thor-aws ses provision-sender` provisions the user and its policy; add the settings in the 1Password app. A rotation creates a key on the user and records the stored one as pending revocation, so the previous key keeps working until `revoke --confirm` deletes it. IAM allows a user two keys, so `rotate` refuses while the user holds a pending key, naming the `revoke` command that deletes it, and refuses a key that the item neither stores nor records as pending. `--with` does not apply, since the profile authenticates every step. The proof sends from `from` to SES's mailbox simulator, retried for up to a minute while the key propagates, and requires a send from another address on the identity to be refused.
 
 ### Revoking an old value
 
@@ -203,7 +219,7 @@ token tok_8Qa1  vercel-deploy-token  created 2026-11-23  expires 2026-12-23  las
 revoked token tok_8Qa1; removed it from the tokens pending revocation on vercel-deploy-token
 ```
 
-`--confirm` takes an ID that the item records as pending revocation, never a token's value. It refuses while a consumer is behind the current value, since that consumer may still use the old token, and refuses a token that matches the current value. Vercel's token is deleted through its API, authenticated as `rotate` authenticates the creation; a token that Vercel no longer lists is removed from the item without a request. `--json` prints the result, and `thor-secret revoke --help` lists the options and the exit codes.
+`--confirm` takes an ID that the item records as pending revocation, never a token's value. It refuses while a consumer is behind the current value, since that consumer may still use the old token, and refuses a token that matches the current value. Vercel's token is deleted through its API, authenticated as `rotate` authenticates the creation; a token that Vercel no longer lists is removed from the item without a request. An SES key is deleted through `aws` under the item's settings, and the listing shows each key's creation date and last use, which tells whether a deployment still sends with it; a key that IAM no longer lists is removed from the item without a request. `--json` prints the result, and `thor-secret revoke --help` lists the options and the exit codes.
 
 For an issuer without a revocation API, such as Atlassian, each pending entry is the label that `capture --label` recorded, and the listing makes no request. `--confirm <label>` with `--endpoint` and the page's selectors revokes the token in a browser that runs with remote debugging, as `capture` uses one:
 

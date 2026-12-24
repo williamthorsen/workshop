@@ -96,6 +96,9 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
       events.push(`aws deleteAccessKey ${accessKeyId}`);
       return { kind: 'ok' };
     },
+    getAccessKeyLastUsed() {
+      throw new Error('Unexpected call: provision-sender does not read when a key was last used');
+    },
     getAccountId: () => ({ kind: 'ok', accountId: '123456789012' }),
     getUser(user) {
       const found = users[user];
@@ -106,6 +109,9 @@ export function createProvisionWorld(seed: FakeWorldSeed = {}): ProvisionWorld {
       return document === undefined ? { kind: 'absent' } : { kind: 'found', document };
     },
     listAccessKeyIds: (user) => ({ kind: 'ok', accessKeyIds: [...findUser(user).keys] }),
+    listAccessKeys() {
+      throw new Error('Unexpected call: provision-sender lists key IDs alone');
+    },
     putUserPolicy(user, policyName, document) {
       findUser(user).policies[policyName] = document;
       events.push(`aws putUserPolicy ${policyName}`);

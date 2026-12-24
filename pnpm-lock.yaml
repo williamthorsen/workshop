@@ -768,6 +768,9 @@ importers:
 
   packages/secret-tools:
     dependencies:
+      '@williamthorsen/aws-tools':
+        specifier: workspace:^
+        version: link:../aws-tools
       '@williamthorsen/launchd-agent':
         specifier: workspace:^
         version: link:../launchd-agent

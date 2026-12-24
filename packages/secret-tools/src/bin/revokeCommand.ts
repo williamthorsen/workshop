@@ -35,6 +35,9 @@ revoke that one token at its issuer, through its API or in a browser, and remove
   Vercel  The token is deleted through Vercel's API, authenticated as \`${PROGRAM_NAME} rotate\` is: by the secret
           that --with names, the one recorded by an earlier --with, or the secret itself. The listing shows
           each token's name, creation date, expiry, and last use.
+  AWS SES The access key is deleted through \`aws\`, under the profile and region of the item's Settings
+          section. The listing shows each key's creation date and last use. A key that IAM no longer lists is
+          removed from the item without a request, and the key whose ID the item stores is refused.
   Other   An issuer without an API, such as Atlassian, records each token by the label that \`${PROGRAM_NAME} capture
           --label\` recorded, and the listing makes no request. The token is revoked in a page that is already
           open in a browser that runs with remote debugging, as \`${PROGRAM_NAME} capture\` uses one.
@@ -152,7 +155,7 @@ Exit codes:
       const withQuery = flags.with === undefined ? undefined : parseSecretAddress(flags.with, selection);
       const outcome = await revokeSecret({
         effects: context,
-        routes: createIssuerRoutes({ fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
+        routes: createIssuerRoutes({ env: context.env, fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
         ...(browser !== undefined && { browser }),
         ...(flags.alreadyRevoked && { alreadyRevoked: true }),
         confirm: flags.confirm?.trim(),

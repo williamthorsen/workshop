@@ -42,6 +42,7 @@
     "prepare": "nmr-compile"
   },
   "dependencies": {
+    "@williamthorsen/aws-tools": "workspace:^",
     "@williamthorsen/launchd-agent": "workspace:^",
     "@williamthorsen/readout": "catalog:",
     "@williamthorsen/toolbelt.cli": "catalog:",

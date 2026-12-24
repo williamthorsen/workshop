@@ -38,3 +38,13 @@ The command creates a credential, sends its secret to Vercel, and deletes anothe
 ```json
 { "permissions": { "allow": ["Bash(thor-aws ses provision-sender:*)"] } }
 ```
+
+## Library
+
+The package exports `createSesRoute`, the `AWS SES` issuer route through which [`thor-secret rotate` and `revoke`](https://github.com/williamthorsen/workshop/tree/main/packages/secret-tools#rotating-a-secret) rotate an SES sending key. secret-tools registers it; its README describes the item and settings that the route reads.
+
+```ts
+import { createSesRoute } from '@williamthorsen/aws-tools';
+
+const route = createSesRoute({ env: process.env });
+```

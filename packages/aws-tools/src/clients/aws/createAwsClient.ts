@@ -51,6 +51,19 @@ export function createAwsClient({ env, profile, region }: AwsClientOptions): Aws
       return outcome.kind === 'ok' ? { kind: 'ok' } : outcome;
     },
 
+    getAccessKeyLastUsed(accessKeyId) {
+      const outcome = runJson(['iam', 'get-access-key-last-used', '--access-key-id', accessKeyId]);
+      if (outcome.kind === 'failed' && outcome.code === 'NoSuchEntity') return { kind: 'absent' };
+      if (outcome.kind !== 'ok') return outcome;
+
+      const lastUsed = isRecord(outcome.data) ? outcome.data['AccessKeyLastUsed'] : undefined;
+      if (!isRecord(lastUsed)) return malformed('get-access-key-last-used');
+      const lastUsedAt = lastUsed['LastUsedDate'];
+      if (lastUsedAt !== undefined && typeof lastUsedAt !== 'string') return malformed('get-access-key-last-used');
+
+      return { kind: 'ok', lastUsedAt };
+    },
+
     getAccountId() {
       const outcome = runJson(['sts', 'get-caller-identity']);
       if (outcome.kind !== 'ok') return outcome;
@@ -77,6 +90,23 @@ export function createAwsClient({ env, profile, region }: AwsClientOptions): Aws
 
       const document = isRecord(outcome.data) ? outcome.data['PolicyDocument'] : undefined;
       return document === undefined ? malformed('get-user-policy') : { kind: 'found', document };
+    },
+
+    listAccessKeys(user) {
+      const outcome = runJson(['iam', 'list-access-keys', '--user-name', user]);
+      if (outcome.kind !== 'ok') return outcome;
+
+      const metadata = isRecord(outcome.data) ? outcome.data['AccessKeyMetadata'] : undefined;
+      if (!Array.isArray(metadata)) return malformed('list-access-keys');
+      const accessKeys: AccessKeyListing[] = [];
+      for (const entry of metadata) {
+        const id = isRecord(entry) ? entry['AccessKeyId'] : undefined;
+        const createdAt = isRecord(entry) ? entry['CreateDate'] : undefined;
+        if (typeof id !== 'string' || typeof createdAt !== 'string') return malformed('list-access-keys');
+        accessKeys.push({ accessKeyId: id, createdAt });
+      }
+
+      return { kind: 'ok', accessKeys };
     },
 
     listAccessKeyIds(user) {
@@ -156,11 +186,21 @@ export interface AccessKey {
   readonly secretAccessKey: string;
 }
 
-/** The methods that `provision-sender` calls on AWS. */
+/** An access key as IAM lists it: its ID and its creation time, as ISO 8601. */
+export interface AccessKeyListing {
+  readonly accessKeyId: string;
+  readonly createdAt: string;
+}
+
+/** The methods that `provision-sender` and the SES route call on AWS. */
 export interface AwsClient {
   readonly createAccessKey: (user: string) => AwsFailure | { kind: 'ok'; accessKey: AccessKey };
   readonly createUser: (user: string, tags: Readonly<Record<string, string>>) => AwsOutcome;
   readonly deleteAccessKey: (user: string, accessKeyId: string) => AwsOutcome;
+  /** Reads when a key was last used, as ISO 8601, or `undefined` for a key that has not been used. */
+  readonly getAccessKeyLastUsed: (
+    accessKeyId: string,
+  ) => AwsFailure | { kind: 'absent' } | { kind: 'ok'; lastUsedAt: string | undefined };
   readonly getAccountId: () => AwsFailure | { kind: 'ok'; accountId: string };
   readonly getUser: (
     user: string,
@@ -170,6 +210,7 @@ export interface AwsClient {
     policyName: string,
   ) => AwsFailure | { kind: 'absent' } | { kind: 'found'; document: unknown };
   readonly listAccessKeyIds: (user: string) => AwsFailure | { kind: 'ok'; accessKeyIds: string[] };
+  readonly listAccessKeys: (user: string) => AwsFailure | { kind: 'ok'; accessKeys: AccessKeyListing[] };
   readonly putUserPolicy: (user: string, policyName: string, document: unknown) => AwsOutcome;
   /** Sends a message with the given key rather than the profile, so that the send shows what the key may do. */
   readonly sendProofEmail: (input: { accessKey: AccessKey; from: string; to: string }) => AwsOutcome;
