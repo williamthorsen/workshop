@@ -39,7 +39,8 @@ export function applySecretMetadata(item: Record<string, unknown>, metadata: Sec
     });
     sections = withSection(sections, METADATA_SECTION);
   }
-  for (const [name, value] of Object.entries(metadata.settings ?? {})) {
+  const settings = Object.entries(metadata.settings ?? {});
+  for (const [name, value] of settings) {
     fields = upsertField(fields, (field) => isSectionField(field, SETTINGS_SECTION.id, name), {
       section: SETTINGS_SECTION,
       type: 'STRING',
