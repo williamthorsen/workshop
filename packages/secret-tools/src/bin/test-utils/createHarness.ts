@@ -46,6 +46,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     promptFailure,
     stdin = '',
     stored = {},
+    storedMetadata = {},
     tty = false,
     vaultRecords = [],
   } = options;
@@ -156,8 +157,17 @@ export function createHarness(options: HarnessOptions = {}): Harness {
           pushToConsumers: () => {
             throw new Error('The harness does not push; open a store over a fake op to test a push.');
           },
-          readSecret: () => {
-            throw new Error('The harness does not read a secret whole; open a store over a fake op to test it.');
+          readMetadata: (query) => {
+            const key = buildKey(query, selection);
+
+            return secrets.has(key) ? (storedMetadata[key] ?? {}) : 'missing';
+          },
+          readSecret: (query) => {
+            const key = buildKey(query, selection);
+            const value = secrets.get(key);
+            if (value === undefined) return 'missing';
+
+            return { addresses: [], consumers: [], metadata: storedMetadata[key] ?? {}, value };
           },
           removeConsumer: (query, address) => {
             state.consumerCalls.push({ action: 'remove', address, query });
@@ -315,6 +325,8 @@ export interface HarnessOptions {
   promptFailure?: string;
   stdin?: string;
   stored?: Record<string, string>;
+  /** The metadata that the 1Password store's `readSecret` reports for a stored secret, keyed as `stored` is. */
+  storedMetadata?: Record<string, SecretMetadata>;
   tty?: boolean;
   /** What the 1Password store's `listSecrets` returns. */
   vaultRecords?: SecretRecord[];

@@ -29,6 +29,12 @@ describe(buildSecretList, () => {
     ]);
   });
 
+  it("reports the token's label", () => {
+    const records = [{ consumers: [], metadata: { tokenLabel: 'deploy 2026-12' }, title: 'labelled' }];
+
+    expect(buildSecretList(records, TODAY).secrets[0]?.tokenLabel).toBe('deploy 2026-12');
+  });
+
   it('orders secrets with the same days left by address', () => {
     const records = [
       { consumers: [], metadata: { expiresOn: '2027-01-20' }, title: 'b' },
@@ -50,6 +56,7 @@ describe(buildSecretList, () => {
       issuer: 'Example Inc.',
       renewalUrl: null,
       scope: null,
+      tokenLabel: null,
       consumers: [],
     });
     expect(secrets.find(({ address }) => address === 'unexpiring')).toMatchObject({

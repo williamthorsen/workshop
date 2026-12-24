@@ -79,6 +79,8 @@ export interface SecretMetadata {
   /** The address of the secret whose value authenticates the creation of this one's successor. */
   readonly rotatedWith?: string;
   readonly scope?: string;
+  /** The label by which the issuer identifies the token that holds the current value. */
+  readonly tokenLabel?: string;
 }
 
 // region | Helpers
@@ -95,6 +97,7 @@ const SECTION_FIELDS = [
   { key: 'renewalUrl', label: 'renewal url', type: 'URL' },
   { key: 'rotatedWith', label: 'rotated with', type: 'STRING' },
   { key: 'scope', label: 'scope', type: 'STRING' },
+  { key: 'tokenLabel', label: 'token label', type: 'STRING' },
 ] as const;
 
 /**

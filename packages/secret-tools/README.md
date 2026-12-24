@@ -60,6 +60,8 @@ thor-secret capture atlassian-api-token --account me@example.com \
 
 The output names the token only by a fingerprint. An agent that prepared the form does not read the page between the click and the line that `capture` prints. `capture` checks that the store can be reached before it clicks, and reloads the page only after the store succeeds, so a token that could not be stored stays on screen to copy by hand. `thor-secret capture --help` lists the options, including the metadata options that `set` takes, and the exit codes.
 
+On the 1password backend, `--label <label>` records the label under which the new token was created, as the item's `token label`. Some issuers, such as Atlassian, identify a token by its label and refuse a duplicate, so a successor takes a new label. When the item already records a label, `capture --label` adds that old label to the item's `pending revocation`, for [`revoke`](#revoking-an-old-value) to revoke in the browser, and a capture without `--label` is refused before the click, so that the recorded label always belongs to the current value.
+
 ## 1Password backend
 
 The 1Password backend keeps each secret as one API Credential item in a vault, which makes the secret available on every machine that has the service account's token. It runs the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`) as a [service account](https://developer.1password.com/docs/service-accounts/), so it never raises the desktop app's prompt.
@@ -95,7 +97,7 @@ thor-secret list --expiring 30
 thor-secret list --json
 ```
 
-`--expires` sets the item's own expiry field, and `--issuer`, `--renewal-url`, and `--scope` set fields of its Metadata section. `set` keeps the metadata that it does not name, and changes metadata only together with a value; to change a field alone, edit it in the 1Password app. `list` prints each secret's expiry and the days left, soonest first, and `--expiring <days>` keeps the secrets that expire within that many days, including the expired ones. `list --json` prints the same entries with the issuer, the renewal URL, and the scope. On the keychain backend, the metadata options and `list` are usage errors.
+`--expires` sets the item's own expiry field, and `--issuer`, `--renewal-url`, `--scope`, and `--token-label` set fields of its Metadata section. `--token-label` records the label of a token stored before `capture --label` recorded one, so that a later `capture --label` queues it for revocation. Over an item that records a label, `set` requires `--token-label`, which is the recorded label when the value is unchanged; another label adds the recorded one to the item's `pending revocation`, as `capture --label` does, and a label that is pending leaves it, so that `revoke` never offers the current token. `set` keeps the metadata that it does not name, and changes metadata only together with a value; to change a field alone, edit it in the 1Password app. `list` prints each secret's expiry and the days left, soonest first, and `--expiring <days>` keeps the secrets that expire within that many days, including the expired ones. `list --json` prints the same entries with the issuer, the renewal URL, the scope, and the token label. On the keychain backend, the metadata options and `list` are usage errors.
 
 ### Consumers
 
@@ -163,7 +165,7 @@ token tok_8Qa1 is ready to revoke once nothing uses it; revoke it with thor-secr
 
 Vercel creates a token only for a request authenticated by a token with the Full Account scope, so a team or project token is rotated with the stored Full Account token that `--with` names; the item records it as `rotated with`, and a later `rotate` uses it without the option. A Full Account token rotates itself. The successor takes the old token's name, scope, and lifetime, counted from the rotation; `rotate` finds the old token in the account's list by the prefix and suffix that Vercel shows of its value, and refuses rather than widen a scope that it cannot copy. A token that cannot be stored is deleted, so a failed rotation leaves the old value in force, and the report names the step at which it stopped; when 1Password fails after the store, the report names the `push` that copies the stored token to its consumers, after which each Vercel project that consumes it needs a redeploy before the old token is revoked.
 
-For an issuer without a route, `rotate` names the page that the item's `renewal url` records, at which to create the successor and store it with [`capture`](#capturing-a-token-from-a-browser). `--dry-run` runs every read and check and sends Vercel only reads; `--json` prints the result. `thor-secret rotate --help` lists the exit codes.
+For an issuer without a route, `rotate` names the page that the item's `renewal url` records, at which to create the successor under a new label and store it with [`capture --label`](#capturing-a-token-from-a-browser). `--dry-run` runs every read and check and sends Vercel only reads; `--json` prints the result. `thor-secret rotate --help` lists the exit codes.
 
 ### Revoking an old value
 
@@ -179,7 +181,18 @@ token tok_8Qa1  vercel-deploy-token  created 2026-11-23  expires 2026-12-23  las
 revoked token tok_8Qa1; removed it from the tokens pending revocation on vercel-deploy-token
 ```
 
-`--confirm` takes an ID that the item records as pending revocation, never a token's value. It refuses while a consumer is behind the current value, since that consumer may still use the old token, and refuses a token that matches the current value. Vercel's token is deleted through its API, authenticated as `rotate` authenticates the creation; a token that Vercel no longer lists is removed from the item without a request. An issuer without a route stops before any request and names the page at which to revoke the token by hand. `--json` prints the result, and `thor-secret revoke --help` lists the exit codes.
+`--confirm` takes an ID that the item records as pending revocation, never a token's value. It refuses while a consumer is behind the current value, since that consumer may still use the old token, and refuses a token that matches the current value. Vercel's token is deleted through its API, authenticated as `rotate` authenticates the creation; a token that Vercel no longer lists is removed from the item without a request. `--json` prints the result, and `thor-secret revoke --help` lists the options and the exit codes.
+
+For an issuer without a revocation API, such as Atlassian, each pending entry is the label that `capture --label` recorded, and the listing makes no request. `--confirm <label>` with `--endpoint` and the page's selectors revokes the token in a browser that runs with remote debugging, as `capture` uses one:
+
+```bash
+thor-secret revoke atlassian-api-token --confirm 'atlassian-api-token 2026-06-24' \
+  --endpoint http://127.0.0.1:19400 --page https://id.atlassian.com/ \
+  --revoke-selector '[data-testid="deleteApiToken-atlassian-api-token 2026-06-24"]' \
+  --dialog-selector '[role="dialog"]' --confirm-selector '[data-testid="confirmation-modal-confirm-button"]'
+```
+
+`revoke` clicks the one control that `--revoke-selector` matches, and confirms only a dialog whose text contains the label, through the one element inside it that `--confirm-selector` matches. It then reloads the page, and removes the label from the item only when the control is gone. The page's text never reaches any output, and the same refusals apply as for Vercel: The label must be pending, and every consumer must be current. When the issuer no longer lists a token whose label is still pending, such as one that a run revoked before it could update the item, `--confirm <label> --already-revoked` removes the label without opening a page; an agent passes it only after the developer confirms that the token is gone.
 
 ### Expiry check
 

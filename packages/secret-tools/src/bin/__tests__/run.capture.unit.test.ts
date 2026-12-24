@@ -70,6 +70,88 @@ describe('capture', () => {
     ]);
   });
 
+  describe('with --label', () => {
+    const KEY = 'vault:work||atlassian-api-token';
+
+    it("records the new label and adds the old token's label to the entries pending revocation", async () => {
+      const { harness, result } = await capture(
+        [...ARGS, '--label', 'new 2026-12'],
+        { shownValue: VALUE },
+        {
+          config: ONEPASSWORD_CONFIG,
+          stored: { [KEY]: 'old-value' },
+          storedMetadata: { [KEY]: { issuer: 'Atlassian', pendingRevocation: 'older', tokenLabel: 'old 2026-06' } },
+        },
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(harness.secrets.get(KEY)).toBe(VALUE);
+      expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([
+        { pendingRevocation: 'older,old 2026-06', tokenLabel: 'new 2026-12' },
+      ]);
+    });
+
+    it('records the label of a new secret without anything pending revocation', async () => {
+      const { harness, result } = await capture(
+        [...ARGS, '--label', 'new 2026-12', '--issuer', 'Atlassian'],
+        { shownValue: VALUE },
+        { config: ONEPASSWORD_CONFIG },
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([
+        { issuer: 'Atlassian', tokenLabel: 'new 2026-12' },
+      ]);
+    });
+
+    it('refuses a capture without --label over an item that records a label, before the page opens', async () => {
+      const { calls, result } = await capture(
+        ARGS,
+        { shownValue: VALUE },
+        {
+          config: ONEPASSWORD_CONFIG,
+          stored: { [KEY]: 'old-value' },
+          storedMetadata: { [KEY]: { tokenLabel: 'old' } },
+        },
+      );
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(
+        '"atlassian-api-token" records "old" as its token\'s label; name the new token with --label <label>.',
+      );
+      expect(calls).toStrictEqual([]);
+    });
+
+    it('refuses the label that the item already records, before the page opens', async () => {
+      const { calls, harness, result } = await capture(
+        [...ARGS, '--label', 'same'],
+        { shownValue: VALUE },
+        {
+          config: ONEPASSWORD_CONFIG,
+          stored: { [KEY]: 'old-value' },
+          storedMetadata: { [KEY]: { tokenLabel: 'same' } },
+        },
+      );
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain('"atlassian-api-token" already records "same" as its token\'s label');
+      expect(calls).toStrictEqual([]);
+      expect(harness.secrets.get(KEY)).toBe('old-value');
+    });
+
+    it.each([
+      ['on the keychain backend', ['--label', 'new'], {}, '--label, --renewal-url'],
+      ['with a comma', ['--label', 'a,b'], { config: ONEPASSWORD_CONFIG }, '--label accepts a label without a comma'],
+      ['when blank', ['--label', ' '], { config: ONEPASSWORD_CONFIG }, '--label is empty.'],
+    ])('refuses a label %s before the page opens', async (_case, options, harnessOptions, message) => {
+      const { calls, result } = await capture([...ARGS, ...options], { shownValue: VALUE }, harnessOptions);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(message);
+      expect(calls).toStrictEqual([]);
+    });
+  });
+
   describe('before the click', () => {
     it('does not open the page when the store cannot be reached', async () => {
       const { calls, harness, result } = await capture(

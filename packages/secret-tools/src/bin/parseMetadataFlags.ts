@@ -16,11 +16,23 @@ export function parseMetadataFlags(flags: MetadataFlagValues): SecretMetadata | 
     metadata.renewalUrl = parseRenewalUrl(requireValue('--renewal-url', flags.renewalUrl));
   }
   if (flags.scope !== undefined) metadata.scope = requireValue('--scope', flags.scope);
+  if (flags.tokenLabel !== undefined) metadata.tokenLabel = parseTokenLabel('--token-label', flags.tokenLabel);
 
   return Object.keys(metadata).length === 0 ? undefined : metadata;
 }
 
-/** The options of `set` that record metadata, which require the 1Password backend. */
+/**
+ * Returns a token's label when it is not blank and does not contain a comma, which would split it in the
+ * comma-separated `pending revocation` field.
+ */
+export function parseTokenLabel(option: string, value: string): string {
+  requireValue(option, value);
+  if (value.includes(',')) throw new UsageError(`${option} accepts a label without a comma, not "${value}".`);
+
+  return value;
+}
+
+/** The options of `set` and `capture` that record metadata, which require the 1Password backend. */
 export const METADATA_FLAGS = {
   expires: {
     type: 'string',
@@ -50,6 +62,8 @@ export interface MetadataFlagValues {
   readonly issuer: string | undefined;
   readonly renewalUrl: string | undefined;
   readonly scope: string | undefined;
+  /** Set only by `set`, whose `--token-label` is not among the shared options. */
+  readonly tokenLabel?: string | undefined;
 }
 
 // region | Helpers

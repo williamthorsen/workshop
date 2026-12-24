@@ -72,6 +72,7 @@ function buildEntry(address: string, daysLeft: number | null): SecretListEntry {
     issuer: null,
     renewalUrl: null,
     scope: null,
+    tokenLabel: null,
     service: address,
   };
 }

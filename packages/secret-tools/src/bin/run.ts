@@ -179,8 +179,13 @@ it never enters an argument vector that any local process could read.
 On the 1password backend, a secret stored under a new service and account becomes a new API Credential item,
 and one stored over an existing item replaces the item's credential and keeps its other fields. --expires sets
 the item's own expiry, which the 1Password apps show, and --issuer, --renewal-url, and --scope set fields of its
-Metadata section. Metadata that the command does not name is kept. \`set\` changes metadata only together with a
-value; edit a field in the 1Password app to change it alone. The metadata options require the 1password backend.
+Metadata section. --token-label records the label by which the issuer identifies the token, which \`revoke\`
+matches once a later \`capture --label\` replaces it; use it for a token stored before its label was recorded.
+Over an item that records a token label, a value requires --token-label, which is the recorded label when the
+value is unchanged; another label adds the recorded one to the item's \`pending revocation\`, for \`revoke\`,
+and a label that is pending leaves it. Metadata that the command does not name is kept. \`set\` changes metadata
+only together with a value; edit a field in the 1Password app to change it alone. The metadata options require
+the 1password backend.
 
 The rest describes the keychain backend. The stored secret is read back and compared before this command
 reports success. Replacing an item that another program created can therefore raise a keychain access prompt,
@@ -194,7 +199,15 @@ share one 4,095-byte command line with it; a secret that would not fit is refuse
           description: 'Store a secret with its expiry and issuer on the 1password backend',
         },
       ],
-      flags: { ...SECRET_FLAGS, ...METADATA_FLAGS },
+      flags: {
+        ...SECRET_FLAGS,
+        ...METADATA_FLAGS,
+        tokenLabel: {
+          type: 'string',
+          description: "Record the label of the issuer's token that holds the value (1password backend only)",
+          valueHint: 'label',
+        },
+      },
       operands: [SERVICE_OPERAND],
       run: ({ context, flags, operands, stderr }) =>
         reportFailures(stderr, () => runSet(operands.service, flags, context)),
@@ -310,7 +323,8 @@ async function readSecret(effects: RunEffects): Promise<string> {
  * typed into this process.
  */
 async function runSet(service: string, flags: SecretWriterFlagValues, effects: RunEffects): Promise<number> {
-  const writer = openSecretWriter(service, flags, effects);
+  const writer = openSecretWriter(service, flags, effects, 'set');
+  writer.probe();
   writer.write(await readSecret(effects));
 
   return EXIT_OK;

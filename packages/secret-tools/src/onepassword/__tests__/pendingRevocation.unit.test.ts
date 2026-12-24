@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addPendingRevocation, parsePendingRevocation } from '../pendingRevocation.ts';
+import { addPendingRevocation, parsePendingRevocation, removePendingRevocation } from '../pendingRevocation.ts';
 
 describe(addPendingRevocation, () => {
   it('appends an entry to the recorded ones', () => {
@@ -13,6 +13,16 @@ describe(addPendingRevocation, () => {
 
   it('starts the list when nothing is recorded', () => {
     expect(addPendingRevocation(undefined, 'tok_1')).toBe('tok_1');
+  });
+});
+
+describe(removePendingRevocation, () => {
+  it('removes an entry and keeps the others in order', () => {
+    expect(removePendingRevocation('tok_1, tok_2,tok_3', 'tok_2')).toBe('tok_1,tok_3');
+  });
+
+  it('returns an empty list when the entry was the only one', () => {
+    expect(removePendingRevocation('tok_1', 'tok_1')).toBe('');
   });
 });
 

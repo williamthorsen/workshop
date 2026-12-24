@@ -3,6 +3,7 @@ import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cl
 import { type CaptureResult, captureSecret } from '../capture/captureSecret.ts';
 import { SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { openSecretWriter } from './openSecretWriter.ts';
+import { DEFAULT_TIMEOUT_SECONDS, parseEndpoint, parseTimeout, requireOption } from './parseBrowserFlags.ts';
 import { METADATA_FLAGS } from './parseMetadataFlags.ts';
 import { renderCaptureFailure, renderCaptureJson, renderCaptureSuccess } from './renderCaptureResult.ts';
 import { EXIT_BACKEND, EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
@@ -10,9 +11,6 @@ import type { RunEffects } from './run.ts';
 import { withholdValue } from './withholdValue.ts';
 
 const { defineCommand } = createCli<RunEffects>();
-
-/** How long to wait for the value after the click when `--timeout` is omitted. */
-const DEFAULT_TIMEOUT_SECONDS = 10;
 
 /** The `capture` command, which stores a token that an issuer's page creates and shows once. */
 export const captureCommand: Command<RunEffects> = defineCommand({
@@ -38,6 +36,12 @@ match any element that shows text, or the new token could not be told apart from
 for the value after the click. --expires, --issuer, --renewal-url, and --scope record metadata as \`set\` does and
 require the 1password backend.
 
+--label records the label under which the new token was created, which the agent typed into the issuer's form, as the
+item's \`token label\`. When the item already records a label, that label is the old token's: \`capture\` adds it to
+the item's \`pending revocation\`, for \`${PROGRAM_NAME} revoke\` to revoke in the browser, and refuses a --label
+equal to it before the click. Over an item that records a label, --label is required. --label requires the 1password
+backend and refuses a label that contains a comma.
+
 --json prints the secret, whether the click was made, whether the value was stored, whether the page was left, the
 fingerprint, and the failed step with its reason.
 
@@ -45,14 +49,16 @@ Exit codes:
   0  The token was stored and the page reloaded
   1  The element to click was not found, the value selector already matched text before the click, the value did
      not appear after the click, or the value was stored and the page could not be reloaded
-  2  Usage or validation error, including a browser that has no page, or several, that --page selects
+  2  Usage or validation error, including a browser that has no page, or several, that --page selects, and a
+     --label that the item already records or that is missing over an item that records one
   3  The store or the browser could not be reached before the click, or the store failed after it`,
   examples: [
     {
       command:
         '{invocation} atlassian-api-token --account me@example.com --endpoint http://127.0.0.1:19400 \\\n' +
         '  --page https://id.atlassian.com/ --click-selector \'[data-testid="submitLabel"]\' \\\n' +
-        '  --value-selector \'[data-testid="apiTokenField"]\' --expires 2027-01-15 --issuer Atlassian',
+        '  --value-selector \'[data-testid="apiTokenField"]\' --expires 2027-01-15 --issuer Atlassian \\\n' +
+        "  --label 'atlassian-api-token 2026-12-24'",
       description: "Store the token that Atlassian's API-token dialog creates",
     },
   ],
@@ -70,6 +76,11 @@ Exit codes:
       valueHint: 'url',
     },
     json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
+    label: {
+      type: 'string',
+      description: 'Record the label under which the issuer created the token (1password backend only)',
+      valueHint: 'label',
+    },
     page: {
       type: 'string',
       description: 'Act on the page whose URL starts with this prefix (default: the only page)',
@@ -94,7 +105,7 @@ Exit codes:
     const timeoutMilliseconds = parseTimeout(flags.timeout) * 1000;
 
     return reportFailures(stderr, async () => {
-      const writer = openSecretWriter(operands.service, flags, context);
+      const writer = openSecretWriter(operands.service, flags, context, 'capture');
       const urlPrefix = flags.page;
       const result = await captureSecret({
         clickSelector,
@@ -123,37 +134,6 @@ Exit codes:
 });
 
 // region | Helpers
-
-/** Returns the endpoint when it is an absolute `http` or `https` URL. */
-function parseEndpoint(value: string): string {
-  const protocol = URL.canParse(value) ? new URL(value).protocol : undefined;
-  if (protocol !== 'http:' && protocol !== 'https:') {
-    throw new UsageError(
-      `--endpoint accepts the browser's DevTools URL, such as http://127.0.0.1:9222, not "${value}".`,
-    );
-  }
-
-  return value;
-}
-
-/** Returns the seconds that `--timeout` names, which must be a positive number. */
-function parseTimeout(value: string | undefined): number {
-  if (value === undefined) return DEFAULT_TIMEOUT_SECONDS;
-
-  const seconds = Number(value);
-  if (value.trim() === '' || !Number.isFinite(seconds) || seconds <= 0) {
-    throw new UsageError(`--timeout accepts a positive number of seconds, such as 10, not "${value}".`);
-  }
-
-  return seconds;
-}
-
-/** Returns the value of a required option, refusing an absent or empty one. */
-function requireOption(option: string, value: string | undefined): string {
-  if (value === undefined || value.trim() === '') throw new UsageError(`${option} is required.`);
-
-  return value;
-}
 
 /** Chooses the exit code that the capture's outcome calls for. */
 function selectExitCode({ clicked, failure }: CaptureResult): number {

@@ -25,6 +25,7 @@ export function buildSecretList(
       issuer: metadata.issuer ?? null,
       renewalUrl: metadata.renewalUrl ?? null,
       scope: metadata.scope ?? null,
+      tokenLabel: metadata.tokenLabel ?? null,
       consumers: consumers
         .map(({ address, behind, pushedAt }) => ({ address, pushedAt, behind }))
         .toSorted((left, right) => left.address.localeCompare(right.address)),
@@ -109,6 +110,7 @@ export interface SecretListEntry {
   readonly issuer: string | null;
   readonly renewalUrl: string | null;
   readonly scope: string | null;
+  readonly tokenLabel: string | null;
   /** The places to which the value is copied, in address order. */
   readonly consumers: readonly ListedConsumer[];
 }
