@@ -5,15 +5,7 @@ import { selectConsumerValue } from '../consumers/parseConsumerAddress.ts';
 import { type ConsumerPushOutcome, pushToConsumer } from '../consumers/pushToConsumer.ts';
 import { type DeploymentOutcome, takeEffect } from '../consumers/takeEffect.ts';
 import { findIssuerRoute } from '../issuers/findIssuerRoute.ts';
-import type { IssuerRoute } from '../issuers/issuerRoute.ts';
-import {
-  createSuccessorToken,
-  planSuccessorToken,
-  type SuccessorFailure,
-  type SuccessorInput,
-  type SuccessorResult,
-  type VercelTokenApi,
-} from '../issuers/vercelTokens.ts';
+import type { IssuerRoute, RouteContext, RouteFailure, Successor } from '../issuers/issuerRoute.ts';
 import { buildItemTitle } from '../onepassword/buildItemTitle.ts';
 import type { OnePasswordStore, PushResult, StoredSecret } from '../onepassword/createOnePasswordStore.ts';
 import { addPendingRevocation } from '../onepassword/pendingRevocation.ts';
@@ -65,7 +57,6 @@ export function resolveCreatingSecret({
 
 /** What `rotateSecret` takes. */
 export interface RotateInput {
-  readonly api: VercelTokenApi;
   readonly dryRun: boolean;
   readonly effects: RunEffects;
   readonly query: SecretQuery;
@@ -77,11 +68,11 @@ export interface RotateInput {
 }
 
 /**
- * Runs a rotation's steps in order and returns its report. A step that fails stops the steps after it, except that
- * a failed consumer does not stop the others or the redeploys of the projects that were pushed.
+ * Runs a rotation's steps in order and returns its report: create, store, prove, push, and redeploy. A step that
+ * fails stops the steps after it, except that a failed consumer does not stop the others or the redeploys of the
+ * projects that were pushed. A failed proof restores the item's previous value before it deletes the successor.
  */
 export async function rotateSecret({
-  api,
   dryRun,
   effects,
   query,
@@ -96,7 +87,10 @@ export async function rotateSecret({
 
   const { issuer, renewalUrl } = stored.metadata;
   const missingRoute = describeMissingRoute(routes, query, issuer, renewalUrl);
-  if (missingRoute !== undefined || issuer === undefined) return stop(EXIT_NO_RESULT, missingRoute ?? '');
+  const route = findIssuerRoute(routes, issuer);
+  if (missingRoute !== undefined || issuer === undefined || route === undefined) {
+    return stop(EXIT_NO_RESULT, missingRoute ?? '');
+  }
 
   const resolved = resolveCreatingSecret({ query, selection, store, stored, withQuery });
   const creatingSecret = resolved.secret;
@@ -114,31 +108,56 @@ export async function rotateSecret({
     issuer,
     newToken: null,
     pendingRevocation: null,
+    proof: null,
     secret,
     stored: false,
   };
-  const input = { api, creatingToken: creating.value, now: effects.now, oldValue: stored.value };
+  const context: RouteContext = {
+    creatingValue: creating.value,
+    effects: { now: effects.now, sleep: effects.sleep },
+    secret,
+    stored: { metadata: stored.metadata, value: stored.value },
+  };
 
-  if (dryRun) return checkRotation(report, input, stored, effects);
+  if (dryRun) return checkRotation(report, route, context, stored, effects);
 
-  const created = await createSuccessorToken(input);
-  if (!created.ok) return failAt(report, created.step, describeSuccessorFailure(created, report), exitCodeFor(created));
-  const expiresOn = created.token.expiresAt === undefined ? null : formatDate(created.token.expiresAt);
-  report.newToken = { expiresOn, id: created.token.id };
+  const created = await route.create(context);
+  if (!created.ok) return failRoute(report, route, created.failure);
+  const successor = created.data;
+  report.newToken = { expiresOn: successor.expiresOn ?? null, id: successor.id };
 
   const storeFailure = await storeSuccessor({
-    api,
-    created,
-    creatingToken: creating.value,
-    expiresOn,
+    context,
     query,
-    stored,
+    route,
     store,
+    stored,
+    successor,
     withSecret: withQuery === undefined ? undefined : creatingSecret,
   });
   if (storeFailure !== undefined) return failAt(report, 'store', storeFailure, EXIT_BACKEND);
   report.stored = true;
-  report.pendingRevocation = created.oldTokenId;
+  report.pendingRevocation = successor.pendingEntry;
+
+  if (route.prove !== undefined) {
+    const credential = {
+      value: successor.value,
+      ...(successor.username !== undefined && { username: successor.username }),
+    };
+    const proved = await route.prove(credential, context);
+    if (!proved.ok)
+      return undoUnprovedSuccessor({
+        context,
+        failure: proved.failure,
+        query,
+        report,
+        route,
+        store,
+        stored,
+        successor,
+      });
+    report.proof = 'proved';
+  }
 
   const pushed = pushStoredSecret(query, store, effects);
   if (typeof pushed === 'string') return failAt(report, 'push', pushed, EXIT_BACKEND);
@@ -161,14 +180,15 @@ export async function rotateSecret({
  */
 async function checkRotation(
   report: RotateDraft,
-  input: SuccessorInput,
+  route: IssuerRoute,
+  context: RouteContext,
   stored: StoredSecret,
   effects: RunEffects,
 ): Promise<RotateOutcome> {
-  const plan = await planSuccessorToken(input);
-  if (!plan.ok) return failAt(report, plan.step, describeSuccessorFailure(plan, report), exitCodeFor(plan));
+  const plan = await route.plan(context);
+  if (!plan.ok) return failRoute(report, route, plan.failure);
 
-  report.pendingRevocation = plan.oldToken.id;
+  report.pendingRevocation = plan.data.pendingEntry;
   const values = { credential: stored.value, username: stored.metadata.username };
   report.consumers = stored.addresses.map((address) =>
     pushToConsumer(address, selectConsumerValue(address, values), {
@@ -178,6 +198,15 @@ async function checkRotation(
     }),
   );
   return finish(report);
+}
+
+/** Deletes a successor, returning what happened, for the reason of the failure that required it. */
+async function deleteSuccessor(route: IssuerRoute, successor: Successor, context: RouteContext): Promise<string> {
+  const deleted = await route.deleteSuccessor(successor, context);
+
+  return deleted.ok
+    ? `deleted the new token ${successor.id}`
+    : `the new token ${successor.id} could not be deleted (${deleted.failure.reason}); delete it in ${route.name}`;
 }
 
 /**
@@ -201,17 +230,21 @@ function describeMissingRoute(
 }
 
 /**
- * Describes a failure of the successor route, pointing to `--with` when a secret that authenticates its own rotation
- * lacks the Full Account scope.
+ * Describes a failure of a route, pointing to `--with` when a secret that authenticated its own rotation could not
+ * create its successor.
  */
-function describeSuccessorFailure(failure: SuccessorFailure, { creatingSecret, secret }: RotateDraft): string {
-  return failure.step === 'check-creating-token' && creatingSecret === secret
-    ? `${failure.reason}; name a stored Full Account token with --with <service>[:<account>]`
+function describeRouteFailure(
+  failure: RouteFailure,
+  { creatingSecretHint }: IssuerRoute,
+  { creatingSecret, secret }: RotateDraft,
+): string {
+  return failure.needsCreatingSecret === true && creatingSecretHint !== undefined && creatingSecret === secret
+    ? `${failure.reason}; name ${creatingSecretHint} with --with <service>[:<account>]`
     : failure.reason;
 }
 
-/** Returns the exit code for a failure of the successor route: 3 when Vercel cannot serve the request, else 1. */
-function exitCodeFor(failure: SuccessorFailure): number {
+/** Returns the exit code for a failure of a route: 3 when the issuer cannot serve the request, else 1. */
+function exitCodeFor(failure: RouteFailure): number {
   return failure.kind === 'unauthorized' || failure.kind === 'unavailable' || failure.kind === 'unreachable'
     ? EXIT_BACKEND
     : EXIT_NO_RESULT;
@@ -222,6 +255,11 @@ function failAt(report: RotateDraft, step: string, reason: string, exitCode: num
   report.failure = { reason, step };
 
   return { exitCode, kind: 'reported', notes: [], report };
+}
+
+/** Records the step of a route at which the rotation stopped, with its exit code. */
+function failRoute(report: RotateDraft, route: IssuerRoute, failure: RouteFailure): RotateOutcome {
+  return failAt(report, failure.step, describeRouteFailure(failure, route, report), exitCodeFor(failure));
 }
 
 /**
@@ -243,11 +281,6 @@ function finish(report: RotateDraft, notes: readonly string[] = [], exitCode?: n
     notes: [...consumerNote, ...notes],
     report,
   };
-}
-
-/** Formats a time in milliseconds since the epoch as its UTC date, `YYYY-MM-DD`. */
-function formatDate(time: number): string {
-  return new Date(time).toISOString().slice(0, 10);
 }
 
 /**
@@ -284,6 +317,7 @@ interface RotateDraft {
   issuer: string;
   newToken: { readonly expiresOn: string | null; readonly id: string } | null;
   pendingRevocation: string | null;
+  proof: 'failed' | 'proved' | null;
   secret: string;
   stored: boolean;
 }
@@ -304,44 +338,82 @@ function stop(exitCode: number, message: string): RotateOutcome {
 }
 
 /**
- * Stores the successor with its expiry and the old token's ID, returning `undefined`, or, when 1Password fails, the
- * reason, after deleting the successor so that the old value stays in force.
+ * Stores the successor with its expiry, its username, and the replaced value's entry, returning `undefined`, or,
+ * when 1Password fails, the reason, after deleting the successor so that the old value stays in force.
  */
 async function storeSuccessor({
-  api,
-  created,
-  creatingToken,
-  expiresOn,
+  context,
   query,
+  route,
   store,
   stored,
+  successor,
   withSecret,
 }: {
-  readonly api: VercelTokenApi;
-  readonly created: Extract<SuccessorResult, { ok: true }>;
-  readonly creatingToken: string;
-  readonly expiresOn: string | null;
+  readonly context: RouteContext;
   readonly query: SecretQuery;
+  readonly route: IssuerRoute;
   readonly store: OnePasswordStore;
   readonly stored: StoredSecret;
+  readonly successor: Successor;
   readonly withSecret: string | undefined;
 }): Promise<string | undefined> {
   try {
-    store.setSecret(query, created.value, {
-      ...(expiresOn !== null && { expiresOn }),
-      pendingRevocation: addPendingRevocation(stored.metadata.pendingRevocation, created.oldTokenId),
+    store.setSecret(query, successor.value, {
+      ...(successor.expiresOn !== undefined && { expiresOn: successor.expiresOn }),
+      pendingRevocation: addPendingRevocation(stored.metadata.pendingRevocation, successor.pendingEntry),
       ...(withSecret !== undefined && { rotatedWith: withSecret }),
+      ...(successor.username !== undefined && { username: successor.username }),
     });
     return undefined;
   } catch (error) {
     if (!(error instanceof SecretStoreError)) throw error;
 
-    const deleted = await api.deleteToken(creatingToken, created.token.id);
-    const cleanup = deleted.ok
-      ? `deleted the new token ${created.token.id}`
-      : `the new token ${created.token.id} could not be deleted (${deleted.failure.detail}); delete it in Vercel`;
-    return `${describeError(error)}; ${cleanup}`;
+    return `${describeError(error)}; ${await deleteSuccessor(route, successor, context)}`;
   }
+}
+
+/**
+ * Undoes a successor whose proof failed: restores the item's previous value, then deletes the successor. A successor
+ * whose restore fails is not deleted, since the item still holds it.
+ */
+async function undoUnprovedSuccessor({
+  context,
+  failure,
+  query,
+  report,
+  route,
+  store,
+  stored,
+  successor,
+}: {
+  readonly context: RouteContext;
+  readonly failure: RouteFailure;
+  readonly query: SecretQuery;
+  readonly report: RotateDraft;
+  readonly route: IssuerRoute;
+  readonly store: OnePasswordStore;
+  readonly stored: StoredSecret;
+  readonly successor: Successor;
+}): Promise<RotateOutcome> {
+  report.proof = 'failed';
+  const reason = describeRouteFailure(failure, route, report);
+
+  let restoreFailure: string | undefined;
+  try {
+    if (store.restoreSecret(query, stored) === 'missing') restoreFailure = 'the item is no longer stored';
+  } catch (error) {
+    if (!(error instanceof SecretStoreError)) throw error;
+    restoreFailure = describeError(error);
+  }
+  if (restoreFailure !== undefined) {
+    const held = `the previous value could not be restored (${restoreFailure}), so "${report.secret}" holds the new token ${successor.id}, which was not deleted; no consumer has it and the old value is still valid, so store the old value with ${PROGRAM_NAME} set`;
+    return failAt(report, failure.step, `${reason}; ${held}`, EXIT_BACKEND);
+  }
+  report.stored = false;
+
+  const deleted = await deleteSuccessor(route, successor, context);
+  return failAt(report, failure.step, `${reason}; restored the previous value and ${deleted}`, exitCodeFor(failure));
 }
 
 // endregion | Helpers

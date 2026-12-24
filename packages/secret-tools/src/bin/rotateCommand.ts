@@ -1,7 +1,6 @@
 import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { createIssuerRoutes } from '../issuers/createIssuerRoutes.ts';
-import { createVercelTokenApi } from '../issuers/vercelTokens.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { renderRotateJson, renderRotateText } from './renderRotateResult.ts';
 import { PROGRAM_NAME, reportFailures } from './reportFailures.ts';
@@ -71,7 +70,6 @@ Exit codes:
       const withQuery = flags.with === undefined ? undefined : parseSecretAddress(flags.with, selection);
       const store = context.openOnePasswordStore(selection.vault);
       const outcome = await rotateSecret({
-        api: createVercelTokenApi({ baseUrl: context.vercelApiUrl, fetch: context.fetch }),
         routes: createIssuerRoutes({ fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
         dryRun: flags.dryRun,
         effects: context,

@@ -11,6 +11,7 @@ export function renderRotateJson(report: RotateReport): string {
     creatingSecret: report.creatingSecret,
     newToken: report.newToken,
     stored: report.stored,
+    proof: report.proof,
     consumers: report.consumers.map((outcome) => ({
       address: outcome.address,
       status: outcome.status,
@@ -43,6 +44,7 @@ export function renderRotateText(report: RotateReport): string {
     lines.push(`created token ${report.newToken.id} with ${report.creatingSecret}, ${expiry}`);
   }
   if (report.stored) lines.push(`stored ${report.secret}`);
+  if (report.proof === 'proved') lines.push('proved the new token');
   for (const outcome of report.consumers) {
     lines.push(
       outcome.status === 'failed' ? `failed ${outcome.address}: ${outcome.detail}` : `${verb} ${outcome.address}`,
@@ -66,6 +68,8 @@ export interface RotateReport {
   readonly newToken: { readonly expiresOn: string | null; readonly id: string } | null;
   /** The issuer's ID of the old token, once the rotation has identified it. */
   readonly pendingRevocation: string | null;
+  /** Whether the route proved the successor, or `null` when it did not reach a proof or does not have one. */
+  readonly proof: 'failed' | 'proved' | null;
   readonly secret: string;
   readonly stored: boolean;
 }
