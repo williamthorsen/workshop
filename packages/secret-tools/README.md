@@ -97,11 +97,11 @@ thor-secret list --expiring 30
 thor-secret list --json
 ```
 
-`--expires` sets the item's own expiry field, and `--issuer`, `--renewal-url`, `--scope`, and `--token-label` set fields of its Metadata section. `--token-label` records the label of a token stored before `capture --label` recorded one, so that a later `capture --label` queues it for revocation. Over an item that records a label, `set` requires `--token-label`, which is the recorded label when the value is unchanged; another label adds the recorded one to the item's `pending revocation`, as `capture --label` does, and a label that is pending leaves it, so that `revoke` never offers the current token. `set` keeps the metadata that it does not name, and changes metadata only together with a value; to change a field alone, edit it in the 1Password app. `list` prints each secret's expiry and the days left, soonest first, and `--expiring <days>` keeps the secrets that expire within that many days, including the expired ones. `list --json` prints the same entries with the issuer, the renewal URL, the scope, and the token label. On the keychain backend, the metadata options and `list` are usage errors.
+`--expires` sets the item's own expiry field, `--username` sets its own username field, such as the ID of a key whose secret is the value, and `--issuer`, `--renewal-url`, `--scope`, and `--token-label` set fields of its Metadata section. `--token-label` records the label of a token stored before `capture --label` recorded one, so that a later `capture --label` queues it for revocation. Over an item that records a label, `set` requires `--token-label`, which is the recorded label when the value is unchanged; another label adds the recorded one to the item's `pending revocation`, as `capture --label` does, and a label that is pending leaves it, so that `revoke` never offers the current token. `set` keeps the metadata that it does not name, and changes metadata only together with a value; to change a field alone, edit it in the 1Password app. `list` prints each secret's expiry and the days left, soonest first, and `--expiring <days>` keeps the secrets that expire within that many days, including the expired ones. `list --json` prints the same entries with the issuer, the renewal URL, the scope, and the token label. On the keychain backend, the metadata options and `list` are usage errors.
 
 ### Consumers
 
-A consumer is a place to which a secret's value is copied. `consumer add` records one on the secret's item, and `list` shows each consumer under its secret with its last push and whether it is behind:
+A consumer is a place to which a secret's value, or its item's username, is copied. `consumer add` records one on the secret's item, and `list` shows each consumer under its secret with its last push and whether it is behind:
 
 ```bash
 thor-secret consumer add npm-token github:williamthorsen/workshop/NPM_TOKEN
@@ -122,13 +122,23 @@ A consumer is addressed in one of two forms:
 - `github:<owner>/<repo>/<NAME>`: a repository's Actions secret. Environment and organization secrets are not consumers.
 - `vercel:<team>/<project>/<NAME>`: a project's sensitive environment variable, in Production and Preview.
 
-`consumer add` refuses any other address as a usage error, and keeps a consumer that is already recorded. `consumer remove` takes the address as `list` shows it, so it also removes a consumer that was added or renamed in the 1Password app, and exits 1 when the secret does not have the consumer. Neither action prompts for confirmation. On the keychain backend, `consumer` is a usage error.
+A consumer receives the item's credential, unless its address ends in `#username`, in which case it receives the item's username field. One item then feeds both parts of a key, such as an access key whose ID `set --username` stores beside its secret:
 
-A consumer is behind when it was never pushed, or when the value last pushed to it differs from the current one. `list` compares a fingerprint of the value rather than a time, so a value edited in the 1Password app makes its consumers behind. `list --json` reports each consumer's `address`, `pushedAt`, and `behind`. [`push`](#pushing-to-consumers) copies the value to the consumers and records each push.
+```bash
+pbpaste | thor-secret set ses-key --username AKIAEXAMPLE
+thor-secret consumer add ses-key vercel:my-team/web-app/SES_ACCESS_KEY_ID#username
+thor-secret consumer add ses-key vercel:my-team/web-app/SES_SECRET_ACCESS_KEY
+```
+
+The suffix is part of the address, as `list` shows it and `consumer remove` takes it. A push to a `#username` consumer of an item without a username fails for that consumer alone.
+
+`consumer add` refuses any other address, and any other suffix, as a usage error, and keeps a consumer that is already recorded. `consumer remove` takes the address as `list` shows it, so it also removes a consumer that was added or renamed in the 1Password app, and exits 1 when the secret does not have the consumer. Neither action prompts for confirmation. On the keychain backend, `consumer` is a usage error.
+
+A consumer is behind when it was never pushed, or when the value last pushed to it differs from the current value of the field that it receives. `list` compares a fingerprint of the value rather than a time, so a value edited in the 1Password app makes its consumers behind. `list --json` reports each consumer's `address`, `pushedAt`, and `behind`. [`push`](#pushing-to-consumers) copies the value to the consumers and records each push.
 
 ### Pushing to consumers
 
-`push` copies a secret's value to every consumer that its item records, one at a time, and records each successful push, so that `list` no longer shows that consumer as behind:
+`push` copies to every consumer that a secret's item records, one at a time, the field that [the consumer receives](#consumers), and records each successful push, so that `list` no longer shows that consumer as behind:
 
 ```bash
 thor-secret push npm-token --dry-run
@@ -147,7 +157,7 @@ A consumer that fails does not stop the others, and its line names the reason wi
 
 ### Rotating a secret
 
-`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer, and redeploys each Vercel project that consumes it. It leaves the old token valid, adds its ID to the comma-separated IDs that the item records as `pending revocation`, and names the [`revoke`](#revoking-an-old-value) command that revokes it. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
+`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer of the credential and the username to each [`#username` consumer](#consumers), and redeploys each Vercel project that consumes it. It leaves the old token valid, adds its ID to the comma-separated IDs that the item records as `pending revocation`, and names the [`revoke`](#revoking-an-old-value) command that revokes it. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
 
 ```bash
 thor-secret rotate vercel-deploy-token --with vercel-admin-token --dry-run

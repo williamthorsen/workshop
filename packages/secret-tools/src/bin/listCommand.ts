@@ -13,9 +13,10 @@ export const listCommand: Command<RunEffects> = defineCommand({
   summary: 'List the secrets with their expiry, soonest first',
   description: `Print one row per secret in the vault with its expiry and the days left, soonest first, and the secrets
 without an expiry last. Under each row, print one line per consumer with its last push, or \`never\`, and
-\`behind\` when it was never pushed or was last pushed a value other than the current one. A secret's value is never
-printed. Requires the 1password backend. When the expiry check is installed on this Mac and has not completed for
-more than two days, also warn on stderr.`,
+\`behind\` when it was never pushed or was last pushed a value other than the current value of its field, the
+credential or, for a #username consumer, the username. A secret's value is never printed. Requires the 1password
+backend. When the expiry check is installed on this Mac and has not completed for more than two days, also warn on
+stderr.`,
   epilog: `--json prints each secret with its service, account, expiry (expiresOn, as YYYY-MM-DD), days left
 (daysLeft, negative once expired), issuer, renewal URL, and scope, each null when unset, and its consumers, each
 with its address, its last push (pushedAt, as YYYY-MM-DDTHH:MM:SSZ, null when never pushed), and behind.
