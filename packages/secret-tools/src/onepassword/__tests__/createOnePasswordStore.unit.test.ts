@@ -2,7 +2,7 @@ import { isRecord } from '@williamthorsen/toolbelt.objects';
 import { SecretStoreError, UnstorableSecretError } from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { createOnePasswordStore } from '../createOnePasswordStore.ts';
+import { createOnePasswordStore, type StoredSecret } from '../createOnePasswordStore.ts';
 import {
   createFakeItem,
   createFakeOp,
@@ -395,6 +395,51 @@ describe(createOnePasswordStore, () => {
     });
   });
 
+  describe('restoreSecret', () => {
+    it("restores the value and a rotation's metadata, keeping every other field", () => {
+      const { op, store } = createStore({ items: [presentWithMetadata(TITLE)] });
+      const original = op.items[0] ?? {};
+      const previous = readStored(store);
+      store.setSecret(QUERY, 'NEW-VALUE', {
+        expiresOn: '2031-02-03',
+        pendingRevocation: 'tok_old',
+        rotatedWith: 'admin-token',
+        username: 'AKIANEW',
+      });
+
+      expect(store.restoreSecret(QUERY, previous)).toBe('restored');
+
+      expect(store.readSecret(QUERY)).toMatchObject({ metadata: previous.metadata, value: SECRET });
+      const untouched = (item: FakeItem) => readFixtureFields(item).filter(isUnchangedByRotation);
+      expect(untouched(op.items[0] ?? {})).toStrictEqual(untouched(original));
+      expect(JSON.stringify(op.calls.map(({ args }) => args))).not.toContain(SECRET);
+    });
+
+    it('clears the metadata that the snapshot lacks', () => {
+      const { op, store } = createStore({ items: [present(TITLE)] });
+      const previous = readStored(store);
+      store.setSecret(QUERY, 'NEW-VALUE', {
+        expiresOn: '2031-02-03',
+        pendingRevocation: 'tok_old',
+        rotatedWith: 'admin-token',
+        username: 'AKIANEW',
+      });
+
+      store.restoreSecret(QUERY, previous);
+
+      expect(store.readSecret(QUERY)).toMatchObject({ metadata: previous.metadata, value: SECRET });
+      const labels = readFixtureFields(op.items[0] ?? {}).map((field) => field['label']);
+      expect(labels).not.toContain('pending revocation');
+      expect(labels).not.toContain('rotated with');
+    });
+
+    it('returns missing when the secret is not stored', () => {
+      const { store } = createStore();
+
+      expect(store.restoreSecret(QUERY, { metadata: {}, value: SECRET })).toBe('missing');
+    });
+  });
+
   describe('listSecrets', () => {
     it('returns every item with its metadata, reading each without --reveal', () => {
       const { op, store } = createStore({ items: [presentWithMetadata(TITLE), present('other')] });
@@ -602,6 +647,17 @@ function isUnchangedByMetadata(field: Record<string, unknown>): boolean {
   return field['id'] !== 'credential' && field['id'] !== 'expires';
 }
 
+/** Returns whether a fixture field is one that neither a rotation nor a restore writes. */
+function isUnchangedByRotation(field: Record<string, unknown>): boolean {
+  const label = field['label'];
+
+  return (
+    !['credential', 'expires', 'username'].includes(String(field['id'])) &&
+    label !== 'pending revocation' &&
+    label !== 'rotated with'
+  );
+}
+
 /** Builds an item whose ID is derived from its title. */
 function present(title: string, credential = SECRET): FakeItem {
   return createFakeItem({ credential, id: `id-${title}`, title });
@@ -617,6 +673,14 @@ function readFixtureFields(item: FakeItem): Array<Record<string, unknown>> {
   const fields = item['fields'];
 
   return Array.isArray(fields) ? fields.filter(isRecord) : [];
+}
+
+/** Reads the stored secret, failing the test when it is not stored. */
+function readStored(store: ReturnType<typeof createOnePasswordStore>): StoredSecret {
+  const stored = store.readSecret(QUERY);
+  if (stored === 'missing') throw new Error('the secret is not stored');
+
+  return stored;
 }
 
 /** Returns an item with its credential's value removed, for comparing everything else. */

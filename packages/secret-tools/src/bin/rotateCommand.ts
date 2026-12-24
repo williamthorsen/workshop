@@ -1,6 +1,6 @@
 import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { createVercelTokenApi } from '../issuers/vercelTokens.ts';
+import { createIssuerRoutes } from '../issuers/createIssuerRoutes.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { renderRotateJson, renderRotateText } from './renderRotateResult.ts';
 import { PROGRAM_NAME, reportFailures } from './reportFailures.ts';
@@ -28,21 +28,25 @@ An issuer without a route stops before any change and names the page at which to
 browser, to store with \`${PROGRAM_NAME} capture\`. Record a secret's issuer with \`${PROGRAM_NAME} set --issuer\`.
 
 The new token is created only once every read and check has passed. A token that cannot be stored is deleted, so
-that a failed rotation leaves the old value in force. Each Vercel project is redeployed once, after its variables
-are pushed, and is reported as serving once its production domains serve the new deployment. Neither token's value
-reaches an argument or any output.
+that a failed rotation leaves the old value in force. A route that proves its successor does so after the store
+and before any push; a failed proof restores the item's previous value and metadata, then deletes the successor,
+and a successor whose restore fails is kept and named. Vercel's route does not have a proof. Each Vercel project
+is redeployed once, after its variables are pushed, and is reported as serving once its production domains serve
+the new deployment. Neither token's value reaches an argument or any output.
 
---dry-run runs every read and check, including each Vercel consumer's \`vercel env ls\` check, and creates,
-stores, pushes, and redeploys nothing. --json prints the secret, the issuer, the creating secret, the new token's
-ID and expiry, whether it was stored, each consumer's outcome, each project's redeploy, the token pending
-revocation, and the step at which a failure stopped the rotation.
+--dry-run runs every read and check, including each Vercel consumer's \`vercel env ls\` check, but not the proof,
+and creates, stores, pushes, and redeploys nothing. --json prints the secret, the issuer, the creating secret, the
+new token's ID and expiry, whether it was stored, its proof (\`proved\`, \`failed\`, or \`null\` without one),
+each consumer's outcome, each project's redeploy, the token pending revocation, and the step at which a failure
+stopped the rotation.
 
 Exit codes:
   0  The successor is stored, pushed, and serving, or would be under --dry-run
-  1  The secret is not stored, its issuer has no route, the creating token cannot create the successor, or a
-     consumer, a redeploy, or a production check failed
+  1  The secret is not stored, its issuer has no route, the creating token cannot create the successor, the
+     proof failed, or a consumer, a redeploy, or a production check failed
   2  Usage or validation error
-  3  1Password or Vercel could not be reached, or Vercel did not accept the creating token`,
+  3  1Password or the issuer could not be reached, the issuer did not accept the creating token, or a failed
+     proof's restore failed`,
   examples: [
     { command: '{invocation} vercel-deploy-token --with vercel-admin-token', description: 'Rotate a team token' },
     { command: '{invocation} vercel-deploy-token --dry-run', description: 'Run the checks and change nothing' },
@@ -70,7 +74,7 @@ Exit codes:
       const withQuery = flags.with === undefined ? undefined : parseSecretAddress(flags.with, selection);
       const store = context.openOnePasswordStore(selection.vault);
       const outcome = await rotateSecret({
-        api: createVercelTokenApi({ baseUrl: context.vercelApiUrl, fetch: context.fetch }),
+        routes: createIssuerRoutes({ fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
         dryRun: flags.dryRun,
         effects: context,
         query,

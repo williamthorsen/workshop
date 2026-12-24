@@ -1,6 +1,6 @@
 import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { createVercelTokenApi } from '../issuers/vercelTokens.ts';
+import { createIssuerRoutes } from '../issuers/createIssuerRoutes.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { DEFAULT_TIMEOUT_SECONDS, parseEndpoint, parseTimeout, requireOption } from './parseBrowserFlags.ts';
 import { renderRevokeJson, renderRevokeText } from './renderRevokeResult.ts';
@@ -72,8 +72,8 @@ Exit codes:
      close, or the revoke control was still listed after the reload
   2  Usage or validation error, including the browser options or --already-revoked for an issuer with an API, and
      a browser that has no page, or several, that --page selects
-  3  1Password, Vercel, or the browser could not be reached, Vercel did not accept the creating token, or the
-     revoked token could not be removed from the item`,
+  3  1Password, the issuer, or the browser could not be reached, the issuer did not accept the creating token, or
+     the revoked token could not be removed from the item`,
   examples: [
     { command: '{invocation} vercel-deploy-token', description: 'List the tokens pending revocation' },
     {
@@ -151,7 +151,8 @@ Exit codes:
       const query = buildQuery(operands.service, flags.account, selection);
       const withQuery = flags.with === undefined ? undefined : parseSecretAddress(flags.with, selection);
       const outcome = await revokeSecret({
-        api: createVercelTokenApi({ baseUrl: context.vercelApiUrl, fetch: context.fetch }),
+        effects: context,
+        routes: createIssuerRoutes({ fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
         ...(browser !== undefined && { browser }),
         ...(flags.alreadyRevoked && { alreadyRevoked: true }),
         confirm: flags.confirm?.trim(),

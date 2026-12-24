@@ -107,6 +107,7 @@ describe('rotate', () => {
       creatingSecret: 'vercel-admin',
       newToken: { expiresOn: '2027-01-22', id: 'tok_new1' },
       stored: true,
+      proof: null,
       consumers: [{ address: VERCEL, status: 'pushed', pushedAt: '2026-12-23T12:00:00Z', detail: null }],
       deployments: [{ project: 'team/web', status: 'serving', url: 'https://team-web-1.vercel.app', detail: null }],
       pendingRevocation: 'tok_old',

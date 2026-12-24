@@ -3,7 +3,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 import { type SecretQuery, SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 
 import { findIssuerRoute } from '../issuers/findIssuerRoute.ts';
-import { type ApiFailure, matchesTokenValue, type VercelToken, type VercelTokenApi } from '../issuers/vercelTokens.ts';
+import type { IssuerRoute, RouteContext, RouteFailure } from '../issuers/issuerRoute.ts';
 import { buildItemTitle } from '../onepassword/buildItemTitle.ts';
 import type { OnePasswordStore, StoredSecret } from '../onepassword/createOnePasswordStore.ts';
 import { parsePendingRevocation } from '../onepassword/pendingRevocation.ts';
@@ -20,12 +20,14 @@ export interface RevokeInput {
    * its token. Only an issuer without an API takes it.
    */
   readonly alreadyRevoked?: boolean;
-  readonly api: VercelTokenApi;
   /** The page and the selectors that revoke a token in the browser, which only an issuer without an API takes. */
   readonly browser?: BrowserRevocation;
   /** The token ID to revoke, or `undefined` to list the pending tokens and change nothing. */
   readonly confirm: string | undefined;
+  readonly effects: RouteContext['effects'];
   readonly query: SecretQuery;
+  /** The issuers whose API revokes a token without a person. */
+  readonly routes: readonly IssuerRoute[];
   readonly selection: StoreSelection;
   readonly store: OnePasswordStore;
   readonly withQuery: SecretQuery | undefined;
@@ -40,10 +42,11 @@ export interface RevokeInput {
  */
 export async function revokeSecret({
   alreadyRevoked = false,
-  api,
   browser,
   confirm,
+  effects,
   query,
+  routes,
   selection,
   store,
   withQuery,
@@ -56,7 +59,8 @@ export async function revokeSecret({
   if (typeof checked === 'string') return stop(checked);
   const { behindConsumers, issuer } = checked;
 
-  if (findIssuerRoute(issuer) === undefined) {
+  const route = findIssuerRoute(routes, issuer);
+  if (route === undefined) {
     return revokeWithoutApi({ alreadyRevoked, behindConsumers, browser, confirm, issuer, query, store, stored });
   }
   if (alreadyRevoked) {
@@ -82,24 +86,20 @@ export async function revokeSecret({
     secret,
   };
 
-  const listed = await api.listTokens(creating.stored.value);
-  if (!listed.ok) return failAt(report, 'list-tokens', describeApiFailure(listed.failure, report), listed.failure);
-  const pending = parsePendingRevocation(stored.metadata.pendingRevocation);
-  report.entries = pending.map((id) =>
-    describeEntry(
-      id,
-      listed.data.find((token) => token.id === id),
-    ),
-  );
+  const context: RouteContext = {
+    creatingValue: creating.stored.value,
+    effects: { now: effects.now, sleep: effects.sleep },
+    secret,
+    stored: { metadata: stored.metadata, value: stored.value },
+  };
+  const described = await route.describePending(parsePendingRevocation(stored.metadata.pendingRevocation), context);
+  if (!described.ok) return failRoute(report, route, described.failure);
+  report.entries = described.data;
   if (confirm === undefined) return { exitCode: EXIT_OK, kind: 'reported', report };
 
-  const target = listed.data.find((token) => token.id === confirm);
-  if (target !== undefined) {
-    if (matchesTokenValue(target, stored.value)) {
-      return failAt(report, 'check-token', `token ${confirm} matches the current value of "${secret}"`);
-    }
-    const deleted = await api.deleteToken(creating.stored.value, confirm);
-    if (!deleted.ok) return failAt(report, 'delete', describeApiFailure(deleted.failure, report), deleted.failure);
+  const revoked = await route.revoke(confirm, context);
+  if (!revoked.ok) return failRoute(report, route, revoked.failure);
+  if (revoked.data === 'revoked') {
     report.entries = report.entries.map((entry) => (entry.id === confirm ? { ...entry, status: 'revoked' } : entry));
   }
 
@@ -109,7 +109,7 @@ export async function revokeSecret({
   } catch (error) {
     if (!(error instanceof SecretStoreError)) throw error;
 
-    const done = target === undefined ? 'Vercel no longer lists it' : 'it is revoked';
+    const done = revoked.data === 'gone' ? `${route.name} no longer lists it` : 'it is revoked';
     report.failure = {
       reason: `${describeError(error)}; ${done}, and its ID is still recorded on "${secret}"`,
       step: 'record',
@@ -160,16 +160,6 @@ function checkStoredSecret(
   return { behindConsumers, issuer };
 }
 
-/**
- * Describes a failure of Vercel's API, pointing to `--with` when Vercel refused a secret that authenticated its own
- * request.
- */
-function describeApiFailure(failure: ApiFailure, { creatingSecret, secret }: RevokeDraft): string {
-  return failure.kind === 'unauthorized' && creatingSecret === secret
-    ? `${failure.detail}; name a stored Full Account token with --with <service>[:<account>]`
-    : failure.detail;
-}
-
 /** Describes the refusal of a confirmation while consumers are behind the current value. */
 function describeBehind(behindConsumers: readonly string[], query: SecretQuery): string {
   const account = query.account === undefined ? '' : ` --account ${query.account}`;
@@ -178,42 +168,24 @@ function describeBehind(behindConsumers: readonly string[], query: SecretQuery):
   return `${behindConsumers.join(', ')} ${verb} behind the current value of "${buildItemTitle(query)}", so the old token may still be in use; push it with ${PROGRAM_NAME} push ${query.service}${account} before revoking`;
 }
 
-/** Describes one pending entry from the token that Vercel lists under its ID, or as gone when Vercel lists none. */
-function describeEntry(id: string, token: VercelToken | undefined): RevokeEntry {
-  if (token === undefined) {
-    return { createdOn: null, expiresOn: null, id, lastUsedOn: null, name: null, status: 'gone' };
-  }
-
-  return {
-    createdOn: formatDate(token.createdAt),
-    expiresOn: token.expiresAt === undefined ? null : formatDate(token.expiresAt),
-    id,
-    lastUsedOn: token.activeAt === undefined ? null : formatDate(token.activeAt),
-    name: token.name,
-    status: 'pending',
-  };
-}
-
 /** Describes one pending label of an issuer without an API, which the listing does not look up. */
 function describeLabelEntry(label: string): RevokeEntry {
   return { createdOn: null, expiresOn: null, id: label, lastUsedOn: null, name: null, status: 'pending' };
 }
 
 /**
- * Records the step at which the revocation stopped, exiting 3 when Vercel could not serve the request or did not
- * accept the creating token, and 1 otherwise.
+ * Records the step of a route at which the revocation stopped, pointing to `--with` when a secret that authenticated
+ * its own request could not, and exiting 3 when the issuer could not serve the request or did not accept the
+ * creating token, and 1 otherwise.
  */
-function failAt(report: RevokeDraft, step: string, reason: string, failure?: ApiFailure): RevokeOutcome {
-  report.failure = { reason, step };
-  const backend =
-    failure?.kind === 'unauthorized' || failure?.kind === 'unavailable' || failure?.kind === 'unreachable';
-
-  return { exitCode: backend ? EXIT_BACKEND : EXIT_NO_RESULT, kind: 'reported', report };
-}
-
-/** Formats a time in milliseconds since the epoch as its UTC date, `YYYY-MM-DD`. */
-function formatDate(time: number): string {
-  return new Date(time).toISOString().slice(0, 10);
+function failRoute(report: RevokeDraft, { creatingSecretHint }: IssuerRoute, failure: RouteFailure): RevokeOutcome {
+  const hinted =
+    failure.needsCreatingSecret === true && creatingSecretHint !== undefined && report.creatingSecret === report.secret;
+  report.failure = {
+    reason: hinted ? `${failure.reason}; name ${creatingSecretHint} with --with <service>[:<account>]` : failure.reason,
+    step: failure.step,
+  };
+  return { exitCode: failure.kind === 'backend' ? EXIT_BACKEND : EXIT_NO_RESULT, kind: 'reported', report };
 }
 
 /**

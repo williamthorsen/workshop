@@ -46,16 +46,18 @@ export function applySecretMetadata(item: Record<string, unknown>, metadata: Sec
 }
 
 /**
- * Removes the field that holds one metadata value from an item's JSON, returning a new item. The expiry and the
- * username are not among the values, since they are the category's own fields.
+ * Clears one metadata value from an item's JSON, returning a new item: The category's own `expires` and `username`
+ * fields are kept with an empty value, as a new item has them, and a field of the `metadata` section is removed.
  */
-export function clearSecretMetadata(
-  item: Record<string, unknown>,
-  key: Exclude<keyof SecretMetadata, 'expiresOn' | 'username'>,
-): Record<string, unknown> {
-  const label = SECTION_FIELDS.find((field) => field.key === key)?.label ?? '';
+export function clearSecretMetadata(item: Record<string, unknown>, key: keyof SecretMetadata): Record<string, unknown> {
+  const fields = readFields(item);
+  if (key === 'expiresOn' || key === 'username') {
+    const matches = key === 'expiresOn' ? isExpiresField : isUsernameField;
+    return { ...item, fields: fields.map((field) => (matches(field) ? { ...field, value: '' } : field)) };
+  }
 
-  return { ...item, fields: readFields(item).filter((field) => !isSectionField(field, label)) };
+  const label = SECTION_FIELDS.find((field) => field.key === key)?.label ?? '';
+  return { ...item, fields: fields.filter((field) => !isSectionField(field, label)) };
 }
 
 /**
