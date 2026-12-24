@@ -26,6 +26,14 @@ backend.`,
           account, a team, or one project), and lifetime, counted from now; a scope that it cannot copy is
           refused rather than widened. A token with the Full Account scope authenticates the creation: the
           secret itself, the secret that --with names, or the one recorded by an earlier --with.
+  AWS SES The secret's issuer metadata names AWS SES. The item stores an IAM user's access key: its secret as the
+          value and its ID as the username. The item's Settings section names the \`aws\` profile and region with
+          which every step runs, the IAM user, the From address, and optionally the SES identity (default: the
+          From address's domain). A new key is created on the user, and the stored one is recorded as pending
+          revocation; --with does not apply. The rotation is refused while the user holds a key that the item
+          neither stores nor records as pending, or holds two keys, the most that IAM allows. The proof sends
+          from the From address to SES's mailbox simulator, retried while the key propagates, and requires a
+          send from another address on the identity to be refused.
 
 An issuer without a route stops before any change and names the page at which to create the successor in a
 browser, to store with \`${PROGRAM_NAME} capture\`. Record a secret's issuer with \`${PROGRAM_NAME} set --issuer\`.
@@ -78,7 +86,7 @@ Exit codes:
       const withQuery = flags.with === undefined ? undefined : parseSecretAddress(flags.with, selection);
       const store = context.openOnePasswordStore(selection.vault);
       const outcome = await rotateSecret({
-        routes: createIssuerRoutes({ fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
+        routes: createIssuerRoutes({ env: context.env, fetch: context.fetch, vercelApiUrl: context.vercelApiUrl }),
         dryRun: flags.dryRun,
         effects: context,
         query,
