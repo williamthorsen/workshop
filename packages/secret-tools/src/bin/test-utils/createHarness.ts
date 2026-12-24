@@ -120,6 +120,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
         return createMapStore(selection);
       },
       env,
+      fetch: () => Promise.reject(new Error('The harness does not reach an API; pass a fake fetch to test one.')),
       fileExists: (filePath) =>
         existingFiles.includes(filePath) ||
         (state.installedPrograms.length > 0 && filePath.startsWith(`${HARNESS_HOME}/Library/LaunchAgents/`)),
@@ -154,6 +155,9 @@ export function createHarness(options: HarnessOptions = {}): Harness {
           listSecrets: () => [...vaultRecords],
           pushToConsumers: () => {
             throw new Error('The harness does not push; open a store over a fake op to test a push.');
+          },
+          readSecret: () => {
+            throw new Error('The harness does not read a secret whole; open a store over a fake op to test it.');
           },
           removeConsumer: (query, address) => {
             state.consumerCalls.push({ action: 'remove', address, query });
@@ -215,6 +219,8 @@ export function createHarness(options: HarnessOptions = {}): Harness {
 
         return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
       },
+      sleep: () => Promise.resolve(),
+      vercelApiUrl: 'https://api.vercel.example',
     },
     consumers,
     secrets,

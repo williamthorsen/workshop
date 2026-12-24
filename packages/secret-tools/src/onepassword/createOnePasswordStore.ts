@@ -104,6 +104,18 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
     return item;
   }
 
+  /** Returns an item's credential value, or throws when the item does not have one. */
+  function requireCredential(item: Record<string, unknown>, query: SecretQuery): string {
+    const value = findCredentialField(item)?.['value'];
+    if (typeof value !== 'string' || value === '') {
+      throw new SecretStoreError(
+        `1Password: The item "${buildItemTitle(query)}" in the vault "${vault}" does not have a credential.`,
+      );
+    }
+
+    return value;
+  }
+
   /**
    * Edits an existing item: reads it with its credential, refuses an item that is not an API Credential item, and
    * sends the whole edited item back, so that every field, section, and tag that the edit does not name survives it.
@@ -154,15 +166,7 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       const id = findItemId(query);
       if (id === undefined) return undefined;
 
-      const credential = findCredentialField(readItem(id, { reveal: true }));
-      const value = credential?.['value'];
-      if (typeof value !== 'string' || value === '') {
-        throw new SecretStoreError(
-          `1Password: The item "${buildItemTitle(query)}" in the vault "${vault}" does not have a credential.`,
-        );
-      }
-
-      return value;
+      return requireCredential(readItem(id, { reveal: true }), query);
     },
 
     hasSecret(query) {
@@ -182,12 +186,7 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       if (id === undefined) return 'missing';
 
       const item = readItem(id, { reveal: true });
-      const value = findCredentialField(item)?.['value'];
-      if (typeof value !== 'string' || value === '') {
-        throw new SecretStoreError(
-          `1Password: The item "${buildItemTitle(query)}" in the vault "${vault}" does not have a credential.`,
-        );
-      }
+      const value = requireCredential(item, query);
 
       const outcomes = push(
         value,
@@ -213,6 +212,19 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       }
 
       return { outcomes, recordFailure: undefined };
+    },
+
+    readSecret(query) {
+      const id = findItemId(query);
+      if (id === undefined) return 'missing';
+
+      const item = readItem(id, { reveal: true });
+
+      return {
+        addresses: readConsumers(item).map(({ address }) => address),
+        metadata: readSecretMetadata(item),
+        value: requireCredential(item, query),
+      };
     },
 
     removeConsumer(query, address) {
@@ -278,6 +290,11 @@ export interface OnePasswordStore extends WritableSecretStore {
     push: (value: string, addresses: readonly string[]) => readonly ConsumerPushOutcome[],
   ): 'missing' | PushResult;
   /**
+   * Reads a secret's value with its metadata and its consumers' addresses, in the item's order, returning `missing`
+   * when the secret is not stored.
+   */
+  readSecret(query: SecretQuery): 'missing' | StoredSecret;
+  /**
    * Removes the consumer whose address is exactly `address`, returning `absent` when the secret does not have it and
    * `missing` when the secret is not stored.
    */
@@ -306,6 +323,13 @@ export interface SecretRecord {
   readonly consumers: readonly ConsumerState[];
   readonly metadata: SecretMetadata;
   readonly title: string;
+}
+
+/** A secret's value with what its item records about it. */
+export interface StoredSecret {
+  readonly addresses: readonly string[];
+  readonly metadata: SecretMetadata;
+  readonly value: string;
 }
 
 // region | Helpers

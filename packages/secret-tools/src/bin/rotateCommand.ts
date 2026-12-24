@@ -1,0 +1,92 @@
+import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cli/candidate';
+
+import { createVercelTokenApi } from '../issuers/vercelTokens.ts';
+import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
+import { renderRotateJson, renderRotateText } from './renderRotateResult.ts';
+import { PROGRAM_NAME, reportFailures } from './reportFailures.ts';
+import { resolveStoreSelection } from './resolveStoreSelection.ts';
+import { parseSecretAddress, rotateSecret } from './rotateSecret.ts';
+import type { RunEffects } from './run.ts';
+
+const { defineCommand } = createCli<RunEffects>();
+
+/** The `rotate` command, which replaces a secret with a successor that its issuer's API creates. */
+export const rotateCommand: Command<RunEffects> = defineCommand({
+  summary: "Replace a secret with a successor that its issuer's API creates",
+  description: `Create the successor of a stored token through its issuer's API, store it with its expiry, push it to
+every consumer, and redeploy each Vercel project that consumes it, so that the new value takes effect. The old
+token is left valid and reported as ready to revoke, and its ID is added to the IDs that the item records as pending
+revocation. Requires the 1password backend.`,
+  epilog: `Issuers:
+  Vercel  The secret's issuer metadata names Vercel. The successor takes the old token's name, scope (the
+          account, a team, or one project), and lifetime, counted from now; a scope that it cannot copy is
+          refused rather than widened. A token with the Full Account scope authenticates the creation: the
+          secret itself, the secret that --with names, or the one recorded by an earlier --with.
+
+An issuer without a route stops before any change and names the page at which to create the successor in a
+browser, to store with \`${PROGRAM_NAME} capture\`. Record a secret's issuer with \`${PROGRAM_NAME} set --issuer\`.
+
+The new token is created only once every read and check has passed. A token that cannot be stored is deleted, so
+that a failed rotation leaves the old value in force. Each Vercel project is redeployed once, after its variables
+are pushed, and is reported as serving once its production domains serve the new deployment. Neither token's value
+reaches an argument or any output.
+
+--dry-run runs every read and check, including each Vercel consumer's \`vercel env ls\` check, and creates,
+stores, pushes, and redeploys nothing. --json prints the secret, the issuer, the creating secret, the new token's
+ID and expiry, whether it was stored, each consumer's outcome, each project's redeploy, the token pending
+revocation, and the step at which a failure stopped the rotation.
+
+Exit codes:
+  0  The successor is stored, pushed, and serving, or would be under --dry-run
+  1  The secret is not stored, its issuer has no route, the creating token cannot create the successor, or a
+     consumer, a redeploy, or a production check failed
+  2  Usage or validation error
+  3  1Password or Vercel could not be reached, or Vercel did not accept the creating token`,
+  examples: [
+    { command: '{invocation} vercel-deploy-token --with vercel-admin-token', description: 'Rotate a team token' },
+    { command: '{invocation} vercel-deploy-token --dry-run', description: 'Run the checks and change nothing' },
+  ],
+  flags: {
+    ...SECRET_FLAGS,
+    dryRun: { type: 'boolean', description: 'Run the checks and change nothing', short: 'n' },
+    json: { type: 'boolean', description: 'Print the result as JSON on stdout' },
+    with: {
+      type: 'string',
+      description: 'Authenticate the creation with this stored secret, and record it on the item',
+      valueHint: 'service[:account]',
+    },
+  },
+  operands: [SERVICE_OPERAND],
+  run: ({ context, flags, operands, stderr, stdout }) =>
+    reportFailures(stderr, async () => {
+      const selection = resolveStoreSelection(flags, context.readUserConfig);
+      if (selection.backend !== '1password') {
+        throw new UsageError(
+          '`rotate` requires the 1password backend. Select it with --backend 1password or in the config.',
+        );
+      }
+      const query = buildQuery(operands.service, flags.account, selection);
+      const withQuery = flags.with === undefined ? undefined : parseSecretAddress(flags.with, selection);
+      const store = context.openOnePasswordStore(selection.vault);
+      const outcome = await rotateSecret({
+        api: createVercelTokenApi({ baseUrl: context.vercelApiUrl, fetch: context.fetch }),
+        dryRun: flags.dryRun,
+        effects: context,
+        query,
+        selection,
+        store,
+        withQuery,
+      });
+
+      if (outcome.kind === 'stopped') {
+        stderr.write(`${PROGRAM_NAME}: rotate: ${outcome.message}\n`);
+        return outcome.exitCode;
+      }
+
+      const { report } = outcome;
+      stdout.write(flags.json ? renderRotateJson(report) : renderRotateText(report));
+      for (const note of outcome.notes) stderr.write(`${PROGRAM_NAME}: rotate: ${note}\n`);
+
+      return outcome.exitCode;
+    }),
+});

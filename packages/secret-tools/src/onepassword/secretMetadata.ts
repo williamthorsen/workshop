@@ -60,7 +60,11 @@ export interface SecretMetadata {
   readonly expiresOn?: string;
   /** The vendor that issued the secret. */
   readonly issuer?: string;
+  /** The issuer's identifier of a value that a rotation replaced and that is not yet revoked. */
+  readonly pendingRevocation?: string;
   readonly renewalUrl?: string;
+  /** The address of the secret whose value authenticates the creation of this one's successor. */
+  readonly rotatedWith?: string;
   readonly scope?: string;
 }
 
@@ -74,7 +78,9 @@ const METADATA_SECTION = { id: 'metadata', label: 'Metadata' } as const;
 /** The metadata values that live in the `metadata` section, each matched by its label. */
 const SECTION_FIELDS = [
   { key: 'issuer', label: 'issuer', type: 'STRING' },
+  { key: 'pendingRevocation', label: 'pending revocation', type: 'STRING' },
   { key: 'renewalUrl', label: 'renewal url', type: 'URL' },
+  { key: 'rotatedWith', label: 'rotated with', type: 'STRING' },
   { key: 'scope', label: 'scope', type: 'STRING' },
 ] as const;
 

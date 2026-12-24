@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -17,7 +20,7 @@ describe(runConsumerCli, () => {
     using clis = installFakeConsumerClis();
     useFakes(clis.binDir, clis.env);
 
-    const result = runConsumerCli('gh', ['secret', 'set', 'TOKEN', '--repo', 'owner/repo'], SECRET);
+    const result = runConsumerCli('gh', ['secret', 'set', 'TOKEN', '--repo', 'owner/repo'], { stdin: SECRET });
 
     expect(result).toStrictEqual({ kind: 'ran', status: 0, stderr: '', stdout: '' });
     expect(clis.readCalls()).toStrictEqual([
@@ -29,7 +32,7 @@ describe(runConsumerCli, () => {
     using clis = installFakeConsumerClis({ failingCommand: 'gh secret set' });
     useFakes(clis.binDir, clis.env);
 
-    expect(runConsumerCli('gh', ['secret', 'set', 'TOKEN'], SECRET)).toStrictEqual({
+    expect(runConsumerCli('gh', ['secret', 'set', 'TOKEN'], { stdin: SECRET })).toStrictEqual({
       kind: 'ran',
       status: 1,
       stderr: 'HTTP 403: Resource not accessible by integration\n',
@@ -42,6 +45,21 @@ describe(runConsumerCli, () => {
     useFakes(clis.tree.resolve('empty-bin'), clis.env);
 
     expect(runConsumerCli('vercel', ['env', 'ls'])).toStrictEqual({ kind: 'missing' });
+  });
+
+  it('ends a program that runs past its timeout and reports the timeout', () => {
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'slow-vercel-'));
+    try {
+      fs.writeFileSync(path.join(binDir, 'vercel'), '#!/bin/sh\nexec /bin/sleep 5\n', { mode: 0o755 });
+      useFakes(binDir, {});
+
+      expect(runConsumerCli('vercel', ['redeploy'], { timeoutMilliseconds: 200 })).toStrictEqual({
+        kind: 'failed',
+        detail: 'did not finish within 1 s',
+      });
+    } finally {
+      fs.rmSync(binDir, { force: true, recursive: true });
+    }
   });
 });
 

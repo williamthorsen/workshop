@@ -24,6 +24,13 @@ if (command === process.env.FAKE_CLI_FAIL) {
   const updatedAt = Math.max(0, ...state.envs.map((entry) => entry.updatedAt)) + 1;
   others.push({ createdAt: 1, key: args[2], target: ['production', 'preview'], updatedAt });
   fs.writeFileSync(process.env.FAKE_VERCEL_ENVS, JSON.stringify({ envs: others }));
+} else if (program === 'vercel' && args[0] === 'api') {
+  const url = fs.readFileSync(process.env.FAKE_VERCEL_DEPLOYMENT, 'utf8');
+  process.stdout.write(JSON.stringify({ targets: { production: { readyState: 'READY', url } } }));
+} else if (program === 'vercel' && args[0] === 'redeploy') {
+  const url = 'redeployed-' + fs.readFileSync(process.env.FAKE_VERCEL_DEPLOYMENT, 'utf8');
+  fs.writeFileSync(process.env.FAKE_VERCEL_DEPLOYMENT, url);
+  process.stdout.write('https://' + url + '\n');
 } else {
   process.stderr.write('fake ' + program + ': unknown command: ' + args.join(' ') + '\n');
   process.exitCode = 64;
@@ -34,6 +41,7 @@ if (command === process.env.FAKE_CLI_FAIL) {
  * Installs fake `gh` and `vercel` programs in a scratch directory. Each logs its arguments and its stdin. `gh secret
  * set` succeeds, `vercel env ls` prints the variables that the fake holds, which start empty, and `vercel env add`
  * replaces its variable with one entry for Production and Preview whose `updatedAt` is later than every other.
+ * `vercel api` prints a production deployment, which `vercel redeploy` replaces with a new one.
  */
 export function installFakeConsumerClis({
   failingCommand,
@@ -42,6 +50,7 @@ export function installFakeConsumerClis({
     'bin/gh': `#!${process.execPath}\n${FAKE_CLI_SOURCE}`,
     'bin/vercel': `#!${process.execPath}\n${FAKE_CLI_SOURCE}`,
     'calls.jsonl': '',
+    'vercel-deployment.txt': 'project-abc.vercel.app',
     'vercel-envs.json': JSON.stringify({ envs: [] }),
   });
   chmodSync(tree.resolve('bin/gh'), 0o755);
@@ -52,6 +61,7 @@ export function installFakeConsumerClis({
     env: {
       FAKE_CLI_FAIL: failingCommand ?? '',
       FAKE_CLI_LOG: tree.resolve('calls.jsonl'),
+      FAKE_VERCEL_DEPLOYMENT: tree.resolve('vercel-deployment.txt'),
       FAKE_VERCEL_ENVS: tree.resolve('vercel-envs.json'),
     },
     readCalls: () =>

@@ -4,13 +4,18 @@ import type { ConsumerCliResult, ConsumerProgram, RunConsumerCli } from '../runC
  * Creates an in-memory `gh` and `vercel` behind one `RunConsumerCli`. `gh secret set` stores its stdin as the
  * repository's secret, `vercel env ls --json` prints a project's entries in the shape that `vercel` prints them, and
  * `vercel env add` replaces the one entry for Production and Preview, advancing its `updatedAt`, as `--force` does.
- * It records every call, and it throws on a command that it does not know, which is a defect of the caller.
+ * `vercel api /v9/projects/<project>` prints the project's production deployment, and `vercel redeploy` replaces it
+ * with a new one, unless the project is rolled back. It records every call, and it throws on a command that it does not
+ * know, which is a defect of the caller.
  */
 export function createFakeConsumerClis({
   failures = {},
   missing = [],
+  rolledBack = [],
   vercelEntries = {},
 }: FakeConsumerClisOptions = {}): FakeConsumerClis {
+  const deployments = new Map<string, number>();
+  const redeploys: string[] = [];
   const calls: FakeConsumerCliCall[] = [];
   const githubSecrets = new Map<string, string>();
   const projects = new Map(
@@ -28,6 +33,21 @@ export function createFakeConsumerClis({
     if (command === 'gh secret set') {
       githubSecrets.set(`${readFlag(args, '--repo')}/${args[2]}`, stdin ?? '');
       return succeed('');
+    }
+
+    if (command.startsWith('vercel api /v9/projects/')) {
+      const key = `${readFlag(args, '--scope')}/${decodeURIComponent(String(args[1]).slice('/v9/projects/'.length))}`;
+      const url = `${key.replace('/', '-')}-${deployments.get(key) ?? 0}.vercel.app`;
+      return succeed(JSON.stringify({ targets: { production: { readyState: 'READY', url } } }));
+    }
+    if (program === 'vercel' && args[0] === 'redeploy') {
+      const team = readFlag(args, '--scope');
+      const deployed = String(args[1]);
+      const key = `${team}/${deployed.replace(`https://${team}-`, '').replace(/-\d+\.vercel\.app$/, '')}`;
+      redeploys.push(key);
+      const next = (deployments.get(key) ?? 0) + 1;
+      if (!rolledBack.includes(key)) deployments.set(key, next);
+      return succeed(`https://${key.replace('/', '-')}-${next}.vercel.app\n`);
     }
 
     const project = `${readFlag(args, '--scope')}/${readFlag(args, '--project')}`;
@@ -57,7 +77,8 @@ export function createFakeConsumerClis({
     calls,
     githubSecrets,
     projects,
-    runCli: (program, args, stdin) => {
+    redeploys,
+    runCli: (program, args, { stdin } = {}) => {
       calls.push(stdin === undefined ? { args, program } : { args, program, stdin });
 
       return answer(program, args, stdin);
@@ -81,6 +102,8 @@ export interface FakeConsumerClis {
   readonly githubSecrets: ReadonlyMap<string, string>;
   /** Each project's entries, keyed as `<team>/<project>`. */
   readonly projects: ReadonlyMap<string, readonly FakeVercelEntry[]>;
+  /** Each project redeployed, keyed as `<team>/<project>`, in order. */
+  readonly redeploys: readonly string[];
   readonly runCli: RunConsumerCli;
 }
 
@@ -97,6 +120,8 @@ export interface FakeConsumerClisOptions {
   readonly failures?: Readonly<Record<string, { readonly status: number; readonly stderr: string }>>;
   /** The programs that are not on `PATH`. */
   readonly missing?: readonly ConsumerProgram[];
+  /** The projects, keyed as `<team>/<project>`, whose production stays on its deployment after a redeploy. */
+  readonly rolledBack?: readonly string[];
   /** Each project's entries, keyed as `<team>/<project>`. */
   readonly vercelEntries?: Readonly<Record<string, readonly FakeVercelEntry[]>>;
 }

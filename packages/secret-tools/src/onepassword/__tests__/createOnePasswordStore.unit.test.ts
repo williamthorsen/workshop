@@ -254,6 +254,52 @@ describe(createOnePasswordStore, () => {
       const fields = Array.isArray(op.items[0]?.['fields']) ? op.items[0]['fields'] : [];
       expect(fields.filter((field: unknown) => isRecord(field) && field['label'] === 'issuer')).toHaveLength(1);
     });
+
+    it('writes and keeps the fields that a rotation records', () => {
+      const { store } = createStore({ items: [presentWithMetadata(TITLE)] });
+
+      store.setSecret(QUERY, SECRET, { pendingRevocation: 'tok_old', rotatedWith: 'vercel-creator' });
+      store.setSecret(QUERY, SECRET, { scope: 'write:all' });
+
+      expect(store.listSecrets()[0]?.metadata).toMatchObject({
+        pendingRevocation: 'tok_old',
+        rotatedWith: 'vercel-creator',
+        scope: 'write:all',
+      });
+    });
+  });
+
+  describe('readSecret', () => {
+    it('returns missing for a secret that is not stored', () => {
+      const { store } = createStore({ items: [present('other')] });
+
+      expect(store.readSecret(QUERY)).toBe('missing');
+    });
+
+    it('returns the value with the metadata and the consumer addresses, in one read of the item', () => {
+      const item = presentWithMetadata(TITLE);
+      const { op, store } = createStore({ items: [item] });
+      store.addConsumer(QUERY, 'github:owner/repo/TOKEN');
+      const before = op.calls.length;
+
+      expect(store.readSecret(QUERY)).toStrictEqual({
+        addresses: ['github:owner/repo/TOKEN'],
+        metadata: {
+          expiresOn: '2027-01-15',
+          issuer: 'Example Inc.',
+          renewalUrl: 'https://example.com/tokens',
+          scope: 'read:all',
+        },
+        value: SECRET,
+      });
+      expect(op.calls.slice(before).map(({ args }) => args[1])).toStrictEqual(['list', 'get']);
+    });
+
+    it('fails on an item without a credential', () => {
+      const { store } = createStore({ items: [present(TITLE, '')] });
+
+      expect(() => store.readSecret(QUERY)).toThrow(SecretStoreError);
+    });
   });
 
   describe('listSecrets', () => {

@@ -23,6 +23,7 @@ import {
   type SelectionFlagValues,
   type StoreSelection,
 } from './resolveStoreSelection.ts';
+import { rotateCommand } from './rotateCommand.ts';
 import { runWithSecrets } from './runWithSecrets.ts';
 import { stripOneTrailingNewline } from './stripOneTrailingNewline.ts';
 
@@ -105,6 +106,7 @@ read, so this does not raise a keychain access prompt.`,
     }),
     list: listCommand,
     push: pushCommand,
+    rotate: rotateCommand,
     run: defineCommand({
       summary: 'Run a command with secrets in its environment',
       description: `Run a command with each secret set as an environment variable, then exit with the command's status. A
@@ -235,6 +237,8 @@ export interface RunEffects {
   readonly checkRecord: { readonly read: () => Date | undefined; readonly write: (time: Date) => void };
   readonly createStore: (selection: StoreSelection) => WritableSecretStore;
   readonly env: NodeJS.ProcessEnv;
+  /** Sends a request to an issuer's API, through which `rotate` creates a successor. */
+  readonly fetch: typeof globalThis.fetch;
   readonly fileExists: (filePath: string) => boolean;
   readonly homeDir: string;
   readonly isStdinTty: () => boolean;
@@ -266,6 +270,10 @@ export interface RunEffects {
   readonly runOp: RunOp;
   /** Runs a shell command with stdin closed, capturing stdout and discarding stderr. */
   readonly runProducer: (command: string) => Promise<ProducerOutcome>;
+  /** Waits, between reads of a production deployment after a redeploy. */
+  readonly sleep: (milliseconds: number) => Promise<void>;
+  /** The base URL of Vercel's API. */
+  readonly vercelApiUrl: string;
 }
 
 /** What the caller should write to each stream and exit with. */
