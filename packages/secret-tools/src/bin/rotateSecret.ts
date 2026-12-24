@@ -237,7 +237,7 @@ function pushStoredSecret(
     if (!(error instanceof SecretStoreError)) throw error;
 
     const account = query.account === undefined ? '' : ` --account ${query.account}`;
-    return `${describeError(error)}; the new token is stored and no consumer has it yet, so run ${PROGRAM_NAME} push ${query.service}${account}`;
+    return `${describeError(error)}; the new token is stored and no consumer has it yet, so run ${PROGRAM_NAME} push ${query.service}${account}, then redeploy each Vercel project that consumes it before revoking the old token`;
   }
 }
 

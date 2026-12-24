@@ -213,7 +213,9 @@ describe('rotate', () => {
       pendingRevocation: 'tok_old',
       stored: true,
     });
-    expect(result.stdout).toContain('so run thor-secret push deploy-token');
+    expect(result.stdout).toContain(
+      'so run thor-secret push deploy-token, then redeploy each Vercel project that consumes it before revoking the old token',
+    );
     expect(world.clis.calls).toStrictEqual([]);
   });
 
