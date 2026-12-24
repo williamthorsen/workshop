@@ -361,6 +361,7 @@ function createWorld(seed: WorldSeed): {
       events.push(`client ${profile} ${region}`);
       return aws;
     },
+    env: {},
   });
 
   return {

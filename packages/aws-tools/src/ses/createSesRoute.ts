@@ -1,4 +1,9 @@
-import type { AccessKeyListing, AwsClient, AwsFailure } from '../clients/aws/createAwsClient.ts';
+import {
+  type AccessKeyListing,
+  type AwsClient,
+  type AwsFailure,
+  createAwsClient,
+} from '../clients/aws/createAwsClient.ts';
 import { describeAwsFailure } from '../clients/aws/describeAwsFailure.ts';
 import type {
   Credential,
@@ -24,10 +29,13 @@ export const REQUIRED_SES_SETTINGS = ['profile', 'user', 'region', 'from'] as co
  * `profile` and `region` settings, so the route does not use a creating secret. The item stores the key's secret as
  * its value and the key's ID as its username.
  */
-export function createSesRoute({ createAwsClient }: SesRouteOptions): IssuerRoute {
+export function createSesRoute({
+  createAwsClient: createClient = (options) => createAwsClient({ ...options, env }),
+  env,
+}: SesRouteOptions): IssuerRoute {
   /** Reads the item's settings and stored key ID, and checks the user's keys before a creation. */
   function plan(context: RouteContext): RouteResult<{ readonly pendingEntry: string; readonly target: SesTarget }> {
-    const target = readTarget(context, createAwsClient);
+    const target = readTarget(context, createClient);
     if (!target.ok) return target;
 
     const listed = target.data.aws.listAccessKeys(target.data.user);
@@ -41,7 +49,7 @@ export function createSesRoute({ createAwsClient }: SesRouteOptions): IssuerRout
 
   /** Proves that a new key may send from the from setting and from no other address on the identity. */
   async function prove(credential: Credential, context: RouteContext): Promise<RouteResult<undefined>> {
-    const target = readTarget(context, createAwsClient);
+    const target = readTarget(context, createClient);
     if (!target.ok) return target;
     if (credential.username === undefined) {
       return {
@@ -81,7 +89,7 @@ export function createSesRoute({ createAwsClient }: SesRouteOptions): IssuerRout
     },
 
     deleteSuccessor(successor: Successor, context: RouteContext): RouteResult<undefined> {
-      const target = readTarget(context, createAwsClient);
+      const target = readTarget(context, createClient);
       if (!target.ok) return target;
 
       const deleted = target.data.aws.deleteAccessKey(target.data.user, successor.id);
@@ -91,7 +99,7 @@ export function createSesRoute({ createAwsClient }: SesRouteOptions): IssuerRout
     },
 
     describePending(entries: readonly string[], context: RouteContext): RouteResult<PendingEntry[]> {
-      const target = readTarget(context, createAwsClient);
+      const target = readTarget(context, createClient);
       if (!target.ok) return target;
 
       const { aws, user } = target.data;
@@ -133,7 +141,7 @@ export function createSesRoute({ createAwsClient }: SesRouteOptions): IssuerRout
     },
 
     revoke(entry: string, context: RouteContext): RouteResult<'gone' | 'revoked'> {
-      const target = readTarget(context, createAwsClient);
+      const target = readTarget(context, createClient);
       if (!target.ok) return target;
 
       const { aws, storedKeyId, user } = target.data;
@@ -170,9 +178,11 @@ export function createSesRoute({ createAwsClient }: SesRouteOptions): IssuerRout
   };
 }
 
-/** What `createSesRoute` takes: the factory of a client for the profile and region that an item's settings name. */
+/** What `createSesRoute` takes: the environment in which `aws` runs, whose `PATH` must contain it. */
 export interface SesRouteOptions {
-  readonly createAwsClient: (options: { readonly profile: string; readonly region: string }) => AwsClient;
+  /** Creates the client for the profile and region that an item's settings name; tests pass a fake. */
+  readonly createAwsClient?: (options: { readonly profile: string; readonly region: string }) => AwsClient;
+  readonly env: NodeJS.ProcessEnv;
 }
 
 // region | Helpers
@@ -253,7 +263,7 @@ function parsePending({ pendingRevocation }: StoredMetadata): string[] {
 /** Reads an item's settings and stored key ID, failing at `read-settings` with each one that is missing or invalid. */
 function readTarget(
   { secret, stored }: RouteContext,
-  createAwsClient: SesRouteOptions['createAwsClient'],
+  createClient: NonNullable<SesRouteOptions['createAwsClient']>,
 ): RouteResult<SesTarget> {
   const settings = stored.metadata.settings ?? {};
   const missing = REQUIRED_SES_SETTINGS.filter((name) => (settings[name] ?? '') === '');
@@ -270,7 +280,7 @@ function readTarget(
 
   return {
     data: {
-      aws: createAwsClient({ profile, region }),
+      aws: createClient({ profile, region }),
       from,
       identity: resolved.identity,
       profile,
