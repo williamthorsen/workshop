@@ -63,7 +63,7 @@ describe('rotate', () => {
         `pushed ${VERCEL}`,
         `pushed ${VERCEL_OTHER}`,
         'redeployed team/web, serving https://team-web-1.vercel.app',
-        'token tok_old is ready to revoke once nothing uses it; its ID is recorded on deploy-token',
+        'token tok_old is ready to revoke once nothing uses it; revoke it with thor-secret revoke deploy-token --confirm tok_old',
         '',
       ].join('\n'),
     });

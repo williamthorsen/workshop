@@ -145,7 +145,7 @@ A consumer that fails does not stop the others, and its line names the reason wi
 
 ### Rotating a secret
 
-`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer, and redeploys each Vercel project that consumes it. It leaves the old token valid, adds its ID to the comma-separated IDs that the item records as `pending revocation`, and reports it as ready to revoke. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
+`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer, and redeploys each Vercel project that consumes it. It leaves the old token valid, adds its ID to the comma-separated IDs that the item records as `pending revocation`, and names the [`revoke`](#revoking-an-old-value) command that revokes it. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
 
 ```bash
 thor-secret rotate vercel-deploy-token --with vercel-admin-token --dry-run
@@ -158,12 +158,28 @@ stored vercel-deploy-token
 pushed github:williamthorsen/workshop/VERCEL_TOKEN
 pushed vercel:my-team/web-app/VERCEL_TOKEN
 redeployed my-team/web-app, serving https://web-app-k3j2.vercel.app
-token tok_8Qa1 is ready to revoke once nothing uses it; its ID is recorded on vercel-deploy-token
+token tok_8Qa1 is ready to revoke once nothing uses it; revoke it with thor-secret revoke vercel-deploy-token --confirm tok_8Qa1
 ```
 
 Vercel creates a token only for a request authenticated by a token with the Full Account scope, so a team or project token is rotated with the stored Full Account token that `--with` names; the item records it as `rotated with`, and a later `rotate` uses it without the option. A Full Account token rotates itself. The successor takes the old token's name, scope, and lifetime, counted from the rotation; `rotate` finds the old token in the account's list by the prefix and suffix that Vercel shows of its value, and refuses rather than widen a scope that it cannot copy. A token that cannot be stored is deleted, so a failed rotation leaves the old value in force, and the report names the step at which it stopped; when 1Password fails after the store, the report names the `push` that copies the stored token to its consumers, after which each Vercel project that consumes it needs a redeploy before the old token is revoked.
 
 For an issuer without a route, `rotate` names the page that the item's `renewal url` records, at which to create the successor and store it with [`capture`](#capturing-a-token-from-a-browser). `--dry-run` runs every read and check and sends Vercel only reads; `--json` prints the result. `thor-secret rotate --help` lists the exit codes.
+
+### Revoking an old value
+
+`revoke` lists the tokens that a secret's item records as `pending revocation`, with what the issuer reports of each, and changes nothing. With `--confirm <id>`, it revokes that one token at its issuer and removes it from the item. An agent passes `--confirm` only after the developer confirms the revocation.
+
+```bash
+thor-secret revoke vercel-deploy-token
+thor-secret revoke vercel-deploy-token --confirm tok_8Qa1
+```
+
+```text
+token tok_8Qa1  vercel-deploy-token  created 2026-11-23  expires 2026-12-23  last used 2026-12-20  revoked
+revoked token tok_8Qa1; removed it from the tokens pending revocation on vercel-deploy-token
+```
+
+`--confirm` takes an ID that the item records as pending revocation, never a token's value. It refuses while a consumer is behind the current value, since that consumer may still use the old token, and refuses a token that matches the current value. Vercel's token is deleted through its API, authenticated as `rotate` authenticates the creation; a token that Vercel no longer lists is removed from the item without a request. An issuer without a route stops before any request and names the page at which to revoke the token by hand. `--json` prints the result, and `thor-secret revoke --help` lists the exit codes.
 
 ### Expiry check
 
@@ -218,8 +234,10 @@ Checked on 2026-12-23 with `op` 2.44.0 against a 1Password Families account:
 | `push`, otherwise, or under `--dry-run`              | 3        | 0      | 3                                |
 | `rotate`                                             | 17       | 2      | 19                               |
 | `rotate --dry-run`                                   | 3        | 0      | 3                                |
+| `revoke`                                             | 3        | 0      | 3                                |
+| `revoke --confirm`                                   | 9        | 1      | 10                               |
 | `auth status`, when the config names a vault         | 1        | 0      | 1                                |
 | `expiry-check run`, for a vault of _n_ secrets       | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 | `list`, for a vault of _n_ secrets                   | 1 + 2_n_ | 0      | 1 + 2_n_                         |
 
-The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The expiry check costs as much as a `list` on each run, once a day and at each login, on every Mac on which it is installed. The metadata options do not add a request to `set`. Each `rotate` row adds 3 reads for a creating secret other than the one rotated. The `consumer`, `push`, and `rotate` rows are derived from the `op` commands that each command runs, counted as those of `set` on an existing secret and of `get` are, with a rotation counted as a `get`, a `set` on an existing secret, and a `push`; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
+The daily limit therefore allows about 330 reads of a secret across every machine and session that uses the account, and a `list` of a vault of 50 secrets uses 101 of the 1,000 requests. The expiry check costs as much as a `list` on each run, once a day and at each login, on every Mac on which it is installed. The metadata options do not add a request to `set`. Each `rotate` and `revoke` row adds 3 reads for a creating secret other than the one rotated or revoked. The `consumer`, `push`, `rotate`, and `revoke` rows are derived from the `op` commands that each command runs, counted as those of `set` on an existing secret and of `get` are, with a rotation counted as a `get`, a `set` on an existing secret, and a `push`, and a confirmed revocation as a `get` and a `consumer remove` that edits; they have not been measured. A command that meets an exhausted limit exits 3 with `op`'s message; the backend does not cache secrets.
