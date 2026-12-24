@@ -186,6 +186,9 @@ export function createHarness(options: HarnessOptions = {}): Harness {
           removePendingRevocation: () => {
             throw new Error('The harness does not revoke; open a store over a fake op to test a revocation.');
           },
+          restoreSecret: () => {
+            throw new Error('The harness does not restore; open a store over a fake op to test a restore.');
+          },
           setSecret: (query, secret, metadata = {}) => {
             store.setSecret(query, secret);
             state.metadataWrites.push({ metadata, query });

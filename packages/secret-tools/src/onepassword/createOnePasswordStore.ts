@@ -273,6 +273,26 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       return outcome === 'edited' ? 'removed' : 'absent';
     },
 
+    restoreSecret(query, previous) {
+      const id = findItemId(query);
+      if (id === undefined) return 'missing';
+
+      editItem(id, query, (item) => {
+        const fields = readFields(item).map((field) =>
+          isRecord(field) && field['id'] === CREDENTIAL_FIELD_ID ? { ...field, value: previous.value } : field,
+        );
+
+        let restored: Record<string, unknown> = { ...item, fields };
+        for (const key of ROTATION_METADATA_KEYS) {
+          const value = previous.metadata[key];
+          restored =
+            value === undefined ? clearSecretMetadata(restored, key) : applySecretMetadata(restored, { [key]: value });
+        }
+        return restored;
+      });
+      return 'restored';
+    },
+
     setSecret(query, secret, metadata = {}) {
       if (secret === '') throw new UnstorableSecretError('The secret is empty.');
 
@@ -332,6 +352,14 @@ export interface OnePasswordStore extends WritableSecretStore {
    * secret is not stored.
    */
   removePendingRevocation(query: SecretQuery, entry: string): 'absent' | 'missing' | 'removed';
+  /**
+   * Restores a secret's value and the metadata that a rotation writes, in one edit, clearing each value that the
+   * snapshot lacks and editing no other field. Returns `missing` when the secret is not stored.
+   */
+  restoreSecret(
+    query: SecretQuery,
+    previous: { readonly metadata: SecretMetadata; readonly value: string },
+  ): 'missing' | 'restored';
   /** Stores a secret with the metadata that it is given, keeping every field of an existing item that it does not name. */
   setSecret(query: SecretQuery, secret: string, metadata?: SecretMetadata): void;
 }
@@ -369,6 +397,9 @@ export interface StoredSecret {
 // region | Helpers
 
 const CREDENTIAL_FIELD_ID = 'credential';
+
+/** The metadata that a rotation writes, which a restore returns to its earlier values. */
+const ROTATION_METADATA_KEYS = ['expiresOn', 'pendingRevocation', 'rotatedWith', 'username'] as const;
 
 /** The fields of the API Credential category, as `op item template get "API Credential"` prints them. */
 const TEMPLATE_FIELDS = [
