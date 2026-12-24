@@ -186,7 +186,7 @@ function describeMissingRoute(
   if (findIssuerRoute(issuer) !== undefined) return undefined;
 
   const page = renewalUrl ?? "the issuer's token page";
-  return `${issuer} does not have a creation route; create the successor at ${page} and store it with ${PROGRAM_NAME} capture ${query.service}`;
+  return `${issuer} does not have a creation route; create the successor at ${page} under a new label and store it with ${PROGRAM_NAME} capture ${query.service} --label <label>`;
 }
 
 /**

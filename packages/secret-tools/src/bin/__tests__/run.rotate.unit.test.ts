@@ -268,7 +268,7 @@ describe('rotate', () => {
     expect(result).toStrictEqual({
       exitCode: 1,
       stderr:
-        'thor-secret: rotate: Atlassian does not have a creation route; create the successor at https://id.atlassian.com/tokens and store it with thor-secret capture deploy-token\n',
+        'thor-secret: rotate: Atlassian does not have a creation route; create the successor at https://id.atlassian.com/tokens under a new label and store it with thor-secret capture deploy-token --label <label>\n',
       stdout: '',
     });
     expect(world.api.requests).toStrictEqual([]);
