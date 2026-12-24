@@ -216,6 +216,8 @@ export const VERCEL_API_URL = 'https://api.vercel.com';
 
 /** A token's metadata as Vercel's API reports it, with times in milliseconds since the epoch. */
 export interface VercelToken {
+  /** When the token was last used, or `undefined` when Vercel does not report a use. */
+  readonly activeAt: number | undefined;
   readonly createdAt: number;
   readonly expiresAt: number | undefined;
   readonly id: string;
@@ -284,6 +286,7 @@ function parseToken(entry: unknown): VercelToken | undefined {
 
   const scopes = Array.isArray(entry['scopes']) ? entry['scopes'].filter(isRecord) : [];
   return {
+    activeAt: typeof entry['activeAt'] === 'number' ? entry['activeAt'] : undefined,
     createdAt: entry['createdAt'],
     expiresAt: typeof entry['expiresAt'] === 'number' ? entry['expiresAt'] : undefined,
     id: entry['id'],
