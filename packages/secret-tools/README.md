@@ -145,7 +145,7 @@ A consumer that fails does not stop the others, and its line names the reason wi
 
 ### Rotating a secret
 
-`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer, and redeploys each Vercel project that consumes it. It leaves the old token valid, records its ID on the item as `pending revocation`, and reports it as ready to revoke. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
+`rotate` replaces a token with a successor that its issuer's API creates, stores it with its expiry, pushes it to every consumer, and redeploys each Vercel project that consumes it. It leaves the old token valid, adds its ID to the comma-separated IDs that the item records as `pending revocation`, and reports it as ready to revoke. The secret's `issuer` metadata selects the route; Vercel is the one issuer with a route.
 
 ```bash
 thor-secret rotate vercel-deploy-token --with vercel-admin-token --dry-run
@@ -161,7 +161,7 @@ redeployed my-team/web-app, serving https://web-app-k3j2.vercel.app
 token tok_8Qa1 is ready to revoke once nothing uses it; its ID is recorded on vercel-deploy-token
 ```
 
-Vercel creates a token only for a request authenticated by a token with the Full Account scope, so a team or project token is rotated with the stored Full Account token that `--with` names; the item records it as `rotated with`, and a later `rotate` uses it without the option. A Full Account token rotates itself. The successor takes the old token's name, scope, and lifetime, counted from the rotation; `rotate` finds the old token in the account's list by the prefix and suffix that Vercel shows of its value, and refuses rather than widen a scope that it cannot copy. A token that cannot be stored is deleted, so a failed rotation leaves the old value in force, and the report names the step at which it stopped.
+Vercel creates a token only for a request authenticated by a token with the Full Account scope, so a team or project token is rotated with the stored Full Account token that `--with` names; the item records it as `rotated with`, and a later `rotate` uses it without the option. A Full Account token rotates itself. The successor takes the old token's name, scope, and lifetime, counted from the rotation; `rotate` finds the old token in the account's list by the prefix and suffix that Vercel shows of its value, and refuses rather than widen a scope that it cannot copy. A token that cannot be stored is deleted, so a failed rotation leaves the old value in force, and the report names the step at which it stopped; when 1Password fails after the store, the report names the `push` that copies the stored token to its consumers.
 
 For an issuer without a route, `rotate` names the page that the item's `renewal url` records, at which to create the successor and store it with [`capture`](#capturing-a-token-from-a-browser). `--dry-run` runs every read and check and sends Vercel only reads; `--json` prints the result. `thor-secret rotate --help` lists the exit codes.
 

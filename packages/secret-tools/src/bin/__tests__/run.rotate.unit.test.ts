@@ -141,6 +141,7 @@ describe('rotate', () => {
     expect(result.stdout).toContain(
       'rotation stopped at check-creating-token: the creating token does not have the Full Account scope',
     );
+    expect(result.stdout).toContain('name a stored Full Account token with --with <service>[:<account>]');
     expectUnchanged(world);
   });
 
@@ -174,6 +175,45 @@ describe('rotate', () => {
       /rotation stopped at store: .*deleted the new token tok_new1; deploy-token keeps its old value/,
     );
     expect(world.api.tokens.find(({ id }) => id === 'tok_new1')?.deleted).toBe(true);
+    expect(world.clis.calls).toStrictEqual([]);
+  });
+
+  it('keeps the IDs of earlier tokens that are pending revocation', async () => {
+    const world = createWorld({ metadata: { pendingRevocation: 'tok_earlier' } });
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin'], world.effects);
+
+    expect(result.exitCode).toBe(0);
+    expect(readMetadata(world.op, 'deploy-token').pendingRevocation).toBe('tok_earlier,tok_old');
+  });
+
+  it('reports a 1Password failure after the store at the push step, naming the push that recovers', async () => {
+    const world = createWorld();
+    let edited = false;
+    const effects: RunEffects = {
+      ...world.effects,
+      openOnePasswordStore: (vault) =>
+        createOnePasswordStore({
+          resolveToken: () => 'ops_token',
+          runOp: (args, options) => {
+            if (edited) return { status: 1, stderr: '[ERROR] 2026/12/23 05:00:56 rate limited\n', stdout: '' };
+            if (args[1] === 'edit') edited = true;
+            return world.op.runOp(args, options);
+          },
+          vault,
+        }),
+    };
+
+    const result = await run(['rotate', 'deploy-token', '--with', 'vercel-admin', '--json'], effects);
+
+    expect(result.exitCode).toBe(3);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      failure: { step: 'push' },
+      newToken: { id: 'tok_new1' },
+      pendingRevocation: 'tok_old',
+      stored: true,
+    });
+    expect(result.stdout).toContain('so run thor-secret push deploy-token');
     expect(world.clis.calls).toStrictEqual([]);
   });
 
