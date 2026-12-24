@@ -3,6 +3,7 @@ import { type Command, createCli, UsageError } from '@williamthorsen/toolbelt.cl
 import { type CaptureResult, captureSecret } from '../capture/captureSecret.ts';
 import { SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { openSecretWriter } from './openSecretWriter.ts';
+import { DEFAULT_TIMEOUT_SECONDS, parseEndpoint, parseTimeout, requireOption } from './parseBrowserFlags.ts';
 import { METADATA_FLAGS } from './parseMetadataFlags.ts';
 import { renderCaptureFailure, renderCaptureJson, renderCaptureSuccess } from './renderCaptureResult.ts';
 import { EXIT_BACKEND, EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME, reportFailures } from './reportFailures.ts';
@@ -10,9 +11,6 @@ import type { RunEffects } from './run.ts';
 import { withholdValue } from './withholdValue.ts';
 
 const { defineCommand } = createCli<RunEffects>();
-
-/** How long to wait for the value after the click when `--timeout` is omitted. */
-const DEFAULT_TIMEOUT_SECONDS = 10;
 
 /** The `capture` command, which stores a token that an issuer's page creates and shows once. */
 export const captureCommand: Command<RunEffects> = defineCommand({
@@ -135,37 +133,6 @@ Exit codes:
 });
 
 // region | Helpers
-
-/** Returns the endpoint when it is an absolute `http` or `https` URL. */
-function parseEndpoint(value: string): string {
-  const protocol = URL.canParse(value) ? new URL(value).protocol : undefined;
-  if (protocol !== 'http:' && protocol !== 'https:') {
-    throw new UsageError(
-      `--endpoint accepts the browser's DevTools URL, such as http://127.0.0.1:9222, not "${value}".`,
-    );
-  }
-
-  return value;
-}
-
-/** Returns the seconds that `--timeout` names, which must be a positive number. */
-function parseTimeout(value: string | undefined): number {
-  if (value === undefined) return DEFAULT_TIMEOUT_SECONDS;
-
-  const seconds = Number(value);
-  if (value.trim() === '' || !Number.isFinite(seconds) || seconds <= 0) {
-    throw new UsageError(`--timeout accepts a positive number of seconds, such as 10, not "${value}".`);
-  }
-
-  return seconds;
-}
-
-/** Returns the value of a required option, refusing an absent or empty one. */
-function requireOption(option: string, value: string | undefined): string {
-  if (value === undefined || value.trim() === '') throw new UsageError(`${option} is required.`);
-
-  return value;
-}
 
 /** Chooses the exit code that the capture's outcome calls for. */
 function selectExitCode({ clicked, failure }: CaptureResult): number {

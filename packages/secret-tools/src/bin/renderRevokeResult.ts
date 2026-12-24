@@ -3,6 +3,7 @@ export function renderRevokeJson(report: RevokeReport): string {
   const document = {
     secret: report.secret,
     issuer: report.issuer,
+    route: report.route,
     creatingSecret: report.creatingSecret,
     confirmed: report.confirmed,
     entries: report.entries,
@@ -19,7 +20,9 @@ export function renderRevokeJson(report: RevokeReport): string {
  * step at which it stopped, what the confirmed revocation did, or how to confirm one.
  */
 export function renderRevokeText(report: RevokeReport): string {
-  const lines = report.entries.map(describeEntry);
+  const lines = report.entries.map((entry) =>
+    report.route === 'browser' ? describeLabelEntry(entry) : describeEntry(entry),
+  );
   for (const address of report.behindConsumers) {
     lines.push(`consumer ${address} is behind the current value; --confirm refuses until it is pushed`);
   }
@@ -47,25 +50,39 @@ export interface RevokeReport {
   readonly behindConsumers: readonly string[];
   /** The token ID that `--confirm` named, or `null` for a listing. */
   readonly confirmed: string | null;
-  /** The item's title of the secret whose token authenticated the requests to the issuer. */
-  readonly creatingSecret: string;
+  /** The item's title of the secret whose token authenticated the requests to the issuer, or `null` in the browser. */
+  readonly creatingSecret: string | null;
   readonly entries: readonly RevokeEntry[];
   readonly failure: { readonly reason: string; readonly step: string } | null;
   readonly issuer: string;
   /** Whether the confirmed token was removed from the entries that the item records as pending revocation. */
   readonly removed: boolean;
+  /** `api` when the issuer's API revokes the token, `browser` when its page does. */
+  readonly route: 'api' | 'browser';
   readonly secret: string;
 }
 
 // region | Helpers
 
 /** Describes how the revocation ended. */
-function describeClosing({ behindConsumers, confirmed, entries, failure, removed, secret }: RevokeReport): string {
+function describeClosing({
+  behindConsumers,
+  confirmed,
+  entries,
+  failure,
+  removed,
+  route,
+  secret,
+}: RevokeReport): string {
   if (failure !== null) return `revocation stopped at ${failure.step}: ${failure.reason}`;
   if (confirmed === null) {
+    const how =
+      route === 'browser'
+        ? 'a token in the browser with --confirm <label>, --endpoint, --revoke-selector, --dialog-selector, and --confirm-selector'
+        : 'a token with --confirm <id>';
     return behindConsumers.length === 0
-      ? 'nothing was revoked; revoke a token with --confirm <id>'
-      : 'nothing was revoked; push the secret to every consumer before revoking a token with --confirm <id>';
+      ? `nothing was revoked; revoke ${how}`
+      : `nothing was revoked; push the secret to every consumer before revoking ${how}`;
   }
 
   const status = entries.find(({ id }) => id === confirmed)?.status;
@@ -90,6 +107,11 @@ function describeEntry({ createdOn, expiresOn, id, lastUsedOn, name, status }: R
   ];
 
   return `${columns.join('  ')}${status === 'revoked' ? '  revoked' : ''}`;
+}
+
+/** Describes one pending label of an issuer without an API, whose page the listing does not read. */
+function describeLabelEntry({ id, status }: RevokeEntry): string {
+  return `token ${id}  ${status === 'revoked' ? 'revoked' : 'pending revocation in the browser'}`;
 }
 
 // endregion | Helpers
