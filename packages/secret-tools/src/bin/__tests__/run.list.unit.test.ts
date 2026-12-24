@@ -47,6 +47,7 @@ describe('list', () => {
           issuer: 'Example Inc.',
           renewalUrl: null,
           scope: null,
+          tokenLabel: null,
           consumers: [],
         },
         {
@@ -58,6 +59,7 @@ describe('list', () => {
           issuer: null,
           renewalUrl: null,
           scope: null,
+          tokenLabel: null,
           consumers: [],
         },
       ],

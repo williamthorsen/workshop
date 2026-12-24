@@ -31,7 +31,7 @@ export function openSecretWriter(service: string, flags: SecretWriterFlagValues,
 
   if (selection.backend !== '1password') {
     throw new UsageError(
-      '--expires, --issuer, --renewal-url, and --scope require the 1password backend. Select it with --backend 1password or in the config.',
+      '--expires, --issuer, --label, --renewal-url, --scope, and --token-label require the 1password backend. Select it with --backend 1password or in the config.',
     );
   }
   const store = effects.openOnePasswordStore(selection.vault);

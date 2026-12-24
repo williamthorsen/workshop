@@ -63,7 +63,7 @@ describe('set with metadata', () => {
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain(
-      'thor-secret: --expires, --issuer, --renewal-url, and --scope require the 1password backend. Select it with --backend 1password or in the config.',
+      'thor-secret: --expires, --issuer, --label, --renewal-url, --scope, and --token-label require the 1password backend. Select it with --backend 1password or in the config.',
     );
     expect(harness.state.prompted).toBe(false);
     expect(harness.secrets.size).toBe(0);
@@ -75,6 +75,12 @@ describe('set with metadata', () => {
     ['a relative renewal URL', ['--renewal-url', '/tokens'], '--renewal-url accepts an absolute http or https URL'],
     ['a renewal URL that is not http', ['--renewal-url', 'ftp://example.com'], '--renewal-url accepts an absolute'],
     ['a blank issuer', ['--issuer', ' '], '--issuer is empty. Edit the field in the 1Password app to clear it.'],
+    ['a blank token label', ['--token-label', ' '], '--token-label is empty.'],
+    [
+      'a token label with a comma',
+      ['--token-label', 'a,b'],
+      '--token-label accepts a label without a comma, not "a,b".',
+    ],
   ])('refuses %s before reading the secret', async (_label, options, message) => {
     const harness = createHarness({ config: ONEPASSWORD_CONFIG, promptAnswer: 'typed', tty: true });
 
@@ -83,6 +89,17 @@ describe('set with metadata', () => {
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain(message);
     expect(harness.state.prompted).toBe(false);
+  });
+
+  it("records the token's label without adding anything pending revocation", async () => {
+    const harness = createHarness({ config: ONEPASSWORD_CONFIG, stdin: 's3cret' });
+
+    const result = await run(['set', 'token', '--token-label', 'deploy 2026-12'], harness.effects);
+
+    expect(result).toStrictEqual({ exitCode: 0, stderr: '', stdout: '' });
+    expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([
+      { tokenLabel: 'deploy 2026-12' },
+    ]);
   });
 
   it('stores without metadata through the selected store, as before', async () => {
@@ -97,7 +114,9 @@ describe('set with metadata', () => {
   it('lists the metadata options in the help of set', async () => {
     const result = await run(['set', '--help'], createHarness().effects);
 
-    for (const option of ['--expires', '--issuer', '--renewal-url', '--scope']) expect(result.stdout).toContain(option);
+    for (const option of ['--expires', '--issuer', '--renewal-url', '--scope', '--token-label']) {
+      expect(result.stdout).toContain(option);
+    }
     expect(result.stdout).toContain('Metadata that the command does not name is kept.');
   });
 });
