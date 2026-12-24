@@ -17,7 +17,10 @@ export const rotateCommand: Command<RunEffects> = defineCommand({
 consumer its field, the new token or, for a #username consumer, the item's username, and redeploy each Vercel
 project that consumes it, so that the new value takes effect. The old token is left valid, and its ID is added to
 the IDs that the item records as pending revocation, for \`${PROGRAM_NAME} revoke --confirm <id>\` to revoke once
-the developer confirms. Requires the 1password backend.`,
+the developer confirms. While a consumer is behind a value that its field holds, such as after a rotation that
+stopped once the successor was stored, or for a consumer just added, \`rotate\` resumes instead: it proves the
+stored value, pushes it to every consumer, and redeploys, without creating a successor. Requires the 1password
+backend.`,
   epilog: `Issuers:
   Vercel  The secret's issuer metadata names Vercel. The successor takes the old token's name, scope (the
           account, a team, or one project), and lifetime, counted from now; a scope that it cannot copy is
@@ -30,15 +33,16 @@ browser, to store with \`${PROGRAM_NAME} capture\`. Record a secret's issuer wit
 The new token is created only once every read and check has passed. A token that cannot be stored is deleted, so
 that a failed rotation leaves the old value in force. A route that proves its successor does so after the store
 and before any push; a failed proof restores the item's previous value and metadata, then deletes the successor,
-and a successor whose restore fails is kept and named. Vercel's route does not have a proof. Each Vercel project
-is redeployed once, after its variables are pushed, and is reported as serving once its production domains serve
-the new deployment. Neither token's value reaches an argument or any output.
+and a successor whose restore fails is kept and named; a failed proof in a resume changes nothing. Vercel's route
+does not have a proof. Each Vercel project is redeployed once, after its variables are pushed, and is reported as
+serving once its production domains serve the new deployment. Neither token's value reaches an argument or any
+output.
 
 --dry-run runs every read and check, including each Vercel consumer's \`vercel env ls\` check, but not the proof,
-and creates, stores, pushes, and redeploys nothing. --json prints the secret, the issuer, the creating secret, the
-new token's ID and expiry, whether it was stored, its proof (\`proved\`, \`failed\`, or \`null\` without one),
-each consumer's outcome, each project's redeploy, the token pending revocation, and the step at which a failure
-stopped the rotation.
+and creates, stores, pushes, and redeploys nothing. --json prints the secret, whether the run resumed, the issuer,
+the creating secret, the new token's ID and expiry, whether it was stored, its proof (\`proved\`, \`failed\`, or
+\`null\` without one), each consumer's outcome, each project's redeploy, the token pending revocation, and the step
+at which a failure stopped the rotation.
 
 Exit codes:
   0  The successor is stored, pushed, and serving, or would be under --dry-run
