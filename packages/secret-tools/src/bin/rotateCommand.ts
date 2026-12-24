@@ -45,7 +45,7 @@ the creating secret, the new token's ID and expiry, whether it was stored, its p
 at which a failure stopped the rotation.
 
 Exit codes:
-  0  The successor is stored, pushed, and serving, or would be under --dry-run
+  0  The successor, or in a resume the stored value, is pushed and serving, or would be under --dry-run
   1  The secret is not stored, its issuer has no route, the creating token cannot create the successor, the
      proof failed, or a consumer, a redeploy, or a production check failed
   2  Usage or validation error
