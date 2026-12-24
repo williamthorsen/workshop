@@ -28,6 +28,8 @@ describe('set with metadata', () => {
         'https://example.com/tokens',
         '--scope',
         'read:all',
+        '--username',
+        'AKIAEXAMPLE',
       ],
       harness.effects,
     );
@@ -42,6 +44,7 @@ describe('set with metadata', () => {
           issuer: 'Example Inc.',
           renewalUrl: 'https://example.com/tokens',
           scope: 'read:all',
+          username: 'AKIAEXAMPLE',
         },
         query: { account: 'me', service: 'token' },
       },
@@ -56,6 +59,16 @@ describe('set with metadata', () => {
     expect(harness.state.metadataWrites.map(({ metadata }) => metadata)).toStrictEqual([{ scope: 'read:all' }]);
   });
 
+  it('refuses --username on the keychain backend', async () => {
+    const harness = createHarness({ promptAnswer: 'typed', tty: true });
+
+    const result = await run(['set', 'token', '--username', 'AKIAEXAMPLE'], harness.effects);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('--username require the 1password backend.');
+    expect(harness.secrets.size).toBe(0);
+  });
+
   it('refuses a metadata option on the keychain backend without prompting', async () => {
     const harness = createHarness({ promptAnswer: 'typed', tty: true });
 
@@ -63,7 +76,7 @@ describe('set with metadata', () => {
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain(
-      'thor-secret: --expires, --issuer, --label, --renewal-url, --scope, and --token-label require the 1password backend. Select it with --backend 1password or in the config.',
+      'thor-secret: --expires, --issuer, --label, --renewal-url, --scope, --token-label, and --username require the 1password backend. Select it with --backend 1password or in the config.',
     );
     expect(harness.state.prompted).toBe(false);
     expect(harness.secrets.size).toBe(0);
@@ -76,6 +89,7 @@ describe('set with metadata', () => {
     ['a renewal URL that is not http', ['--renewal-url', 'ftp://example.com'], '--renewal-url accepts an absolute'],
     ['a blank issuer', ['--issuer', ' '], '--issuer is empty. Edit the field in the 1Password app to clear it.'],
     ['a blank token label', ['--token-label', ' '], '--token-label is empty.'],
+    ['a blank username', ['--username', ' '], '--username is empty. Edit the field in the 1Password app to clear it.'],
     [
       'a token label with a comma',
       ['--token-label', 'a,b'],
@@ -170,9 +184,15 @@ describe('set with metadata', () => {
   it('lists the metadata options in the help of set', async () => {
     const result = await run(['set', '--help'], createHarness().effects);
 
-    for (const option of ['--expires', '--issuer', '--renewal-url', '--scope', '--token-label']) {
+    for (const option of ['--expires', '--issuer', '--renewal-url', '--scope', '--token-label', '--username']) {
       expect(result.stdout).toContain(option);
     }
     expect(result.stdout).toContain('Metadata that the command does not name is kept.');
+  });
+
+  it('lists --username in the help of capture', async () => {
+    const result = await run(['capture', '--help'], createHarness().effects);
+
+    expect(result.stdout).toContain('--username <value>');
   });
 });

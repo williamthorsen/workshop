@@ -15,6 +15,8 @@ const SECRET = 'SENTINEL-7f3a';
 const TOKEN = 'ops_token';
 const QUERY = { account: 'me', service: 'token' };
 const TITLE = 'token:me';
+/** The value of the `username` field in the recorded items of the fixtures. */
+const FIXTURE_USERNAME = 'probe-user';
 const DUPLICATE_MESSAGE =
   '1Password: 2 items in the vault "work" have the title "token:me". Rename or remove all but one.';
 
@@ -224,7 +226,9 @@ describe(createOnePasswordStore, () => {
       const fields = Array.isArray(item?.['fields']) ? item['fields'] : [];
       expect(fields).toStrictEqual(expect.arrayContaining(readFixtureFields(before).filter(isUnchangedByMetadata)));
       expect(item).toMatchObject({ sections: [{ label: 'Meta' }, { id: 'metadata' }], tags: ['probe-tag'] });
-      expect(store.listSecrets()).toStrictEqual([{ consumers: [], metadata: METADATA, title: TITLE }]);
+      expect(store.listSecrets()).toStrictEqual([
+        { consumers: [], metadata: { ...METADATA, username: FIXTURE_USERNAME }, title: TITLE },
+      ]);
     });
 
     it('keeps every metadata value that the command does not name', () => {
@@ -240,6 +244,7 @@ describe(createOnePasswordStore, () => {
             issuer: 'Example Inc.',
             renewalUrl: 'https://example.com/tokens',
             scope: 'write:all',
+            username: FIXTURE_USERNAME,
           },
           title: TITLE,
         },
@@ -253,6 +258,33 @@ describe(createOnePasswordStore, () => {
 
       const fields = Array.isArray(op.items[0]?.['fields']) ? op.items[0]['fields'] : [];
       expect(fields.filter((field: unknown) => isRecord(field) && field['label'] === 'issuer')).toHaveLength(1);
+    });
+
+    it("writes the username to the category's own field, replacing the one that the item has", () => {
+      const { op, store } = createStore({ items: [present(TITLE)] });
+
+      store.setSecret(QUERY, SECRET, { username: 'AKIAEXAMPLE' });
+
+      const fields = readFixtureFields(op.items[0] ?? {});
+      expect(fields.filter((field) => field['id'] === 'username')).toStrictEqual([
+        expect.objectContaining({ label: 'username', value: 'AKIAEXAMPLE' }),
+      ]);
+      expect(fields.filter((field) => field['id'] !== 'username')).toStrictEqual(
+        readFixtureFields(present(TITLE)).filter((field) => field['id'] !== 'username'),
+      );
+      expect(store.readMetadata(QUERY)).toStrictEqual({ username: 'AKIAEXAMPLE' });
+    });
+
+    it('writes the username on a new item and appends the field to an item that lacks it', () => {
+      const item = present('bare');
+      const bare = { ...item, fields: readFixtureFields(item).filter((field) => field['id'] !== 'username') };
+      const { store } = createStore({ items: [bare] });
+
+      store.setSecret(QUERY, SECRET, { username: 'AKIANEW' });
+      store.setSecret({ service: 'bare' }, SECRET, { username: 'AKIABARE' });
+
+      expect(store.readMetadata(QUERY)).toStrictEqual({ username: 'AKIANEW' });
+      expect(store.readMetadata({ service: 'bare' })).toStrictEqual({ username: 'AKIABARE' });
     });
 
     it('writes and keeps the fields that a rotation records', () => {
@@ -284,8 +316,9 @@ describe(createOnePasswordStore, () => {
         issuer: 'Example Inc.',
         renewalUrl: 'https://example.com/tokens',
         scope: 'read:all',
+        username: FIXTURE_USERNAME,
       });
-      expect(store.readMetadata({ service: 'blank' })).toStrictEqual({});
+      expect(store.readMetadata({ service: 'blank' })).toStrictEqual({ username: FIXTURE_USERNAME });
       expect(op.calls.some(({ args }) => args.includes('--reveal'))).toBe(false);
     });
   });
@@ -311,6 +344,7 @@ describe(createOnePasswordStore, () => {
           issuer: 'Example Inc.',
           renewalUrl: 'https://example.com/tokens',
           scope: 'read:all',
+          username: FIXTURE_USERNAME,
         },
         value: SECRET,
       });
@@ -373,10 +407,11 @@ describe(createOnePasswordStore, () => {
             issuer: 'Example Inc.',
             renewalUrl: 'https://example.com/tokens',
             scope: 'read:all',
+            username: FIXTURE_USERNAME,
           },
           title: TITLE,
         },
-        { consumers: [], metadata: {}, title: 'other' },
+        { consumers: [], metadata: { username: FIXTURE_USERNAME }, title: 'other' },
       ]);
       expect(op.calls.map(({ args }) => args)).toStrictEqual([
         ['item', 'list', '--vault', 'work', '--format', 'json'],
@@ -405,7 +440,9 @@ describe(createOnePasswordStore, () => {
       const fields = readFixtureFields(item).map((field) => (field['id'] === 'expires' ? { ...field, value } : field));
       const { store } = createStore({ items: [{ ...item, fields }] });
 
-      expect(store.listSecrets()).toStrictEqual([{ consumers: [], metadata: {}, title: TITLE }]);
+      expect(store.listSecrets()).toStrictEqual([
+        { consumers: [], metadata: { username: FIXTURE_USERNAME }, title: TITLE },
+      ]);
     });
 
     it('returns an empty list for an empty vault', () => {
