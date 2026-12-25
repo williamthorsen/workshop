@@ -62,6 +62,17 @@ The output names the token only by a fingerprint. An agent that prepared the for
 
 On the 1password backend, `--label <label>` records the label under which the new token was created, as the item's `token label`. Some issuers, such as Atlassian, identify a token by its label and refuse a duplicate, so a successor takes a new label. When the item already records a label, `capture --label` adds that old label to the item's `pending revocation`, for [`revoke`](#revoking-an-old-value) to revoke in the browser, and a capture without `--label` is refused before the click, so that the recorded label always belongs to the current value.
 
+## Agent guidance
+
+The package ships a `consult-secret-handling-conventions` agent skill, which directs an agent to find a stored secret before asking the developer for one, to pass it to a command through `run`, to rotate it through `rotate` and the browser route above, and to ask the developer before deleting a secret, revoking or issuing a value, adding a consumer, or widening a scope. A repository adopts it by declaring the package in its `.agents/codeassembly.yaml`, then running `codeassembly sync`:
+
+```yaml
+packages:
+  use: ['@williamthorsen/secret-tools']
+```
+
+The [rulebook](./agents/guidance/rulebooks/secret-handling-conventions.md) states every rule and the notes on each issuer's page.
+
 ## 1Password backend
 
 The 1Password backend keeps each secret as one API Credential item in a vault, which makes the secret available on every machine that has the service account's token. It runs the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`) as a [service account](https://developer.1password.com/docs/service-accounts/), so it never raises the desktop app's prompt.
