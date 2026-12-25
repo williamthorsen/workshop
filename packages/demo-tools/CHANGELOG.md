@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.1 — 2026-12-25
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `@williamthorsen/demo-tools` declared `engines.node` as `>=24` while calling `util.parseEnv`, which Node provides only from 24.10.0, by raising the floor to `>=24.10.0`. (#1153)
+
 ## 0.6.0 — 2026-12-03
 
 ### 🎉 Features

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2026-12-25
+
+### 🎉 Features
+
+- Exports `findPlistPath`, which returns the path of the plist that `installAgent` writes for a label, and `resolveHomebrewBin`, which returns the Homebrew bin directory that `installAgent` puts on the default `PATH`. (#1129)
+
 ## 0.4.0 — 2026-12-22
 
 ### 🎉 Features

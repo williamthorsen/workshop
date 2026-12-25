@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.8.2",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `thor-chrome --profile <name> --create`, run without `--port` in a worktree, gave the named profile the port of that worktree's own debug browser, by deriving a named profile's port from its name within 40000-49151 unless the name is the one that the worktree's repository and branch derive. (#1155)",
+            "hash": "09b2fa37593c65e28eff59bcc831253fa5d40fd7",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.8.1",
     "date": "2026-12-22",
     "sections": [

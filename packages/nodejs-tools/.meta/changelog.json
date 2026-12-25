@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.5.2",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `@williamthorsen/nodejs-tools` declared `engines.node` as `>=24` while calling `path.matchesGlob`, which Node provides only from 24.8.0, by raising the floor to `>=24.8.0`. (#1153)",
+            "hash": "1ecccd5ab3253d0182cc882825b381a3f499e446",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.5.1",
     "date": "2026-12-08",
     "sections": [

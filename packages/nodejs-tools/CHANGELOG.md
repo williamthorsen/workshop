@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.2 — 2026-12-25
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `@williamthorsen/nodejs-tools` declared `engines.node` as `>=24` while calling `path.matchesGlob`, which Node provides only from 24.8.0, by raising the floor to `>=24.8.0`. (#1153)
+
 ## 0.5.1 — 2026-12-08
 
 ### ♻️ Refactoring

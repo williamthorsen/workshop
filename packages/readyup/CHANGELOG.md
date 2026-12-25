@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.47.5 — 2026-12-25
+
+### 🐛 Bug fixes
+
+- Upgrade the lint packages, and raise the Node floors that their new rule reports (#1153)
+
+  Raises the declared Node floor of `@williamthorsen/demo-tools` to 24.10.0 and of `@williamthorsen/nodejs-tools` and `@williamthorsen/repo-tools` to 24.8.0, the first releases that provide the Node APIs that each package calls. Also upgrades the repository's lint packages, among them `@williamthorsen/eslint-config-typescript` 24, whose `n/no-unsupported-features/node-builtins` rule reported the mismatches.
+
 ## 0.47.4 — 2026-12-22
 
 ### ♻️ Refactoring

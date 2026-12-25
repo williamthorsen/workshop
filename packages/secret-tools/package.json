@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/secret-tools",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": false,
   "description": "Manage secrets in the macOS keychain or a 1Password vault",
   "keywords": [

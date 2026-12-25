@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.47.5",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Upgrade the lint packages, and raise the Node floors that their new rule reports (#1153)",
+            "body": "Raises the declared Node floor of `@williamthorsen/demo-tools` to 24.10.0 and of `@williamthorsen/nodejs-tools` and `@williamthorsen/repo-tools` to 24.8.0, the first releases that provide the Node APIs that each package calls. Also upgrades the repository's lint packages, among them `@williamthorsen/eslint-config-typescript` 24, whose `n/no-unsupported-features/node-builtins` rule reported the mismatches.",
+            "hash": "1ecccd5ab3253d0182cc882825b381a3f499e446"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.47.4",
     "date": "2026-12-22",
     "sections": [

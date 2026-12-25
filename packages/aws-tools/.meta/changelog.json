@@ -1,5 +1,38 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds an `AWS SES` route to `thor-secret rotate` and `thor-secret revoke`, which create a new SES sending key for the IAM user named in the item's `Settings` section, prove it with a send to the SES mailbox simulator, and delete the previous key only when `revoke --confirm` names it. (#1149)",
+            "hash": "01f6a1f22a048192765d42b4942eada691933cf2",
+            "entry": 1
+          },
+          {
+            "description": "Exports `createSesRoute` from `@williamthorsen/aws-tools`, the `AWS SES` issuer route that `thor-secret` registers, which runs `aws` in the environment that its `env` option passes. (#1149)",
+            "hash": "01f6a1f22a048192765d42b4942eada691933cf2",
+            "entry": 2
+          },
+          {
+            "description": "Adds first-issue steps to the `AWS SES` route returned by `createSesRoute`, which create an IAM user's first access key for a new item, refuse a user that does not exist or already holds two keys, and return the user's existing keys as pending revocation. (#1151)",
+            "hash": "f479c6563d6027d54ce2c80c608879d2f1243df1",
+            "entry": 2
+          },
+          {
+            "description": "Reduces `thor-aws ses provision-sender` to creating or repairing the IAM user, its `vercel-project` tag, and its SES send policy, and makes it print the `thor-secret issue` command that issues the user's first access key, instead of creating and rotating the key itself and setting `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` in the app's Vercel variables. (#1154)",
+            "migration": "Remove `--scope` from every `thor-aws ses provision-sender` call, which now rejects it as an unknown option, and run the `thor-secret issue` command that `provision-sender` prints to create the first key and `thor-secret rotate` to replace it later, because `provision-sender` no longer writes a key or sets any Vercel variable, and its `--json` result reports the `issue` call rather than `keyId` and `previousKeyId`.",
+            "hash": "55b6b28196fd0737fa976bf3d10d5d253dbb78a2",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.1.0",
     "date": "2026-12-10",
     "sections": [

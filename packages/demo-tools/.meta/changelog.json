@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.6.1",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `@williamthorsen/demo-tools` declared `engines.node` as `>=24` while calling `util.parseEnv`, which Node provides only from 24.10.0, by raising the floor to `>=24.10.0`. (#1153)",
+            "hash": "1ecccd5ab3253d0182cc882825b381a3f499e446",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-03",
     "sections": [

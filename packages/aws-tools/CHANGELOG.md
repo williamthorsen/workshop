@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.0 — 2026-12-25
+
+### 🎉 Features
+
+- Adds an `AWS SES` route to `thor-secret rotate` and `thor-secret revoke`, which create a new SES sending key for the IAM user named in the item's `Settings` section, prove it with a send to the SES mailbox simulator, and delete the previous key only when `revoke --confirm` names it. (#1149)
+- Exports `createSesRoute` from `@williamthorsen/aws-tools`, the `AWS SES` issuer route that `thor-secret` registers, which runs `aws` in the environment that its `env` option passes. (#1149)
+- Adds first-issue steps to the `AWS SES` route returned by `createSesRoute`, which create an IAM user's first access key for a new item, refuse a user that does not exist or already holds two keys, and return the user's existing keys as pending revocation. (#1151)
+- Reduces `thor-aws ses provision-sender` to creating or repairing the IAM user, its `vercel-project` tag, and its SES send policy, and makes it print the `thor-secret issue` command that issues the user's first access key, instead of creating and rotating the key itself and setting `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` in the app's Vercel variables. (#1154)
+
 ## 0.1.0 — 2026-12-10
 
 ### 🎉 Features
