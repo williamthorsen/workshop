@@ -5,9 +5,9 @@ import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { DEFAULT_TIMEOUT_SECONDS, parseEndpoint, parseTimeout, requireOption } from './parseBrowserFlags.ts';
 import { renderRevokeJson, renderRevokeText } from './renderRevokeResult.ts';
 import { PROGRAM_NAME, reportFailures } from './reportFailures.ts';
+import { parseSecretAddress } from './resolveCreatingSecret.ts';
 import { resolveStoreSelection } from './resolveStoreSelection.ts';
 import { type BrowserRevocation, revokeSecret } from './revokeSecret.ts';
-import { parseSecretAddress } from './rotateSecret.ts';
 import type { RunEffects } from './run.ts';
 
 /** The flags that `revoke` reads to revoke a token in the browser. */

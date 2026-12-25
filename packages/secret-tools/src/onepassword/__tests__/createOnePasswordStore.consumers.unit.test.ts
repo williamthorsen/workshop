@@ -1,28 +1,26 @@
 import { SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { createOnePasswordStore } from '../createOnePasswordStore.ts';
 import { type ConsumerValue, fingerprintValue, formatPushRecord } from '../secretConsumers.ts';
+import type { FakeItem, FakeOp } from '../test-utils/createFakeOp.ts';
 import {
-  createFakeItem,
-  createFakeOp,
-  type FakeItem,
-  type FakeOp,
-  type FakeOpOptions,
-} from '../test-utils/createFakeOp.ts';
+  createStore,
+  DUPLICATE_MESSAGE,
+  duplicated,
+  FIXTURE_USERNAME,
+  present,
+  presentWithMetadata,
+  QUERY,
+  readFixtureFields,
+  SECRET,
+  TITLE,
+} from '../test-utils/storeFixtures.ts';
 
-const SECRET = 'SENTINEL-7f3a';
-const QUERY = { account: 'me', service: 'token' };
-const TITLE = 'token:me';
 const GITHUB = 'github:owner/repo/TOKEN';
 const VERCEL = 'vercel:team/project/TOKEN';
 const USERNAME_CONSUMER = 'vercel:team/project/TOKEN_ID#username';
-/** The value of the `username` field in the recorded items of the fixtures. */
-const FIXTURE_USERNAME = 'probe-user';
 const RECORD = '2026-12-23T12:00:00Z sha256:0123456789abcdef';
 const CONSUMERS_SECTION = { id: 'consumers', label: 'Consumers' };
-const DUPLICATE_MESSAGE =
-  '1Password: 2 items in the vault "work" have the title "token:me". Rename or remove all but one.';
 
 describe('the consumers of createOnePasswordStore', () => {
   describe('addConsumer', () => {
@@ -349,50 +347,12 @@ describe('the consumers of createOnePasswordStore', () => {
 
 // region | Helpers
 
-/** Creates a store over a fake vault named `work`. */
-function createStore(options: FakeOpOptions = {}): { op: FakeOp; store: ReturnType<typeof createOnePasswordStore> } {
-  const op = createFakeOp(options);
-
-  return { op, store: createOnePasswordStore({ resolveToken: () => 'ops_token', runOp: op.runOp, vault: 'work' }) };
-}
-
-/** Builds two items that have the queried title. */
-function duplicated(): FakeItem[] {
-  return [
-    createFakeItem({ credential: SECRET, id: 'id-1', title: TITLE }),
-    createFakeItem({ credential: 'another', id: 'id-2', title: TITLE }),
-  ];
-}
-
 /** Replaces the credential of the vault's first item in place, as an edit in the 1Password app would. */
 function editCredentialInPlace(op: FakeOp, value: string): void {
   const item = op.items[0];
   if (item === undefined) throw new Error('The vault does not hold an item.');
 
   item['fields'] = readFixtureFields(item).map((field) => (field['id'] === 'credential' ? { ...field, value } : field));
-}
-
-/** Builds an item whose ID is derived from its title, with the consumers that it is given. */
-function present(
-  title: string,
-  credential = SECRET,
-  consumers: ReadonlyArray<{ address: string; record?: string }> = [],
-): FakeItem {
-  return createFakeItem({ consumers, credential, id: `id-${title}`, title });
-}
-
-/** Builds an item with an expiry and every metadata value, whose ID is derived from its title. */
-function presentWithMetadata(title: string): FakeItem {
-  return createFakeItem({ credential: SECRET, id: `id-${title}`, title, withMetadata: true });
-}
-
-/** Returns an item's fields that are objects. */
-function readFixtureFields(item: FakeItem): Array<Record<string, unknown>> {
-  const fields = item['fields'];
-
-  return Array.isArray(fields)
-    ? fields.filter((field): field is Record<string, unknown> => typeof field === 'object')
-    : [];
 }
 
 // endregion | Helpers

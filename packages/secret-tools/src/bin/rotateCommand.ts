@@ -4,8 +4,9 @@ import { createIssuerRoutes } from '../issuers/createIssuerRoutes.ts';
 import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { renderRotateJson, renderRotateText } from './renderRotateResult.ts';
 import { PROGRAM_NAME, reportFailures } from './reportFailures.ts';
+import { parseSecretAddress } from './resolveCreatingSecret.ts';
 import { resolveStoreSelection } from './resolveStoreSelection.ts';
-import { parseSecretAddress, rotateSecret } from './rotateSecret.ts';
+import { rotateSecret } from './rotateSecret.ts';
 import type { RunEffects } from './run.ts';
 
 const { defineCommand } = createCli<RunEffects>();

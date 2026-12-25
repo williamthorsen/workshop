@@ -1,17 +1,5 @@
-import fs from 'node:fs';
-
 import { createCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
-import { describeError } from '@williamthorsen/toolbelt.errors';
 
-import { allowDirenv, isDirenvInstalled } from '../direnv/direnv.ts';
-import {
-  listTrackedFiles,
-  listWorktrees,
-  readCloneRoot,
-  readCurrentBranch,
-  readOriginUrl,
-  repairWorktrees,
-} from '../git/git-clone.ts';
 import { STACK_DETECTORS } from '../stacks/stack-detectors.ts';
 import { PORTABLE_REPORT_COMMAND, PORTABLE_SEARCH_COMMAND, PORTABLE_SHOW_COMMAND } from './portable-commands.ts';
 import { runAdd } from './runAdd.ts';
@@ -22,34 +10,7 @@ import { runPortableCompile } from './runPortableCompile.ts';
 import { runScan } from './runScan.ts';
 import { runUnregistered } from './runUnregistered.ts';
 import { runView } from './runView.ts';
-import { buildVerbRun, type CloneAdapters, PROG, type RepoContext, type VerbRun } from './verb-run.ts';
-
-export const GIT_ADAPTERS: CloneAdapters = {
-  allowDirenv,
-  isDirectory: (dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false,
-  isDirenvInstalled,
-  listDirectory: (dir) => {
-    try {
-      return fs.readdirSync(dir);
-    } catch (error) {
-      return describeError(error);
-    }
-  },
-  listTrackedFiles,
-  listWorktrees,
-  makeDirectory: (dir) => describeFsFailure(() => fs.mkdirSync(dir, { recursive: true })),
-  pathExists: (target) => fs.lstatSync(target, { throwIfNoEntry: false }) !== undefined,
-  readCurrentBranch,
-  readDeviceId: (target) => fs.statSync(target, { throwIfNoEntry: false })?.dev,
-  readFile: (file) => fs.readFileSync(file, 'utf8'),
-  readOriginUrl,
-  readCloneRoot,
-  removeDirectory: (dir) => describeFsFailure(() => fs.rmdirSync(dir)),
-  removeFile: (file) => describeFsFailure(() => fs.unlinkSync(file)),
-  renamePath: (from, to) => describeFsFailure(() => fs.renameSync(from, to)),
-  resolvePath: (target) => (fs.existsSync(target) ? fs.realpathSync(target) : target),
-  repairWorktrees,
-};
+import { buildVerbRun, PROG, type RepoContext, type VerbRun } from './verb-run.ts';
 
 const { defineCommand, defineGroup } = createCli<RepoContext>();
 
@@ -327,16 +288,6 @@ Examples:
 });
 
 // region | Helpers
-
-/** Runs a filesystem operation, returning the message of the error that it throws, or `undefined`. */
-function describeFsFailure(operation: () => unknown): string | undefined {
-  try {
-    operation();
-    return undefined;
-  } catch (error) {
-    return describeError(error);
-  }
-}
 
 /** Builds a command's run and passes it to `verb`, or reports why it cannot be built and returns the failure status. */
 function runVerb(

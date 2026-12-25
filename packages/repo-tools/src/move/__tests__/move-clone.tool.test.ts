@@ -5,7 +5,7 @@ import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { encodeSessionDirectoryName } from '../../claude/claude-sessions.ts';
-import { GIT_ADAPTERS } from '../../commands/repo-commands.ts';
+import { GIT_ADAPTERS } from '../../commands/git-adapters.ts';
 import { git, initWithCommit } from '../../test-utils/git-fixture.ts';
 import { executeMove } from '../move-clone.ts';
 import { planMove } from '../move-plan.ts';
