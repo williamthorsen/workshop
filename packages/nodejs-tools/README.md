@@ -12,7 +12,7 @@ A CLI that inspects Node.js runtimes and toolchains and deletes `node_modules` d
 pnpm add -g @williamthorsen/nodejs-tools
 ```
 
-Node 24 or later is required.
+Node 24.8 or later is required.
 
 `thor-node` replaces `tb-node` from `@williamthorsen/toolbelt.nodejs`.
 
