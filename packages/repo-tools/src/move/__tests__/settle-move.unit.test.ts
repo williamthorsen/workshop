@@ -4,7 +4,7 @@ import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
 import { encodeSessionDirectoryName } from '../../claude/claude-sessions.ts';
-import { GIT_ADAPTERS } from '../../commands/repo-commands.ts';
+import { GIT_ADAPTERS } from '../../commands/git-adapters.ts';
 import { formatSettleEvent, type SettleAdapters, type SettleEvent, settleMove } from '../settle-move.ts';
 
 describe(settleMove, () => {

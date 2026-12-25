@@ -4,7 +4,7 @@ import { run } from '../../bin/run.ts';
 import type { GitHubOwnerLister, GitHubReader } from '../../github/github-repo.ts';
 import type { PortableSource } from '../../portable-index/github-source.ts';
 import type { IndexFetcher } from '../../portable-index/index-fetcher.ts';
-import { GIT_ADAPTERS } from '../repo-commands.ts';
+import { GIT_ADAPTERS } from '../git-adapters.ts';
 import type { CloneAdapters } from '../verb-run.ts';
 
 /** The outcome of a captured run: its exit status, and its stdout and stderr without their final newline. */

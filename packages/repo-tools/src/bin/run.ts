@@ -2,7 +2,8 @@ import process from 'node:process';
 
 import { runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { GIT_ADAPTERS, REPO_COMMANDS } from '../commands/repo-commands.ts';
+import { GIT_ADAPTERS } from '../commands/git-adapters.ts';
+import { REPO_COMMANDS } from '../commands/repo-commands.ts';
 import { PROG, type RepoContext } from '../commands/verb-run.ts';
 import { createGhOwnerLister, createGhReader } from '../github/github-repo.ts';
 import { createGhPortableSource } from '../portable-index/github-source.ts';
