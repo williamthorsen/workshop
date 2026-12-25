@@ -175,26 +175,26 @@ describe('thor-chrome output', () => {
         "$ status thrive
         exit 0
         --- stdout
-        thrive: unknown, endpoint http://127.0.0.1:20321
+        thrive: unknown, endpoint http://127.0.0.1:48387
 
         --- stderr
         thor-chrome: could not read the process list, so the reported state is unknown rather than stopped
           Run thor-chrome status from a terminal outside the sandbox.
 
         --- combined
-        thrive: unknown, endpoint http://127.0.0.1:20321
+        thrive: unknown, endpoint http://127.0.0.1:48387
         thor-chrome: could not read the process list, so the reported state is unknown rather than stopped
           Run thor-chrome status from a terminal outside the sandbox.
 
         $ status thrive --json
         exit 0
         --- stdout
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:20321"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:48387"}
 
         --- stderr
 
         --- combined
-        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:20321"}
+        {"profile":{"name":"thrive","path":"<home>/.local/share/thor-chrome/profiles/thrive","state":"unknown","headless":null,"pid":null,"port":null,"derivedPort":null,"recordedPort":null,"devtools":null,"origin":null,"repo":null,"branch":null,"stale":null,"lastUsedAt":"2026-01-02T12:00:00Z"},"endpoint":"http://127.0.0.1:48387"}
         "
       `);
     });

@@ -128,7 +128,7 @@ describe('launch', () => {
       const fake = makeRunningFake({ port: '9333' });
       await expect(run(fake, ['--json', '--dry-run', '--profile', 'thrive'])).resolves.toBe(1);
       expect(fake.readReport()).toMatchObject({
-        error: { code: 'port-mismatch', message: "profile 'thrive' is already debugging on port 9333, not 20321" },
+        error: { code: 'port-mismatch', message: "profile 'thrive' is already debugging on port 9333, not 48387" },
         profile: { name: 'thrive', pid: 4242, port: 9333, state: 'debugging' },
       });
     });
@@ -137,7 +137,7 @@ describe('launch', () => {
       [false, ['--headless'], "profile 'thrive' is running windowed (PID 4242), so a headless launch cannot use it"],
       [true, [], "profile 'thrive' is running headless (PID 4242), so a windowed launch cannot use it"],
     ])('refuses with mode-mismatch when the running browser is headless: %s', async (isHeadless, flags, message) => {
-      const fake = makeRunningFake({ isHeadless, port: '20321' });
+      const fake = makeRunningFake({ isHeadless, port: '48387' });
       await expect(run(fake, ['--json', '--profile', 'thrive', ...flags, 'http://x'])).resolves.toBe(1);
       expect(fake.readReport()).toMatchObject({
         error: { code: 'mode-mismatch', message },
@@ -147,11 +147,11 @@ describe('launch', () => {
     });
 
     it('refuses with endpoint-unresponsive, or policy-denied when the launch log recorded the policy', async () => {
-      const fake = makeRunningFake({ port: '20321', results: { curl: { status: 7 } } });
+      const fake = makeRunningFake({ port: '48387', results: { curl: { status: 7 } } });
       await expect(run(fake, ['--json', '--dry-run', '--profile', 'thrive'])).resolves.toBe(1);
       expect(readError(fake)).toMatchObject({ code: 'endpoint-unresponsive' });
 
-      const denied = makeRunningFake({ port: '20321', results: { curl: { status: 7 } } });
+      const denied = makeRunningFake({ port: '48387', results: { curl: { status: 7 } } });
       const log = `${denied.home}/tmp/thor-chrome-thrive.log`;
       fs.writeFileSync(log, 'DevTools remote debugging is disallowed by the system admin.\n');
       await expect(run(denied, ['--json', '--dry-run', '--profile', 'thrive'])).resolves.toBe(1);
@@ -163,7 +163,7 @@ describe('launch', () => {
     });
 
     it("names chrome-for-testing rather than a retry when policy blocked the running profile's port", async () => {
-      const fake = makeRunningFake({ port: '20321', results: { curl: { status: 7 } } });
+      const fake = makeRunningFake({ port: '48387', results: { curl: { status: 7 } } });
       fs.writeFileSync(
         `${fake.home}/tmp/thor-chrome-thrive.log`,
         'DevTools remote debugging is disallowed by the system admin.\n',
@@ -182,7 +182,7 @@ describe('launch', () => {
       expect(readError(fake)).toStrictEqual({
         code: 'port-busy',
         listener: 'no"de (PID 4242, user wthorsen)',
-        message: 'port 20321 is held by no"de (PID 4242, user wthorsen)',
+        message: 'port 48387 is held by no"de (PID 4242, user wthorsen)',
       });
       expect(fake.captured.stdout()).toContain(String.raw`"listener":"no\"de (PID 4242, user wthorsen)"`);
     });
@@ -192,14 +192,14 @@ describe('launch', () => {
         results: { lsof: { stdout: 'COMMAND PID USER FD TYPE\nGoogle 4242 wthorsen 23u IPv4\n' } },
       });
       const { run: runCommand } = fake.deps;
-      const holder = `chrome --remote-debugging-port=20321 --user-data-dir=${fake.profilesDir}/soulforge-321 --no-first-run\n`;
+      const holder = `chrome --remote-debugging-port=48387 --user-data-dir=${fake.profilesDir}/soulforge-321 --no-first-run\n`;
       fake.deps.run = (program, args, options) =>
         program === 'ps' && args.at(-1) === '4242'
           ? { status: 0, stderr: '', stdout: holder }
           : runCommand(program, args, options);
       await expect(run(fake, ['--dry-run', '--profile', 'thrive'])).resolves.toBe(1);
       expect(fake.captured.stderr()).toBe(
-        "thor-chrome: port 20321 is held by profile 'soulforge-321': Google (PID 4242, user wthorsen)\n" +
+        "thor-chrome: port 48387 is held by profile 'soulforge-321': Google (PID 4242, user wthorsen)\n" +
           '  Pick another port with --port, or quit that profile: thor-chrome quit soulforge-321\n',
       );
     });
@@ -247,13 +247,13 @@ describe('launch', () => {
     it('refuses with launch-timeout when the proxy never answers, naming the proxy log', async () => {
       const fake = makeLaunchFake({
         env: { THOR_CHROME_LAUNCH_TIMEOUT: '1' },
-        results: { 'curl --silent --fail --max-time 1 http://127.0.0.1:20321/': { status: 7 } },
+        results: { 'curl --silent --fail --max-time 1 http://127.0.0.1:48387/': { status: 7 } },
       });
       await expect(run(fake, ['--json', '--profile', 'thrive'])).resolves.toBe(1);
       expect(readError(fake)).toStrictEqual({
         code: 'launch-timeout',
         log: `${fake.home}/tmp/thor-chrome-thrive.proxy.log`,
-        message: "profile 'thrive' started but its DevTools proxy does not answer on port 20321 after 1s",
+        message: "profile 'thrive' started but its DevTools proxy does not answer on port 48387 after 1s",
       });
     });
 
@@ -274,7 +274,7 @@ describe('launch', () => {
       await expect(run(fake, ['--profile', 'thrive', 'http://a', 'http://b', 'http://c'])).resolves.toBe(1);
       expect(fake.opened.map((page) => page.url)).toStrictEqual(['http://a', 'http://b']);
       expect(fake.captured.stderr()).toBe(
-        "thor-chrome: could not open http://b in profile 'thrive' on port 20321: the browser refused: bad URL\n" +
+        "thor-chrome: could not open http://b in profile 'thrive' on port 48387: the browser refused: bad URL\n" +
           '  The browser is running; open the page again: thor-chrome --profile thrive http://b\n' +
           '  Check its state: thor-chrome status thrive\n',
       );
@@ -299,7 +299,7 @@ describe('launch', () => {
       expect(readError(fake)).toStrictEqual({
         code: 'page-open-failed',
         message:
-          "could not open about:blank in profile 'thrive' on port 20321: the browser did not answer within 5000 ms",
+          "could not open about:blank in profile 'thrive' on port 48387: the browser did not answer within 5000 ms",
         url: 'about:blank',
       });
     });
