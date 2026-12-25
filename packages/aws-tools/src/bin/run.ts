@@ -14,8 +14,8 @@ import type { ProvisionSenderFlags } from './validateProvisionOptions.ts';
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
-const PROVISION_SENDER_DESCRIPTION = `Provision the IAM user that sends mail through Amazon SES for one Vercel
-project, then name the thor-secret issue command that issues the user's first access key.
+const PROVISION_SENDER_DESCRIPTION = `Provision the IAM user that sends mail through Amazon SES for one Vercel project, then name the thor-secret
+issue command that issues the user's first access key.
 
 In order, it creates the user when it is missing, tagged vercel-project=<project>; tags an existing user that has
 no tag; and puts the inline policy ses-send-<local part>, which allows ses:SendEmail on the identity only from the
