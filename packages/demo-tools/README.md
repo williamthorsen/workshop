@@ -14,7 +14,7 @@ In the demo repository, install the package beside aidemo, which is a peer depen
 pnpm add --save-dev @williamthorsen/demo-tools @tandryukha/aidemo
 ```
 
-Node 24 or later is required. `thor-demo` runs the aidemo installed in the demo repository, so a global install of `thor-demo` uses each repository's pinned engine.
+Node 24.10 or later is required. `thor-demo` runs the aidemo installed in the demo repository, so a global install of `thor-demo` uses each repository's pinned engine.
 
 ```bash
 thor-demo render quickstart

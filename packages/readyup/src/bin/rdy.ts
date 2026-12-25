@@ -23,6 +23,7 @@ try {
   // registration failure is reported through the same error channel as any other failure
   // rather than as an opaque unhandled exception.
   initialize({ readyupParentURL: import.meta.url });
+  // eslint-disable-next-line n/no-unsupported-features/node-builtins -- Node 24 ships it; the rule says experimental.
   module.registerHooks({ load, resolve });
   exitCode = await routeCommand(args);
 } catch (error: unknown) {

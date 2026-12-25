@@ -25,6 +25,7 @@ if (!compiledFixturePath || !hookPath) {
 
 const hook = await import(pathToFileURL(hookPath).href);
 hook.initialize({ readyupParentURL: import.meta.url });
+// eslint-disable-next-line n/no-unsupported-features/node-builtins -- Node 24 ships it; the rule says experimental.
 module.registerHooks({ load: hook.load, resolve: hook.resolve });
 
 const fixtureUrl = pathToFileURL(compiledFixturePath).href;

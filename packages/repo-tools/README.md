@@ -12,7 +12,7 @@ A CLI that lists, scans, registers, and moves the repositories indexed by a mach
 pnpm add -g @williamthorsen/repo-tools
 ```
 
-Node 24 or later is required.
+Node 24.8 or later is required.
 
 ## Usage
 
