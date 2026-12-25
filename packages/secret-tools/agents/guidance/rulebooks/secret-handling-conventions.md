@@ -31,7 +31,7 @@ For an issuer without a route, `rotate` names the page that the item's `renewal 
 1. Launch the profile with `thor-chrome launch --profile secret-rotation --headless`. On its first use, create it with `--create` and without `--headless`, and ask the developer to sign in to the issuer in its window; the sign-in persists across launches.
 2. Read the profile's endpoint from `thor-chrome status secret-rotation --json`.
 3. Drive the issuer's form, through any client of the DevTools protocol at that endpoint, up to the step before the click that creates the token. Give the token a new label, such as `<address> <date>`, because an issuer may refuse a label that an existing token has.
-4. Run `thor-secret capture <secret> --label <label> --endpoint <endpoint>` with the selector of the creating control and the selector of the element that shows the value. `capture` makes the click, stores the value, and reloads the page. Do not snapshot, screenshot, or read the page from the moment `capture` starts until it reports.
+4. Run `thor-secret capture <secret> --label <label> --endpoint <endpoint> --page <prefix>`, where `<prefix>` is the start of the issuer's page URL, with the selector of the creating control and the selector of the element that shows the value. `capture` makes the click, stores the value, and reloads the page. Do not snapshot, screenshot, or read the page from the moment `capture` starts until it reports.
 5. Run `thor-secret rotate <secret>`, which now resumes with the stored value and pushes it.
 6. Quit the profile with `thor-chrome quit secret-rotation`.
 
@@ -39,7 +39,7 @@ An issuer's own reauthentication prompt, such as a password, a passkey, or a 2FA
 
 ## Revoking an old value
 
-`thor-secret revoke <secret>` lists the values that the item records as pending revocation, with what the issuer reports of each, and changes nothing. Show that listing to the developer, and run `revoke --confirm <id>` only after the developer confirms that value. For an issuer without a revocation API, `--confirm <label>` takes `--endpoint` and the page's selectors, and acts in the `secret-rotation` profile as `capture` does.
+`thor-secret revoke <secret>` lists the values that the item records as pending revocation, with what the issuer reports of each, and changes nothing. Show that listing to the developer, and run `revoke --confirm <id>` only after the developer confirms that value. For an issuer without a revocation API, `--confirm <label>` takes `--endpoint`, `--page`, and the page's selectors, and acts in the `secret-rotation` profile as `capture` does.
 
 ## Confirmations
 
