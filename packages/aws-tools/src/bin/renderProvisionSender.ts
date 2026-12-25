@@ -1,12 +1,11 @@
+import type { IssueCall } from './buildIssueCall.ts';
 import {
   type CompletedStep,
-  KEY_ID_VARIABLE,
   listPlannedSteps,
   PROJECT_TAG,
   type ProvisionOutcome,
   type ProvisionPlan,
   type ReadyProvisionPlan,
-  SECRET_VARIABLE,
   type StepName,
 } from './provisionSender.ts';
 
@@ -19,52 +18,39 @@ export interface RenderedOutput {
   readonly stdout: string;
 }
 
-/** Renders what a dry run would do, one line per step, followed by the note that nothing changed. */
+/**
+ * Renders what a dry run would do, one line per step, followed by the note that nothing changed and the
+ * `thor-secret issue` command that follows the run.
+ */
 export function renderDryRun(plan: ReadyProvisionPlan, json: boolean): RenderedOutput {
   const steps = listPlannedSteps(plan);
-  const { policy, userExists } = plan;
+  const { issue, options, policy, userExists } = plan;
   const lines = [
     ...(userExists && !plan.policyNeedsPut ? [`policy ${policy.name} is current`] : []),
     ...steps.map((step) => `would ${describePlannedStep(step, plan)}`),
     'dry run: changed nothing',
   ];
   const stdout = json
-    ? `${JSON.stringify(
-        {
-          dryRun: true,
-          plannedSteps: steps,
-          previousKeyId: plan.previousKeyId ?? null,
-          project: plan.options.project,
-          user: plan.options.user,
-        },
-        undefined,
-        2,
-      )}\n`
+    ? toJson({ dryRun: true, issue, plannedSteps: steps, project: options.project, user: options.user })
     : '';
 
-  return { exitCode: 0, stderr: toLines(lines), stdout };
+  return { exitCode: 0, stderr: `${toLines(lines)}${renderNext(issue)}`, stdout };
 }
 
-/** Renders the closing line of a run, or its failure, and under `json` the result on stdout. */
+/**
+ * Renders the closing line of a run and the `thor-secret issue` command that follows it, or the run's failure,
+ * and under `json` the result on stdout.
+ */
 export function renderOutcome(outcome: ProvisionOutcome, json: boolean): RenderedOutput {
   const { result } = outcome;
-  const stdout = json ? `${JSON.stringify(result, undefined, 2)}\n` : '';
+  const stdout = json ? toJson(result) : '';
   if (outcome.kind === 'failed') {
-    const lines = [
-      result.reason ?? 'the run failed',
-      ...(result.pendingFile === null
-        ? []
-        : [`${result.pendingFile} keeps the new key; run the same command again to finish`]),
-    ];
-    return { exitCode: 1, stderr: toLines(lines), stdout };
+    return { exitCode: 1, stderr: toLines([result.reason ?? 'the run failed']), stdout };
   }
 
-  const { keyId, previousKeyId, user } = result;
   const closing =
-    previousKeyId === null
-      ? `put key ${keyId ?? ''} in place for user ${user}, which had no previous key`
-      : `replaced key ${previousKeyId} with key ${keyId ?? ''} for user ${user}`;
-  return { exitCode: 0, stderr: toLines([closing]), stdout };
+    result.steps.length === 0 ? `user ${result.user} is already provisioned` : `provisioned user ${result.user}`;
+  return { exitCode: 0, stderr: `${toLines([closing])}${renderNext(result.issue)}`, stdout };
 }
 
 /** Renders the reason for refusing a run. */
@@ -81,31 +67,36 @@ export function renderStep(step: CompletedStep): string {
 
 /** Describes a step that a dry run would take. */
 function describePlannedStep(step: StepName, plan: ReadyProvisionPlan): string {
-  const { options, pendingPath, policy } = plan;
+  const { options, policy } = plan;
   switch (step) {
-    case 'create-key':
-      return `create a key and save it to ${pendingPath}`;
     case 'create-user':
       return `create user ${options.user}, tagged ${PROJECT_TAG}=${options.project}`;
-    case 'delete-pending-file':
-      return `delete ${pendingPath}`;
-    case 'delete-previous-key':
-      return `delete previous key ${plan.previousKeyId ?? ''}`;
-    case 'discard-pending-file':
-      return `discard the pending file of key ${plan.stalePendingKeyId ?? ''}, which IAM no longer has`;
-    case 'prove-key':
-      return `prove the key with sends to SES's mailbox simulator from ${options.from} and from another address`;
     case 'put-policy':
       return `put policy ${policy.name}: SendEmail on ${options.identity} from ${options.from}`;
-    case 'redeploy':
-      return `redeploy ${plan.productionUrl ?? ''} to production`;
-    case 'resume-key':
-      return `resume key ${plan.pending?.accessKeyId ?? ''} from ${pendingPath}`;
-    case 'set-variables':
-      return `set ${KEY_ID_VARIABLE} and ${SECRET_VARIABLE} in ${options.project} for Production and Preview`;
     case 'tag-user':
       return `tag user ${options.user} with ${PROJECT_TAG}=${options.project}`;
   }
+}
+
+/** Returns an argument as the shell reads it: bare when it is plain, and double-quoted otherwise. */
+function quoteArgument(argument: string): string {
+  if (/^[\w@.:/=-]+$/.test(argument)) return argument;
+  return `"${argument.replaceAll(/["$\\`]/g, String.raw`\$&`)}"`;
+}
+
+/** Renders the line that introduces the `thor-secret issue` command, then the command alone on its own line. */
+function renderNext(issue: IssueCall): string {
+  const settings = Object.entries(issue.settings).flatMap(([name, value]) => [
+    '--setting',
+    quoteArgument(`${name}=${value}`),
+  ]);
+  const command = ['thor-secret', 'issue', quoteArgument(issue.secret), '--issuer', quoteArgument(issue.issuer)];
+  return `${toLines(["next: issue the sender's first key with"])}${[...command, ...settings].join(' ')}\n`;
+}
+
+/** Serializes a value as indented JSON followed by a newline. */
+function toJson(value: unknown): string {
+  return `${JSON.stringify(value, undefined, 2)}\n`;
 }
 
 /** Joins lines, each prefixed with the command's name and ended with a newline. */

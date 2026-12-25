@@ -14,43 +14,33 @@ import type { ProvisionSenderFlags } from './validateProvisionOptions.ts';
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
-const PROVISION_SENDER_DESCRIPTION = `Create or rotate the access key of an IAM user that sends mail through Amazon SES for one Vercel project, and
-set the key in that project's SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY variables for Production and Preview.
+const PROVISION_SENDER_DESCRIPTION = `Provision the IAM user that sends mail through Amazon SES for one Vercel project, then name the thor-secret
+issue command that issues the user's first access key.
 
 In order, it creates the user when it is missing, tagged vercel-project=<project>; tags an existing user that has
-no tag; puts the inline policy ses-send-<local part>, which allows ses:SendEmail on the identity only from the From
-address, when it is missing or differs; creates a key and saves it to a pending file; proves the key with a send to
-SES's mailbox simulator from the From address, which must succeed, and one from another address on the identity,
-which must be refused; sets both variables; and, when the user had a previous key, redeploys the deployment that
-serves production, waits until it is ready, confirms that the new deployment serves production, and deletes the
-previous key. It then deletes the pending file.
+no tag; and puts the inline policy ses-send-<local part>, which allows ses:SendEmail on the identity only from the
+From address, when it is missing or differs. A user that is already provisioned is left as it is. It refuses a
+user whose tag names another project.
 
-It refuses a user whose tag names another project; a user that already has two keys, unless one of them is the
-pending key from which it resumes; and a variable whose Production or Preview values are in any entry other than
-one for both environments, which a single write could not replace, naming the vercel env rm commands that clear
-them. After each write, it confirms that the variable's one entry changed. When the proof fails, it deletes the new
-key and changes nothing in Vercel. When a Vercel write or the redeploy fails, it keeps the previous key and the
-pending file, and running the same command again finishes from that file. The secret is never printed or passed as
-an argument: aws receives it in its environment and vercel on stdin.
-
-The pending file is <state>/thor-aws/pending-keys/<profile>--<user>.json, where <state> is $XDG_STATE_HOME or
-~/.local/state; only its owner can read it. Requires aws (v2) and vercel on PATH, each logged in.`;
+It does not read, create, or delete an access key. The command that it names creates the key in a 1Password item
+whose settings are the profile, the user, the region, the From address, and the identity when --identity is given;
+thor-secret rotate and revoke replace the key later. Requires aws (v2) on PATH, logged in.`;
 
 const PROVISION_SENDER = defineCommand({
-  summary: "Create or rotate an app's SES sending key and set it in Vercel",
+  summary: "Provision the IAM user that sends an app's mail through SES",
   description: PROVISION_SENDER_DESCRIPTION,
   examples: [
     {
       command:
         '{invocation} --profile admin --user app-ses-sign-in --from sign-in@example.com --region ca-central-1 ' +
-        '--project app --scope team --dry-run',
-      description: 'Show what a rotation would do',
+        '--project app --dry-run',
+      description: 'Show what provisioning would do',
     },
     {
       command:
         '{invocation} --profile admin --user app-ses-sign-in --from sign-in@example.com --region ca-central-1 ' +
-        '--project app --scope team',
-      description: 'Rotate the key',
+        '--project app',
+      description: 'Provision the user and its policy',
     },
   ],
   flags: {
@@ -65,7 +55,6 @@ const PROVISION_SENDER = defineCommand({
     profile: { type: 'string', description: 'The AWS CLI profile that manages IAM', valueHint: 'name' },
     project: { type: 'string', description: 'The Vercel project that the user serves', valueHint: 'name' },
     region: { type: 'string', description: 'The region of the SES identity', valueHint: 'region' },
-    scope: { type: 'string', description: "The Vercel team (default: vercel's own default)", valueHint: 'team' },
     user: { type: 'string', description: 'The IAM user that sends for the project', valueHint: 'name' },
   },
   run: ({ context, flags, stderr, stdout }) => executeProvisionSender(flags, context, { stderr, stdout }),
@@ -82,7 +71,7 @@ const ROOT = defineGroup({
   0    The command succeeded, or help or version was printed
   1    A step failed or a check refused the run
   2    Usage or validation error
-  127  aws or vercel is not on PATH`,
+  127  aws is not on PATH`,
   commands: { ses: SES },
 });
 
@@ -114,16 +103,16 @@ export interface RunStreams {
 // region | Helpers
 
 /** Checks a run and runs it, writing each step's line as it completes; a dry run stops after the check. */
-async function executeProvisionSender(
+function executeProvisionSender(
   flags: ProvisionSenderFlags & { readonly dryRun: boolean; readonly json: boolean },
   effects: RunEffects,
   streams: RunStreams,
-): Promise<number> {
+): number {
   const plan = planProvisionSender(flags, effects);
   if (plan.kind === 'refused') return writeOutput(renderRefusal(plan), streams);
   if (flags.dryRun) return writeOutput(renderDryRun(plan, flags.json), streams);
 
-  const outcome = await applyProvisionSender(plan, effects, (step) => streams.stderr.write(renderStep(step)));
+  const outcome = applyProvisionSender(plan, (step) => streams.stderr.write(renderStep(step)));
   return writeOutput(renderOutcome(outcome, flags.json), streams);
 }
 

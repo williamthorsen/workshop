@@ -458,7 +458,6 @@ function createWorld(seed: WorldSeed): {
       return seed.userAbsent === true ? { kind: 'absent' } : { kind: 'found', tags: {} };
     },
     getUserPolicy: unexpected,
-    listAccessKeyIds: unexpected,
     listAccessKeys(user) {
       events.push(`listAccessKeys ${user}`);
       if (seed.listFailure !== undefined) return seed.listFailure;

@@ -109,19 +109,6 @@ export function createAwsClient({ env, profile, region }: AwsClientOptions): Aws
       return { kind: 'ok', accessKeys };
     },
 
-    listAccessKeyIds(user) {
-      const outcome = runJson(['iam', 'list-access-keys', '--user-name', user]);
-      if (outcome.kind !== 'ok') return outcome;
-
-      const metadata = isRecord(outcome.data) ? outcome.data['AccessKeyMetadata'] : undefined;
-      if (!Array.isArray(metadata)) return malformed('list-access-keys');
-      const accessKeyIds = metadata
-        .map((entry: unknown) => (isRecord(entry) ? entry['AccessKeyId'] : undefined))
-        .filter((id): id is string => typeof id === 'string');
-
-      return { kind: 'ok', accessKeyIds };
-    },
-
     putUserPolicy(user, policyName, document) {
       const outcome = runJson([
         'iam',
@@ -209,7 +196,6 @@ export interface AwsClient {
     user: string,
     policyName: string,
   ) => AwsFailure | { kind: 'absent' } | { kind: 'found'; document: unknown };
-  readonly listAccessKeyIds: (user: string) => AwsFailure | { kind: 'ok'; accessKeyIds: string[] };
   readonly listAccessKeys: (user: string) => AwsFailure | { kind: 'ok'; accessKeys: AccessKeyListing[] };
   readonly putUserPolicy: (user: string, policyName: string, document: unknown) => AwsOutcome;
   /** Sends a message with the given key rather than the profile, so that the send shows what the key may do. */

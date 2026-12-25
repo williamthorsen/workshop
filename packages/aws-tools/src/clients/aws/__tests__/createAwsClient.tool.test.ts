@@ -204,24 +204,18 @@ describe(createAwsClient, () => {
     ]);
   });
 
-  it('returns the created key and lists key IDs', () => {
+  it('returns the created key', () => {
     using fake = createFakeCommand('aws', [
       {
         match: ['iam', 'create-access-key'],
         stdout: JSON.stringify({ AccessKey: { AccessKeyId: 'AKIANEW', SecretAccessKey: SECRET } }),
       },
-      {
-        match: ['iam', 'list-access-keys'],
-        stdout: JSON.stringify({ AccessKeyMetadata: [{ AccessKeyId: 'AKIAOLD' }, { AccessKeyId: 'AKIANEW' }] }),
-      },
     ]);
-    const client = createClient(fake.env);
 
-    expect(client.createAccessKey('app-ses')).toStrictEqual({
+    expect(createClient(fake.env).createAccessKey('app-ses')).toStrictEqual({
       kind: 'ok',
       accessKey: { accessKeyId: 'AKIANEW', secretAccessKey: SECRET },
     });
-    expect(client.listAccessKeyIds('app-ses')).toStrictEqual({ kind: 'ok', accessKeyIds: ['AKIAOLD', 'AKIANEW'] });
   });
 
   describe('sendProofEmail', () => {
