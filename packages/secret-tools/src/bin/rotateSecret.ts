@@ -1,18 +1,18 @@
 import { describeError } from '@williamthorsen/toolbelt.errors';
 import { type SecretQuery, SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 
-import { selectConsumerValue } from '../consumers/parseConsumerAddress.ts';
-import { type ConsumerPushOutcome, pushToConsumer } from '../consumers/pushToConsumer.ts';
+import type { ConsumerPushOutcome } from '../consumers/pushToConsumer.ts';
 import { type DeploymentOutcome, takeEffect } from '../consumers/takeEffect.ts';
 import { findIssuerRoute } from '../issuers/findIssuerRoute.ts';
 import type { IssuerRoute, RouteContext, RouteFailure, Successor } from '../issuers/issuerRoute.ts';
 import { buildItemTitle } from '../onepassword/buildItemTitle.ts';
-import type { OnePasswordStore, PushResult, StoredSecret } from '../onepassword/createOnePasswordStore.ts';
-import { addPendingRevocation, parsePendingRevocation } from '../onepassword/pendingRevocation.ts';
+import type { OnePasswordStore, StoredSecret } from '../onepassword/createOnePasswordStore.ts';
+import { parsePendingRevocation } from '../onepassword/pendingRevocation.ts';
 import type { RotateReport } from './renderRotateResult.ts';
 import { EXIT_BACKEND, EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME } from './reportFailures.ts';
 import { resolveCreatingSecret } from './resolveCreatingSecret.ts';
 import type { StoreSelection } from './resolveStoreSelection.ts';
+import { checkConsumers, findBehindConsumers, pushStoredSecret, storeSuccessor } from './rotate-steps.ts';
 import { deleteSuccessor, exitCodeFor } from './route-steps.ts';
 import type { RunEffects } from './run.ts';
 
@@ -131,19 +131,6 @@ export async function rotateSecret({
 
 // region | Helpers
 
-/** Runs each consumer's dry-run check of the field that it receives, pushing nothing. */
-function checkConsumers(stored: StoredSecret, effects: RunEffects): ConsumerPushOutcome[] {
-  const values = readFieldValues(stored);
-
-  return stored.addresses.map((address) =>
-    pushToConsumer(address, selectConsumerValue(address, values), {
-      dryRun: true,
-      now: effects.now,
-      runCli: effects.runConsumerCli,
-    }),
-  );
-}
-
 /**
  * Runs a dry run's reads and checks, the successor route's and each consumer's, and returns its report. Nothing is
  * created, stored, pushed, or redeployed.
@@ -210,18 +197,6 @@ function failRoute(report: RotateDraft, route: IssuerRoute, failure: RouteFailur
 }
 
 /**
- * Returns the addresses of the consumers that are behind a value that their field holds. A consumer of an empty field
- * is not counted, since no push can make it current.
- */
-function findBehindConsumers(stored: StoredSecret): string[] {
-  const values = readFieldValues(stored);
-
-  return stored.consumers
-    .filter(({ address, behind }) => behind && selectConsumerValue(address, values) !== undefined)
-    .map(({ address }) => address);
-}
-
-/**
  * Returns the report of a rotation that ran to its end, exiting 1 when a consumer, a redeploy, or a production
  * check failed, and noting a secret without consumers.
  */
@@ -263,35 +238,6 @@ async function pushAndRedeploy(
 
   const notes = pushed.recordFailure === undefined ? [] : [`the pushes were not recorded: ${pushed.recordFailure}`];
   return finish(report, notes, pushed.recordFailure === undefined ? undefined : EXIT_BACKEND);
-}
-
-/**
- * Pushes the stored secret to its consumers, returning the push, `undefined` when the secret is no longer stored, or,
- * when 1Password fails, the reason with the push that recovers.
- */
-function pushStoredSecret(
-  query: SecretQuery,
-  store: OnePasswordStore,
-  effects: RunEffects,
-): PushResult | string | undefined {
-  try {
-    const pushed = store.pushToConsumers(query, (consumers) =>
-      consumers.map(({ address, value }) =>
-        pushToConsumer(address, value, { dryRun: false, now: effects.now, runCli: effects.runConsumerCli }),
-      ),
-    );
-    return pushed === 'missing' ? undefined : pushed;
-  } catch (error) {
-    if (!(error instanceof SecretStoreError)) throw error;
-
-    const account = query.account === undefined ? '' : ` --account ${query.account}`;
-    return `${describeError(error)}; the new token is stored, so run ${PROGRAM_NAME} rotate ${query.service}${account} again, which resumes with it, before revoking the old token`;
-  }
-}
-
-/** Returns the values of the fields that a consumer can receive. */
-function readFieldValues(stored: StoredSecret): { credential: string; username: string | undefined } {
-  return { credential: stored.value, username: stored.metadata.username };
 }
 
 /**
@@ -364,42 +310,6 @@ type RotateOutcome =
 /** Returns the outcome of a rotation that stopped before any report. */
 function stop(exitCode: number, message: string): RotateOutcome {
   return { exitCode, kind: 'stopped', message };
-}
-
-/**
- * Stores the successor with its expiry, its username, and the replaced value's entry, returning `undefined`, or,
- * when 1Password fails, the reason, after deleting the successor so that the old value stays in force.
- */
-async function storeSuccessor({
-  context,
-  query,
-  route,
-  store,
-  stored,
-  successor,
-  withSecret,
-}: {
-  readonly context: RouteContext;
-  readonly query: SecretQuery;
-  readonly route: IssuerRoute;
-  readonly store: OnePasswordStore;
-  readonly stored: StoredSecret;
-  readonly successor: Successor;
-  readonly withSecret: string | undefined;
-}): Promise<string | undefined> {
-  try {
-    store.setSecret(query, successor.value, {
-      ...(successor.expiresOn !== undefined && { expiresOn: successor.expiresOn }),
-      pendingRevocation: addPendingRevocation(stored.metadata.pendingRevocation, successor.pendingEntry),
-      ...(withSecret !== undefined && { rotatedWith: withSecret }),
-      ...(successor.username !== undefined && { username: successor.username }),
-    });
-    return undefined;
-  } catch (error) {
-    if (!(error instanceof SecretStoreError)) throw error;
-
-    return `${describeError(error)}; ${await deleteSuccessor(route, successor, context, 'token')}`;
-  }
 }
 
 /**
