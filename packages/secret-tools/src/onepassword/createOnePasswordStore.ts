@@ -7,8 +7,14 @@ import {
   type WritableSecretStore,
 } from '@williamthorsen/toolbelt.secrets/candidate';
 
-import type { ConsumerField } from '../consumers/parseConsumerAddress.ts';
 import type { ConsumerPushOutcome } from '../consumers/pushToConsumer.ts';
+import {
+  buildItemTemplate,
+  findCredentialField,
+  hasConsumer,
+  readFieldValues,
+  replaceCredential,
+} from './apiCredentialItem.ts';
 import { buildItemTitle } from './buildItemTitle.ts';
 import { describeOpFailure } from './describeOpFailure.ts';
 import { parsePendingRevocation } from './pendingRevocation.ts';
@@ -278,11 +284,7 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       if (id === undefined) return 'missing';
 
       editItem(id, query, (item) => {
-        const fields = readFields(item).map((field) =>
-          isRecord(field) && field['id'] === CREDENTIAL_FIELD_ID ? { ...field, value: previous.value } : field,
-        );
-
-        let restored: Record<string, unknown> = { ...item, fields };
+        let restored = replaceCredential(item, previous.value);
         for (const key of ROTATION_METADATA_KEYS) {
           const value = previous.metadata[key];
           restored =
@@ -305,11 +307,7 @@ export function createOnePasswordStore({ resolveToken, runOp, vault }: OnePasswo
       }
 
       editItem(id, query, (item) => {
-        const fields = readFields(item).map((field) =>
-          isRecord(field) && field['id'] === CREDENTIAL_FIELD_ID ? { ...field, value: secret } : field,
-        );
-
-        return applySecretMetadata({ ...item, fields }, metadata);
+        return applySecretMetadata(replaceCredential(item, secret), metadata);
       });
     },
   };
@@ -396,43 +394,8 @@ export interface StoredSecret {
 
 // region | Helpers
 
-const CREDENTIAL_FIELD_ID = 'credential';
-
 /** The metadata that a rotation writes, which a restore returns to its earlier values. */
 const ROTATION_METADATA_KEYS = ['expiresOn', 'pendingRevocation', 'rotatedWith', 'username'] as const;
-
-/** The fields of the API Credential category, as `op item template get "API Credential"` prints them. */
-const TEMPLATE_FIELDS = [
-  { id: 'notesPlain', type: 'STRING', purpose: 'NOTES', label: 'notesPlain' },
-  { id: 'username', type: 'STRING', label: 'username' },
-  { id: CREDENTIAL_FIELD_ID, type: 'CONCEALED', label: 'credential' },
-  { id: 'type', type: 'MENU', label: 'type' },
-  { id: 'filename', type: 'STRING', label: 'filename' },
-  { id: 'validFrom', type: 'DATE', label: 'valid from' },
-  { id: 'expires', type: 'DATE', label: 'expires' },
-  { id: 'hostname', type: 'STRING', label: 'hostname' },
-] as const;
-
-/** Builds the JSON template of a new API Credential item, in the shape that `op item template get` prints. */
-function buildItemTemplate(title: string, secret: string): Record<string, unknown> {
-  return {
-    title,
-    category: 'API_CREDENTIAL',
-    fields: TEMPLATE_FIELDS.map((field) => ({ ...field, value: field.id === CREDENTIAL_FIELD_ID ? secret : '' })),
-  };
-}
-
-/** Returns the field that holds an API Credential item's value. */
-function findCredentialField(item: Record<string, unknown>): Record<string, unknown> | undefined {
-  return readFields(item).find(
-    (field): field is Record<string, unknown> => isRecord(field) && field['id'] === CREDENTIAL_FIELD_ID,
-  );
-}
-
-/** Returns whether an item has the consumer whose address is exactly `address`. */
-function hasConsumer(item: Record<string, unknown>, address: string): boolean {
-  return readConsumers(item).some((consumer) => consumer.address === address);
-}
 
 /** Parses what `op` printed under `--format json`. The output may hold a secret, so a failure does not quote it. */
 function parseJson(stdout: string): unknown {
@@ -441,23 +404,6 @@ function parseJson(stdout: string): unknown {
   } catch {
     throw new SecretStoreError('1Password: `op` printed output that is not JSON.');
   }
-}
-
-/** Returns an item's fields, or an empty list for an item without a list of them. */
-function readFields(item: Record<string, unknown>): readonly unknown[] {
-  const fields = item['fields'];
-
-  return Array.isArray(fields) ? fields : [];
-}
-
-/** Returns the value of each field that a consumer can receive, `undefined` for an empty one. */
-function readFieldValues(item: Record<string, unknown>): Record<ConsumerField, string | undefined> {
-  const credential = findCredentialField(item)?.['value'];
-
-  return {
-    credential: typeof credential === 'string' && credential !== '' ? credential : undefined,
-    username: readSecretMetadata(item).username,
-  };
 }
 
 /** Returns the token, or throws when a source does not supply one. */
