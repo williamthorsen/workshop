@@ -10,8 +10,8 @@ import { parsePendingRevocation } from '../onepassword/pendingRevocation.ts';
 import { revokeInBrowser, type RevokeInBrowserOptions } from '../revoke/revokeInBrowser.ts';
 import type { RevokeEntry, RevokeReport } from './renderRevokeResult.ts';
 import { EXIT_BACKEND, EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME } from './reportFailures.ts';
+import { resolveCreatingSecret } from './resolveCreatingSecret.ts';
 import type { StoreSelection } from './resolveStoreSelection.ts';
-import { resolveCreatingSecret } from './rotateSecret.ts';
 
 /** What `revokeSecret` takes. */
 export interface RevokeInput {
