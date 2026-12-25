@@ -156,13 +156,13 @@ describe('launch', () => {
     });
 
     it('starts nothing when the profile is already debugging on the port, and opens only the URLs there', async () => {
-      const fake = makeRunningFake({ port: '20321' });
+      const fake = makeRunningFake({ port: '48387' });
       await expect(run(fake, ['--dry-run', '--profile', 'thrive', 'http://x'])).resolves.toBe(0);
-      expect(fake.captured.stdout()).toBe("profile 'thrive' is running on port 20321\nOpens: http://x\n");
+      expect(fake.captured.stdout()).toBe("profile 'thrive' is running on port 48387\nOpens: http://x\n");
     });
 
     it('reports a null command and no pages under --json for a running profile without a URL', async () => {
-      const fake = makeRunningFake({ port: '20321' });
+      const fake = makeRunningFake({ port: '48387' });
       await expect(run(fake, ['--json', '--dry-run', '--profile', 'thrive'])).resolves.toBe(0);
       expect(fake.readReport()).toStrictEqual({ command: null, pages: [], dryRun: true });
     });
@@ -203,8 +203,14 @@ describe('launch', () => {
       const fake = makeLaunchFake({
         results: { 'git branch': { status: 128 }, 'git rev-parse': { status: 128 } },
       });
+      await expect(run(fake, ['--create'])).resolves.toBe(0);
+      expect(fake.captured.stdout()).toContain("profile 'default' on port 9222");
+    });
+
+    it("gives a new named profile its name's port rather than the worktree's derived one", async () => {
+      const fake = makeLaunchFake();
       await expect(run(fake, ['--create', '--profile', 'scratch'])).resolves.toBe(0);
-      expect(fake.captured.stdout()).toContain("profile 'scratch' on port 9222");
+      expect(fake.captured.stdout()).toContain("profile 'scratch' on port 48309");
     });
   });
 
@@ -287,7 +293,7 @@ describe('launch', () => {
       await expect(run(fake, ['--profile', 'thrive', '--browser', 'chrome-for-testing'])).resolves.toBe(0);
       await expect(run(fake, ['--json', '--profile', 'thrive', '--browser', 'chrome-for-testing'])).resolves.toBe(0);
       const [prose = '', , json = ''] = fake.captured.stdout().split('\n', 3);
-      expect(prose).toBe("chrome-for-testing: profile 'thrive' on port 20321");
+      expect(prose).toBe("chrome-for-testing: profile 'thrive' on port 48387");
       expect(JSON.parse(json)).toMatchObject({ browser: 'chrome-for-testing' });
     });
 
@@ -351,11 +357,11 @@ describe('launch', () => {
     });
 
     it('starts nothing and opens only the URLs when the profile is already debugging on the port', async () => {
-      const fake = makeRunningFake({ port: '20321' });
+      const fake = makeRunningFake({ port: '48387' });
       await expect(run(fake, ['--profile', 'thrive', 'http://x'])).resolves.toBe(0);
-      expect(fake.captured.stdout()).toContain("profile 'thrive' on port 20321");
+      expect(fake.captured.stdout()).toContain("profile 'thrive' on port 48387");
       expect(fake.spawned).toHaveLength(0);
-      expect(fake.opened).toStrictEqual([{ port: '20321', url: 'http://x' }]);
+      expect(fake.opened).toStrictEqual([{ port: '48387', url: 'http://x' }]);
       expect(fs.existsSync(`${fake.profilesDir}/thrive/thor-chrome.html`)).toBe(false);
       expect(fs.existsSync(`${fake.profilesDir}/thrive/Default/Preferences`)).toBe(false);
     });
@@ -363,7 +369,7 @@ describe('launch', () => {
     it('names a headless launch in prose and under --json', async () => {
       const fake = makeLaunchFake();
       await expect(run(fake, ['--headless', '--profile', 'thrive'])).resolves.toBe(0);
-      expect(fake.captured.stdout()).toContain("chrome: profile 'thrive' on port 20321 (headless)\n");
+      expect(fake.captured.stdout()).toContain("chrome: profile 'thrive' on port 48387 (headless)\n");
       expect(fake.spawned[0]?.args).toContain('--headless');
       expect(fake.opened.map((page) => page.url)).toStrictEqual([
         'about:blank',
@@ -372,13 +378,13 @@ describe('launch', () => {
     });
 
     it('reports the mode of the running browser for a launch that opens its URLs there', async () => {
-      const fake = makeRunningFake({ isHeadless: true, port: '20321' });
+      const fake = makeRunningFake({ isHeadless: true, port: '48387' });
       await expect(run(fake, ['--json', '--headless', '--profile', 'thrive', 'http://x'])).resolves.toBe(0);
       expect(fake.readReport()).toMatchObject({ profile: { headless: true, state: 'debugging' } });
     });
 
     it('opens nothing when the profile is already debugging and no URL is given', async () => {
-      const fake = makeRunningFake({ port: '20321' });
+      const fake = makeRunningFake({ port: '48387' });
       await expect(run(fake, ['--profile', 'thrive'])).resolves.toBe(0);
       expect(fake.spawned).toHaveLength(0);
       expect(fake.opened).toStrictEqual([]);
@@ -388,7 +394,7 @@ describe('launch', () => {
       const fake = makeLaunchFake();
       await run(fake, ['--profile', 'thrive']);
       expect(fs.readFileSync(`${fake.profilesDir}/thrive/.thor-chrome.record`, 'utf8')).toBe(
-        'origin=named\nport=20321\n',
+        'origin=named\nport=48387\n',
       );
 
       const outside = makeLaunchFake({
@@ -404,7 +410,7 @@ describe('launch', () => {
       await expect(run(fake, ['--json', '--profile', 'thrive'])).resolves.toBe(0);
       expect(fake.readReport()).toMatchObject({
         browser: 'chrome',
-        profile: { devtools: 'http://127.0.0.1:20321/json/version', name: 'thrive', port: 20_321, state: 'debugging' },
+        profile: { devtools: 'http://127.0.0.1:48387/json/version', name: 'thrive', port: 48_387, state: 'debugging' },
       });
     });
 
@@ -463,9 +469,9 @@ describe('launch', () => {
       const probed = fake.calls.filter((call) => call.program === 'curl').map((call) => call.args.at(-1));
       expect(probed).toStrictEqual([
         `http://127.0.0.1:${LAUNCHED_BROWSER_PORT}/json/version`,
-        'http://127.0.0.1:20321/json/version',
+        'http://127.0.0.1:48387/json/version',
       ]);
-      expect(fake.opened.map((page) => page.port)).toStrictEqual(['20321', '20321']);
+      expect(fake.opened.map((page) => page.port)).toStrictEqual(['48387', '48387']);
     });
 
     it('starts only the proxy for a running browser that lost it, watching that browser', async () => {
@@ -474,7 +480,7 @@ describe('launch', () => {
       expect(fake.spawned.map((spawn) => [spawn.program, spawn.args.at(-1)])).toStrictEqual([
         [process.execPath, RUNNING_PID],
       ]);
-      expect(fake.opened).toStrictEqual([{ port: '20321', url: 'http://x' }]);
+      expect(fake.opened).toStrictEqual([{ port: '48387', url: 'http://x' }]);
     });
 
     it('starts nothing for a running browser whose proxy serves the port', async () => {
@@ -482,12 +488,12 @@ describe('launch', () => {
         port: '0',
         results: {
           'pgrep -f serve-proxy': { stdout: '5242\n' },
-          'ps -o command= -p 5242': { stdout: 'node thor-chrome.js serve-proxy --port 20321\n' },
+          'ps -o command= -p 5242': { stdout: 'node thor-chrome.js serve-proxy --port 48387\n' },
         },
       });
       await expect(run(fake, ['--profile', 'thrive', 'http://x'])).resolves.toBe(0);
       expect(fake.spawned).toStrictEqual([]);
-      expect(fake.opened).toStrictEqual([{ port: '20321', url: 'http://x' }]);
+      expect(fake.opened).toStrictEqual([{ port: '48387', url: 'http://x' }]);
     });
   });
 });

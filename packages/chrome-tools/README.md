@@ -38,7 +38,7 @@ Ask for the endpoint to attach a client to, as one JSON document, whether or not
 thor-chrome status --json
 ```
 
-Share one browser among several worktrees by naming its profile. A named profile keeps the port of its last launch, so every worktree reaches it at the same endpoint, and `--port` moves it:
+Share one browser among several worktrees by naming its profile. A named profile takes its port from its name, apart from every branch's port, and keeps the port of its last launch, so every worktree reaches it at the same endpoint; `--port` moves it:
 
 ```bash
 thor-chrome --profile shared --create --port 9333

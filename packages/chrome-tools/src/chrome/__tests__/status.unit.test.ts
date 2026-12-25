@@ -65,7 +65,7 @@ describe('status', () => {
       'unresponsive',
       'http://127.0.0.1:9333',
     ],
-    ['the derived port for a browser running without one', 'chrome', 'running-without-port', 'http://127.0.0.1:20321'],
+    ['the launch port for a browser running without one', 'chrome', 'running-without-port', 'http://127.0.0.1:48387'],
   ])('reports %s', async (_description, command, state, endpoint) => {
     const fake = makeFakeThorChrome({
       results: {
@@ -95,19 +95,27 @@ describe('status', () => {
   it('reports an unknown state and names the cause', async () => {
     const fake = makeFakeThorChrome({ results: { pgrep: { status: 3 } } });
     await expect(run(fake, ['status', 'thrive'])).resolves.toBe(0);
-    expect(fake.captured.stdout()).toBe('thrive: unknown, endpoint http://127.0.0.1:20321\n');
+    expect(fake.captured.stdout()).toBe('thrive: unknown, endpoint http://127.0.0.1:48387\n');
     expect(fake.captured.stderr()).toContain('  Run thor-chrome status from a terminal outside the sandbox.\n');
   });
 
-  it('reports an unknown state with the derived endpoint under --json, leaving stderr empty', async () => {
+  it('reports an unknown state with the launch endpoint under --json, leaving stderr empty', async () => {
     const fake = makeFakeThorChrome({ results: { pgrep: { status: 3 } } });
     fake.makeProfile('thrive');
     await expect(run(fake, ['status', 'thrive', '--json'])).resolves.toBe(0);
     expect(fake.readReport()).toMatchObject({
       profile: { name: 'thrive', state: 'unknown', pid: null, port: null, devtools: null },
-      endpoint: 'http://127.0.0.1:20321',
+      endpoint: 'http://127.0.0.1:48387',
     });
     expect(fake.captured.stderr()).toBe('');
+  });
+
+  it("reports a named profile's own endpoint before it exists, apart from the worktree's derived one", async () => {
+    const fake = makeFakeThorChrome();
+    await expect(
+      run(fake, ['status', 'secret-rotation', '--json', '--repo', 'workshop', '--branch', '1121']),
+    ).resolves.toBe(0);
+    expect(fake.readReport()).toMatchObject({ endpoint: 'http://127.0.0.1:46254' });
   });
 
   it('refuses outside a repository with underived-profile, naming --repo and --branch', async () => {

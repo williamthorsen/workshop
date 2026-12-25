@@ -1,5 +1,5 @@
 import { DEFAULT_BROWSER } from './browser.ts';
-import { DEFAULT_PORT, HASH_PORT_RANGE, TICKET_PORT_RANGE } from './ports.ts';
+import { DEFAULT_PORT, HASH_PORT_RANGE, NAMED_PORT_RANGE, TICKET_PORT_RANGE } from './ports.ts';
 import { DEFAULT_PROFILE } from './profiles.ts';
 import { DEFAULT_QUIT_TIMEOUT_SECONDS } from './quit.ts';
 import { DEFAULT_LAUNCH_TIMEOUT_SECONDS } from './timeouts.ts';
@@ -65,12 +65,14 @@ Options:
                   without --create, and quit and delete, refuse that fallback
                   when the profile does not exist, naming what to pass)
       --port      Remote-debugging port, which a named profile records and
-                  reuses (default: a named profile's recorded port, else the
-                  port derived from the working directory's repository and
-                  branch. A branch that encodes a ticket gets ${TICKET_PORT_RANGE.min} plus the
-                  ticket, wrapped within ${TICKET_PORT_RANGE.min}-${TICKET_PORT_RANGE.max}, so branch '321' debugs
-                  on 20321; any other branch gets a hash of '<repo>/<branch>'
-                  within ${HASH_PORT_RANGE.min}-${HASH_PORT_RANGE.max}; ${DEFAULT_PORT} with no branch)
+                  reuses (default: a named profile's recorded port, else a
+                  hash of its name within ${NAMED_PORT_RANGE.min}-${NAMED_PORT_RANGE.max}, apart from every
+                  branch's port; for any other profile, the port derived from
+                  the working directory's repository and branch. A branch that
+                  encodes a ticket gets ${TICKET_PORT_RANGE.min} plus the ticket, wrapped within
+                  ${TICKET_PORT_RANGE.min}-${TICKET_PORT_RANGE.max}, so branch '321' debugs on 20321; any other
+                  branch gets a hash of '<repo>/<branch>' within ${HASH_PORT_RANGE.min}-${HASH_PORT_RANGE.max};
+                  ${DEFAULT_PORT} with no branch)
       --repo      Repository name from which the profile and port derive, in
                   place of the one that git reports, for a working directory
                   that git cannot read, such as one that the sandbox denies

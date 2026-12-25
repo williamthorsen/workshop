@@ -2,7 +2,6 @@ import fs from 'node:fs';
 
 import { readCurrentBranch } from '../git/branches.ts';
 import { readRepoDir, readRepoName } from '../git/repos.ts';
-import { toKebabCase } from '../portable/to-kebab-case.ts';
 import { isDirectory } from '../shared/paths.ts';
 import { type ProfileStateName, resolveProfileState } from './browser-process.ts';
 import {
@@ -15,6 +14,7 @@ import {
   type WorkContext,
 } from './invocation.ts';
 import { derivePort } from './ports.ts';
+import { composeProfileName } from './profile-names.ts';
 import type { ProfileEntry } from './results.ts';
 
 /** A profile's provenance and last use. Every field but `lastUsed` is unset for a profile without a record. */
@@ -114,16 +114,6 @@ export function composeProfileEntry(
     port: state.port,
     state: state.state,
   };
-}
-
-/**
- * Returns the profile name derived from a repository and a branch, the two kebab-cased into a single path segment.
- *
- * Characters that a profile directory may not contain are dropped rather than left to fail the name check, which would
- * report a name never typed by the user.
- */
-export function composeProfileName(repo: string, branch: string): string {
-  return toKebabCase(`${repo}-${branch}`).replaceAll(/[^a-z0-9._-]/g, '');
 }
 
 /**
