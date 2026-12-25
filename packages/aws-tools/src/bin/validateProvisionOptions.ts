@@ -16,17 +16,18 @@ export function validateProvisionOptions(flags: ProvisionSenderFlags): Provision
   const resolved = resolveIdentity({ from, identity: flags.identity }, (field) => `--${field}`);
   if (!resolved.ok) throw new UsageError(resolved.problem);
 
-  return { from, identity: resolved.identity, profile, project, region, scope: flags.scope, user };
+  return { from, identity: resolved.identity, identityFlag: flags.identity, profile, project, region, user };
 }
 
 /** The options of a run, once validated. */
 export interface ProvisionOptions {
   readonly from: string;
   readonly identity: string;
+  /** The `--identity` value as given, which is `undefined` when the identity defaults to the From domain. */
+  readonly identityFlag: string | undefined;
   readonly profile: string;
   readonly project: string;
   readonly region: string;
-  readonly scope: string | undefined;
   readonly user: string;
 }
 
@@ -37,7 +38,6 @@ export interface ProvisionSenderFlags {
   readonly profile?: string | undefined;
   readonly project?: string | undefined;
   readonly region?: string | undefined;
-  readonly scope?: string | undefined;
   readonly user?: string | undefined;
 }
 

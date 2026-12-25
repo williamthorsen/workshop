@@ -81,7 +81,6 @@ function createSender(send: (from: string) => AwsOutcome): AwsClient {
     getAccountId: unexpected,
     getUser: unexpected,
     getUserPolicy: unexpected,
-    listAccessKeyIds: unexpected,
     listAccessKeys: unexpected,
     putUserPolicy: unexpected,
     sendProofEmail: ({ from }) => send(from),
