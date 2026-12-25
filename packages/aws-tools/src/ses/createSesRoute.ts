@@ -7,6 +7,9 @@ import {
 import { describeAwsFailure } from '../clients/aws/describeAwsFailure.ts';
 import type {
   Credential,
+  IssueContext,
+  IssuedValue,
+  IssuePlan,
   IssuerRoute,
   PendingEntry,
   RouteContext,
@@ -69,6 +72,47 @@ export function createSesRoute({
     return proof.kind === 'proved'
       ? { data: undefined, ok: true }
       : { failure: { kind: 'failed', reason: proof.reason, step: 'prove' }, ok: false };
+  }
+
+  /**
+   * Reads the settings of an item to create and checks its user's keys: The user must exist, and must hold fewer than
+   * two keys, each of which the new item records as pending revocation.
+   */
+  function planIssue(context: IssueContext): RouteResult<IssuePlan & { readonly target: SesSettings }> {
+    const target = readSettings(context.secret, context.settings, ISSUE_SETTINGS_HINT, createClient);
+    if (!target.ok) return target;
+
+    const { aws, user } = target.data;
+    const found = aws.getUser(user);
+    if (found.kind === 'absent') {
+      return {
+        failure: {
+          kind: 'failed',
+          reason: `user ${user} does not exist; create it with thor-aws ses provision-sender`,
+          step: 'read-user',
+        },
+        ok: false,
+      };
+    }
+    if (found.kind !== 'found') return fail('read-user', `read user ${user}`, found, target.data);
+
+    const listed = aws.listAccessKeys(user);
+    if (listed.kind !== 'ok') return fail('list-keys', `list the keys of user ${user}`, listed, target.data);
+    const ids = listed.accessKeys.map((key) => key.accessKeyId);
+    if (ids.length >= 2) {
+      return {
+        failure: {
+          kind: 'failed',
+          reason:
+            `user ${user} already holds two keys, ${ids.join(' and ')}, the most that IAM allows; ` +
+            'delete the key that no app uses, then run the command again',
+          step: 'check-keys',
+        },
+        ok: false,
+      };
+    }
+
+    return { data: { pendingEntries: ids, target: target.data }, ok: true };
   }
 
   // The steps run `aws` synchronously, and the route's interface returns promises.
@@ -134,10 +178,28 @@ export function createSesRoute({
       return { data: described, ok: true };
     },
 
+    issue(context: IssueContext): RouteResult<IssuedValue> {
+      const planned = planIssue(context);
+      if (!planned.ok) return planned;
+
+      const { pendingEntries, target } = planned.data;
+      const created = target.aws.createAccessKey(target.user);
+      if (created.kind !== 'ok') return fail('create-key', `create a key for user ${target.user}`, created, target);
+
+      const { accessKeyId, secretAccessKey } = created.accessKey;
+      return { data: { id: accessKeyId, pendingEntries, username: accessKeyId, value: secretAccessKey }, ok: true };
+    },
+
     plan(context: RouteContext): RouteResult<{ readonly pendingEntry: string }> {
       const planned = plan(context);
 
       return planned.ok ? { data: { pendingEntry: planned.data.pendingEntry }, ok: true } : planned;
+    },
+
+    planIssue(context: IssueContext): RouteResult<IssuePlan> {
+      const planned = planIssue(context);
+
+      return planned.ok ? { data: { pendingEntries: planned.data.pendingEntries }, ok: true } : planned;
     },
 
     revoke(entry: string, context: RouteContext): RouteResult<'gone' | 'revoked'> {
@@ -172,6 +234,10 @@ export function createSesRoute({
     create: (context) => Promise.resolve(steps.create(context)),
     deleteSuccessor: (successor, context) => Promise.resolve(steps.deleteSuccessor(successor, context)),
     describePending: (entries, context) => Promise.resolve(steps.describePending(entries, context)),
+    firstIssue: {
+      issue: (context) => Promise.resolve(steps.issue(context)),
+      plan: (context) => Promise.resolve(steps.planIssue(context)),
+    },
     plan: (context) => Promise.resolve(steps.plan(context)),
     prove,
     revoke: (entry, context) => Promise.resolve(steps.revoke(entry, context)),
@@ -187,17 +253,27 @@ export interface SesRouteOptions {
 
 // region | Helpers
 
+// How a refusal of a first issue names a missing setting.
+const ISSUE_SETTINGS_HINT = '; pass each with --setting <name>=<value>';
+
+// How a refusal of a step on a stored item names a missing setting.
+const STORED_SETTINGS_HINT = ' in its Settings section';
+
 // The detail with which `aws` reports that it could not reach a service endpoint.
 const UNREACHABLE_PATTERN = /Could not connect to the endpoint URL/;
 
-/** The settings and stored key of an SES item, with a client for its profile and region. */
-interface SesTarget {
+/** The settings of an SES item, with a client for its profile and region. */
+interface SesSettings {
   readonly aws: AwsClient;
   readonly from: string;
   readonly identity: string;
   readonly profile: string;
-  readonly storedKeyId: string;
   readonly user: string;
+}
+
+/** The settings and stored key of an SES item, with a client for its profile and region. */
+interface SesTarget extends SesSettings {
+  readonly storedKeyId: string;
 }
 
 /** Describes an entry that IAM no longer lists. */
@@ -260,35 +336,43 @@ function parsePending({ pendingRevocation }: StoredMetadata): string[] {
     .filter((entry) => entry !== '');
 }
 
-/** Reads an item's settings and stored key ID, failing at `read-settings` with each one that is missing or invalid. */
-function readTarget(
-  { secret, stored }: RouteContext,
+/**
+ * Reads an item's settings, failing at `read-settings` with each one that is missing or invalid; `hint` follows the
+ * names of the missing ones.
+ */
+function readSettings(
+  secret: string,
+  settings: Readonly<Record<string, string>>,
+  hint: string,
   createClient: NonNullable<SesRouteOptions['createAwsClient']>,
-): RouteResult<SesTarget> {
-  const settings = stored.metadata.settings ?? {};
+): RouteResult<SesSettings> {
   const missing = REQUIRED_SES_SETTINGS.filter((name) => (settings[name] ?? '') === '');
   if (missing.length > 0) {
     const noun = missing.length === 1 ? 'setting' : 'settings';
-    return refuseSettings(`"${secret}" lacks the ${noun} ${missing.join(', ')} in its Settings section`);
+    return refuseSettings(`"${secret}" lacks the ${noun} ${missing.join(', ')}${hint}`);
   }
   const { from = '', profile = '', region = '', user = '' } = settings;
-  const storedKeyId = stored.metadata.username;
-  if (storedKeyId === undefined) return refuseSettings(`"${secret}" does not record its key's ID as its username`);
 
   const resolved = resolveIdentity({ from, identity: settings['identity'] }, (field) => `the ${field} setting`);
   if (!resolved.ok) return refuseSettings(resolved.problem);
 
   return {
-    data: {
-      aws: createClient({ profile, region }),
-      from,
-      identity: resolved.identity,
-      profile,
-      storedKeyId,
-      user,
-    },
+    data: { aws: createClient({ profile, region }), from, identity: resolved.identity, profile, user },
     ok: true,
   };
+}
+
+/** Reads a stored item's settings and key ID, failing at `read-settings` with each one that is missing or invalid. */
+function readTarget(
+  { secret, stored }: RouteContext,
+  createClient: NonNullable<SesRouteOptions['createAwsClient']>,
+): RouteResult<SesTarget> {
+  const storedKeyId = stored.metadata.username;
+  const settings = readSettings(secret, stored.metadata.settings ?? {}, STORED_SETTINGS_HINT, createClient);
+  if (!settings.ok) return settings;
+  if (storedKeyId === undefined) return refuseSettings(`"${secret}" does not record its key's ID as its username`);
+
+  return { data: { ...settings.data, storedKeyId }, ok: true };
 }
 
 /** Returns a failure at `read-settings`. */

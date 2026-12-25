@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AccessKeyListing, AwsClient, AwsFailure, AwsOutcome } from '../../clients/aws/createAwsClient.ts';
 import { createSesRoute } from '../createSesRoute.ts';
-import type { RouteContext, StoredMetadata } from '../issuerShapes.ts';
+import type { IssueContext, RouteContext, StoredMetadata } from '../issuerShapes.ts';
 
 const SETTINGS = { from: 'sign-in@example.com', profile: 'admin', region: 'ca-central-1', user: 'app-ses' };
 
@@ -262,6 +262,111 @@ describe(createSesRoute, () => {
       });
     });
   });
+
+  describe('firstIssue', () => {
+    it("plans the user's keys as the entries pending revocation, reading IAM only", async () => {
+      const world = createWorld({ keys: ['AKIAOLD'] });
+
+      const plan = await world.route.firstIssue.plan(createIssueContext());
+
+      expect(plan).toStrictEqual({ data: { pendingEntries: ['AKIAOLD'] }, ok: true });
+      expect(world.events).toStrictEqual(['client admin ca-central-1', 'getUser app-ses', 'listAccessKeys app-ses']);
+    });
+
+    it('creates a key, returning its ID as the username and the other keys as pending revocation', async () => {
+      const world = createWorld({ keys: ['AKIAOLD'] });
+
+      const issued = await world.route.firstIssue.issue(createIssueContext());
+
+      expect(issued).toStrictEqual({
+        data: { id: 'AKIANEW1', pendingEntries: ['AKIAOLD'], username: 'AKIANEW1', value: 'secret-AKIANEW1' },
+        ok: true,
+      });
+      expect(world.keys).toStrictEqual(['AKIAOLD', 'AKIANEW1']);
+    });
+
+    it('records nothing as pending for a user without keys', async () => {
+      const issued = await createWorld({ keys: [] }).route.firstIssue.issue(createIssueContext());
+
+      expect(issued).toMatchObject({ data: { id: 'AKIANEW1', pendingEntries: [] }, ok: true });
+    });
+
+    it('names each missing setting and the flag that passes it', async () => {
+      const world = createWorld({ keys: [] });
+
+      const issued = await world.route.firstIssue.issue(
+        createIssueContext({ profile: 'admin', region: 'ca-central-1' }),
+      );
+
+      expect(issued).toStrictEqual({
+        failure: {
+          kind: 'failed',
+          reason: '"ses-key" lacks the settings user, from; pass each with --setting <name>=<value>',
+          step: 'read-settings',
+        },
+        ok: false,
+      });
+      expect(world.events).toStrictEqual([]);
+    });
+
+    it('refuses an invalid identity setting', async () => {
+      const issued = await createWorld({ keys: [] }).route.firstIssue.issue(
+        createIssueContext({ ...SETTINGS, identity: 'me@example.com' }),
+      );
+
+      expect(issued).toMatchObject({ failure: { step: 'read-settings' }, ok: false });
+    });
+
+    it('refuses a user that does not exist, naming the command that creates it', async () => {
+      const world = createWorld({ keys: [], userAbsent: true });
+
+      const issued = await world.route.firstIssue.issue(createIssueContext());
+
+      expect(issued).toStrictEqual({
+        failure: {
+          kind: 'failed',
+          reason: 'user app-ses does not exist; create it with thor-aws ses provision-sender',
+          step: 'read-user',
+        },
+        ok: false,
+      });
+      expect(world.events).not.toContain('createAccessKey app-ses');
+    });
+
+    it('fails at read-user when IAM refuses the read', async () => {
+      const issued = await createWorld({ getUserFailure: DENIED, keys: [] }).route.firstIssue.plan(
+        createIssueContext(),
+      );
+
+      expect(issued).toMatchObject({ failure: { kind: 'failed', step: 'read-user' }, ok: false });
+    });
+
+    it('refuses a user that holds two keys, naming both, and creates nothing', async () => {
+      const world = createWorld({ keys: ['AKIAONE', 'AKIATWO'] });
+
+      const issued = await world.route.firstIssue.issue(createIssueContext());
+
+      expect(issued).toStrictEqual({
+        failure: {
+          kind: 'failed',
+          reason:
+            'user app-ses already holds two keys, AKIAONE and AKIATWO, the most that IAM allows; ' +
+            'delete the key that no app uses, then run the command again',
+          step: 'check-keys',
+        },
+        ok: false,
+      });
+      expect(world.events).not.toContain('createAccessKey app-ses');
+    });
+
+    it('fails at create-key when IAM refuses the creation', async () => {
+      const issued = await createWorld({ createFailure: DENIED, keys: [] }).route.firstIssue.issue(
+        createIssueContext(),
+      );
+
+      expect(issued).toMatchObject({ failure: { kind: 'failed', step: 'create-key' }, ok: false });
+    });
+  });
 });
 
 // region | Helpers
@@ -271,11 +376,14 @@ interface WorldSeed {
   readonly createdAt?: Readonly<Record<string, string>>;
   readonly createFailure?: AwsFailure;
   readonly deleteFailure?: AwsFailure;
+  readonly getUserFailure?: AwsFailure;
   readonly keys: readonly string[];
   readonly lastUsedAt?: Readonly<Record<string, string>>;
   readonly listFailure?: AwsFailure;
   /** Whether a send from an address other than the from setting succeeds. */
   readonly sendsFromAnyAddress?: boolean;
+  /** Whether IAM reports that the user does not exist. */
+  readonly userAbsent?: boolean;
 }
 
 /** Builds the context of a step for the item `ses-key`, whose metadata the overrides change; `undefined` clears one. */
@@ -296,6 +404,15 @@ function createContext(
     effects: { now: () => new Date('2026-12-24T00:00:00Z'), sleep: () => Promise.resolve() },
     secret: 'ses-key',
     stored: { metadata, value: 'stored-secret' },
+  };
+}
+
+/** Builds the context of a first-issue step for the item `ses-key` with the given settings. */
+function createIssueContext(settings: Readonly<Record<string, string>> = SETTINGS): IssueContext {
+  return {
+    effects: { now: () => new Date('2026-12-24T00:00:00Z'), sleep: () => Promise.resolve() },
+    secret: 'ses-key',
+    settings,
   };
 }
 
@@ -335,7 +452,11 @@ function createWorld(seed: WorldSeed): {
         : { kind: 'absent' };
     },
     getAccountId: unexpected,
-    getUser: unexpected,
+    getUser(user) {
+      events.push(`getUser ${user}`);
+      if (seed.getUserFailure !== undefined) return seed.getUserFailure;
+      return seed.userAbsent === true ? { kind: 'absent' } : { kind: 'found', tags: {} };
+    },
     getUserPolicy: unexpected,
     listAccessKeyIds: unexpected,
     listAccessKeys(user) {

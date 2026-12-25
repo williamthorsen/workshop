@@ -203,7 +203,24 @@ An item whose `issuer` is `AWS SES` holds an IAM user's access key for sending m
 | `from`     | The From address from which the key may send                         |
 | `identity` | Optional: the SES identity of `from` (default: the domain of `from`) |
 
-`thor-aws ses provision-sender` provisions the user and its policy; add the settings in the 1Password app. A rotation creates a key on the user and records the stored one as pending revocation, so the previous key keeps working until `revoke --confirm` deletes it. IAM allows a user two keys, so `rotate` refuses while the user holds a pending key, naming the `revoke` command that deletes it, and refuses a key that the item neither stores nor records as pending. `--with` does not apply, since the profile authenticates every step. The proof sends from `from` to SES's mailbox simulator, retried for up to a minute while the key propagates, and requires a send from another address on the identity to be refused.
+`thor-aws ses provision-sender` provisions the user and its policy, and [`issue`](#issuing-a-first-value) creates the item, with its first key and its settings. A rotation creates a key on the user and records the stored one as pending revocation, so the previous key keeps working until `revoke --confirm` deletes it. IAM allows a user two keys, so `rotate` refuses while the user holds a pending key, naming the `revoke` command that deletes it, and refuses a key that the item neither stores nor records as pending. `--with` does not apply, since the profile authenticates every step. The proof sends from `from` to SES's mailbox simulator, retried for up to a minute while the key propagates, and requires a send from another address on the identity to be refused.
+
+### Issuing a first value
+
+`issue` creates the item of a secret that is not stored: Its issuer's route creates the first value, and `issue` stores it with the issuer, the username, and each `--setting` in the item's `Settings` section, then proves it. A failed proof deletes the item and the value. Every value that the issuer already holds for the same user is recorded as pending revocation. `issue` pushes nothing; its closing lines name the commands that add the consumers, push the value through `rotate`, which resumes with it, and revoke each value that it replaces. [AWS SES](#ses-sending-keys) is the issuer whose route issues a first value.
+
+For an SES sender whose app already sends with a key that the vault does not hold, the flow replaces that key:
+
+```bash
+thor-secret issue ses-key --issuer "AWS SES" --setting profile=admin --setting user=app-ses \
+  --setting region=ca-central-1 --setting from=sign-in@example.com
+thor-secret consumer add ses-key vercel:my-team/web-app/SES_SECRET_ACCESS_KEY
+thor-secret consumer add ses-key vercel:my-team/web-app/SES_ACCESS_KEY_ID#username
+thor-secret rotate ses-key
+thor-secret revoke ses-key --confirm AKIAOLDKEY
+```
+
+`issue` refuses a secret that is already stored, an issuer whose route cannot issue a first value, and an SES user that does not exist or holds two keys, before it creates anything. `--dry-run` runs every read and check, and `--json` prints the result. `thor-secret issue --help` lists the settings and the exit codes.
 
 ### Revoking an old value
 

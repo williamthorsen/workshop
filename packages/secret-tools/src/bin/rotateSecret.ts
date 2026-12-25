@@ -13,6 +13,7 @@ import { buildQuery } from './buildQuery.ts';
 import type { RotateReport } from './renderRotateResult.ts';
 import { EXIT_BACKEND, EXIT_NO_RESULT, EXIT_OK, PROGRAM_NAME } from './reportFailures.ts';
 import type { StoreSelection } from './resolveStoreSelection.ts';
+import { deleteSuccessor, exitCodeFor } from './route-steps.ts';
 import type { RunEffects } from './run.ts';
 
 /** The secret whose token authenticates a request to the issuer, or the title of one that is not stored. */
@@ -202,15 +203,6 @@ async function checkRotation(
   return finish(report);
 }
 
-/** Deletes a successor, returning what happened, for the reason of the failure that required it. */
-async function deleteSuccessor(route: IssuerRoute, successor: Successor, context: RouteContext): Promise<string> {
-  const deleted = await route.deleteSuccessor(successor, context);
-
-  return deleted.ok
-    ? `deleted the new token ${successor.id}`
-    : `the new token ${successor.id} could not be deleted (${deleted.failure.reason}); delete it in ${route.name}`;
-}
-
 /**
  * Describes why a secret's issuer does not let `rotateSecret` create its successor, or returns `undefined` when it
  * does.
@@ -243,11 +235,6 @@ function describeRouteFailure(
   return failure.needsCreatingSecret === true && creatingSecretHint !== undefined && creatingSecret === secret
     ? `${failure.reason}; name ${creatingSecretHint} with --with <service>[:<account>]`
     : failure.reason;
-}
-
-/** Returns the exit code for a failure of a route: 3 when the issuer cannot serve the request, else 1. */
-function exitCodeFor(failure: RouteFailure): number {
-  return failure.kind === 'backend' ? EXIT_BACKEND : EXIT_NO_RESULT;
 }
 
 /** Records the step at which the rotation stopped and returns the report with the exit code. */
@@ -451,7 +438,7 @@ async function storeSuccessor({
   } catch (error) {
     if (!(error instanceof SecretStoreError)) throw error;
 
-    return `${describeError(error)}; ${await deleteSuccessor(route, successor, context)}`;
+    return `${describeError(error)}; ${await deleteSuccessor(route, successor, context, 'token')}`;
   }
 }
 
@@ -494,7 +481,7 @@ async function undoUnprovedSuccessor({
   }
   report.stored = false;
 
-  const deleted = await deleteSuccessor(route, successor, context);
+  const deleted = await deleteSuccessor(route, successor, context, 'token');
   return failAt(report, failure.step, `${reason}; restored the previous value and ${deleted}`, exitCodeFor(failure));
 }
 

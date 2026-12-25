@@ -12,6 +12,7 @@ import { buildQuery, SECRET_FLAGS, SERVICE_OPERAND } from './buildQuery.ts';
 import { captureCommand } from './captureCommand.ts';
 import { consumerCommand } from './consumerCommand.ts';
 import { type AgentEffects, expiryCheckCommand, type ResolvedAgentProgram } from './expiryCheckCommand.ts';
+import { issueCommand } from './issueCommand.ts';
 import { listCommand } from './listCommand.ts';
 import { openSecretWriter, type SecretWriterFlagValues } from './openSecretWriter.ts';
 import { METADATA_FLAGS } from './parseMetadataFlags.ts';
@@ -105,6 +106,7 @@ read, so this does not raise a keychain access prompt.`,
           return stored ? EXIT_OK : EXIT_NO_RESULT;
         }),
     }),
+    issue: issueCommand,
     list: listCommand,
     push: pushCommand,
     revoke: revokeCommand,
