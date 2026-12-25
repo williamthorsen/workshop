@@ -35,6 +35,7 @@
   "files": [
     ".meta/changelog.json",
     "CHANGELOG.md",
+    "agents",
     "bin",
     "dist"
   ],
@@ -65,5 +66,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "codeassembly": {
+    "content": "agents"
   }
 }
