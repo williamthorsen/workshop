@@ -2,6 +2,7 @@ import { findBranchTicketRef } from '@williamthorsen/toolbelt.git/candidate';
 import { hashString } from '@williamthorsen/toolbelt.strings/candidate';
 
 import { type Invocation, refuse } from './invocation.ts';
+import { composeProfileName } from './profile-names.ts';
 
 /** An inclusive range of ports. */
 export interface PortRange {
@@ -63,14 +64,19 @@ export function deriveNamedPort(name: string): number {
  * Returns the port that a launch would use: the one given on the command line, already validated, else the one that a
  * named profile recorded at its last launch, else the one that a named profile's name derives, else the one derived
  * from the working context's repository and branch, else the default when no branch resolved.
+ *
+ * A named profile whose name is the one that the working context derives is that context's own profile, so it keeps
+ * the branch's port.
  */
 export function resolvePort(invocation: Invocation, given: string | undefined, recorded: number | undefined): string {
   if (given !== undefined) return given;
   if (recorded !== undefined) return String(recorded);
-  if (invocation.origin === 'named' && invocation.resolved !== undefined) {
-    return String(deriveNamedPort(invocation.resolved.name));
-  }
   const { branch, repo } = invocation.work;
+  if (invocation.origin === 'named' && invocation.resolved !== undefined) {
+    const { name } = invocation.resolved;
+    const isOwnProfile = branch !== undefined && repo !== undefined && name === composeProfileName(repo, branch);
+    if (!isOwnProfile) return String(deriveNamedPort(name));
+  }
   if (branch === undefined) return DEFAULT_PORT;
   return String(derivePort(branch, repo));
 }

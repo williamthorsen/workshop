@@ -73,6 +73,13 @@ describe(resolvePort, () => {
     expect(resolvePort(invocation, undefined, undefined)).toBe(String(PINNED_NAMED_PORT));
   });
 
+  it("gives a named profile whose name the working context derives that context's port", () => {
+    const invocation = makeFakeThorChrome().makeInvocation();
+    invocation.resolved = { dir: '/profiles/workshop-1135', name: 'workshop-1135' };
+    invocation.work = { branch: '1135', repo: 'workshop', repoDir: undefined };
+    expect(resolvePort(invocation, undefined, undefined)).toBe('21135');
+  });
+
   it("prefers the given and recorded ports to a named profile's name", () => {
     const invocation = makeFakeThorChrome().makeInvocation();
     invocation.resolved = { dir: '/profiles/secret-rotation', name: 'secret-rotation' };

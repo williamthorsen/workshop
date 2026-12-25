@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { makeStubPath } from '../../test-utils/stub-path.ts';
-import { composeProfileName, isBranchGone, resolveDefaultProfile, resolveProfileFacts } from '../profiles.ts';
+import { composeProfileName } from '../profile-names.ts';
+import { isBranchGone, resolveDefaultProfile, resolveProfileFacts } from '../profiles.ts';
 import { makeFakeThorChrome } from '../test-utils/fake-thor-chrome.ts';
 
 describe(composeProfileName, () => {
