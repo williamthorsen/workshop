@@ -5,6 +5,7 @@ import process from 'node:process';
 
 import { pointCwdAt } from '@williamthorsen/toolbelt.testing';
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
+import { makeFixture } from '@williamthorsen/toolbelt.vitest';
 import { afterEach, beforeEach, describe, expect, it as baseIt, vi } from 'vitest';
 
 import { compileConfig } from '../../../src/compile/compileConfig.ts';
@@ -34,13 +35,15 @@ const baseArgs = {
   remote: createUncachedRemoteContext(),
 };
 
-// eslint-disable-next-line no-empty-pattern -- vitest reads a fixture's dependencies from a destructured first parameter.
-const it = baseIt.extend('temp', { scope: 'file' }, async ({}, { onCleanup }) => {
-  const tree = createTempTree({}, { prefix: 'bundled-kits-' });
-  onCleanup(() => tree[Symbol.dispose]());
-  await installReadyupKits(tree.dir);
-  return tree;
-});
+const it = baseIt
+  .extend(
+    'temp',
+    { scope: 'file' },
+    makeFixture(() => createTempTree({}, { prefix: 'bundled-kits-' })),
+  )
+  .extend('kits', { scope: 'file', auto: true }, async ({ temp }) => {
+    await installReadyupKits(temp.dir);
+  });
 
 /**
  * Loads the kits that readyup publishes the way a consuming project does, through `--from npm:readyup`
