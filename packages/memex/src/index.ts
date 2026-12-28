@@ -5,6 +5,8 @@ export type {
   Finding,
   KindSettings,
   MemexRecord,
+  NewRecord,
+  RecordChanges,
   RecordLink,
   RecordQuery,
   RecordTypeSettings,
@@ -12,7 +14,9 @@ export type {
   StoreCheck,
   StoreManifest,
   StoreVisibility,
+  UpdateOptions,
   ValidateOptions,
+  WriteResult,
 } from './model/types.ts';
 export type { JsonSchema } from './schemas/coreSchemas.ts';
 export type { FileSource } from './sources/file-source.ts';
@@ -20,3 +24,5 @@ export { readGitIndex } from './sources/readGitIndex.ts';
 export { readGitTree } from './sources/readGitTree.ts';
 export { openStores } from './store/openStores.ts';
 export type { StoreSet, StoreSource } from './store/StoreSet.ts';
+export { createRecord } from './write/createRecord.ts';
+export { resolveBareSlugs } from './write/resolveBareSlugs.ts';

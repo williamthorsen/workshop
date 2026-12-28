@@ -1,5 +1,6 @@
 import type { Finding } from '../model/types.ts';
-import type { LoadedStore, RecordEntry } from '../store/LoadedStore.ts';
+import type { LoadedStore } from '../store/LoadedStore.ts';
+import type { RecordEntry } from '../store/store-files.ts';
 
 /** Reports each id that more than one record of the given stores declares. */
 export function checkDuplicateIds(stores: readonly LoadedStore[]): Finding[] {

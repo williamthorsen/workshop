@@ -2,7 +2,8 @@ import type { Finding, MemexRecord, RecordLink, RecordQuery, Store, ValidateOpti
 import type { FileSource } from '../sources/file-source.ts';
 import { validateStores } from '../validate/validateStores.ts';
 import { toRecordLinks } from './collectReferences.ts';
-import { type LoadedStore, matchesQuery, type RecordEntry } from './LoadedStore.ts';
+import { type LoadedStore, matchesQuery } from './LoadedStore.ts';
+import type { RecordEntry } from './store-files.ts';
 
 /** A source of a store: a directory, which opens writable, or a `FileSource`, which opens read-only. */
 export type StoreSource = string | FileSource;

@@ -1,9 +1,20 @@
 import type { Finding, StoreVisibility } from '../model/types.ts';
 import type { ReferenceOccurrence } from '../store/collectReferences.ts';
-import type { LoadedStore, RecordEntry } from '../store/LoadedStore.ts';
+import type { LoadedStore } from '../store/LoadedStore.ts';
+import type { RecordEntry } from '../store/store-files.ts';
 
-/** Finds a record by its ULID among the opened stores, with the store that contains it. */
-export type ResolveEntry = (ulid: string) => { store: LoadedStore; entry: RecordEntry } | undefined;
+/** A record that a reference resolved to, with the visibility and id of the store that contains it. */
+export interface ResolvedEntry {
+  readonly entry: RecordEntry;
+  readonly storeId: string;
+  readonly visibility: StoreVisibility;
+}
+
+/**
+ * Finds a record by its ULID among the stores that a check can see. `unseen` states that the target may be in a store
+ * that the check cannot see, so that its absence is a warning rather than an error.
+ */
+export type ResolveEntry = (ulid: string) => ResolvedEntry | 'unseen' | undefined;
 
 const VISIBILITY_ORDER: readonly StoreVisibility[] = ['private', 'shared', 'public'];
 
@@ -13,15 +24,22 @@ const VISIBILITY_ORDER: readonly StoreVisibility[] = ['private', 'shared', 'publ
  * that points into a less widely shared store.
  */
 export function checkReferences(store: LoadedStore, resolve: ResolveEntry): Finding[] {
-  return store.entries.flatMap((entry) =>
-    entry.occurrences.flatMap((occurrence) => checkOccurrence(store, entry, occurrence, resolve)),
-  );
+  return store.entries.flatMap((entry) => checkEntryReferences(store.manifest.visibility, entry, resolve));
+}
+
+/** Reports the reference findings of one record of a store with the given visibility. */
+export function checkEntryReferences(
+  visibility: StoreVisibility,
+  entry: RecordEntry,
+  resolve: ResolveEntry,
+): Finding[] {
+  return entry.occurrences.flatMap((occurrence) => checkOccurrence(visibility, entry, occurrence, resolve));
 }
 
 // region | Helpers
 
 function checkOccurrence(
-  store: LoadedStore,
+  visibility: StoreVisibility,
   entry: RecordEntry,
   occurrence: ReferenceOccurrence,
   resolve: ResolveEntry,
@@ -44,6 +62,10 @@ function checkOccurrence(
     return [{ ...base, code: 'unresolved-slug', severity: 'error', message }];
   }
   const resolved = resolve(parsed.ulid);
+  if (resolved === 'unseen') {
+    const message = `The reference ${occurrence.raw} ${where} is not in this store, and the other stores are not open.`;
+    return [{ ...base, code: 'unresolved-reference', severity: 'warning', message }];
+  }
   if (resolved === undefined) {
     const message = `The reference ${occurrence.raw} ${where} does not resolve in the opened stores.`;
     return [{ ...base, code: 'unresolved-reference', severity: 'error', message }];
@@ -71,12 +93,12 @@ function checkOccurrence(
       message: `The reference ${occurrence.raw} ${where} does not match the target's slug ${expected}.`,
     });
   }
-  if (rank(resolved.store.manifest.visibility) < rank(store.manifest.visibility)) {
+  if (rank(resolved.visibility) < rank(visibility)) {
     findings.push({
       ...base,
       code: 'reference-to-less-shared-store',
       severity: 'error',
-      message: `The reference ${occurrence.raw} ${where} points into the ${resolved.store.manifest.visibility} store ${resolved.store.manifest.id}.`,
+      message: `The reference ${occurrence.raw} ${where} points into the ${resolved.visibility} store ${resolved.storeId}.`,
     });
   }
   return findings;

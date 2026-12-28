@@ -89,4 +89,36 @@ export interface Store {
   list(query?: RecordQuery): MemexRecord[];
   get(id: string): MemexRecord | undefined;
   validate(options?: ValidateOptions): Promise<Finding[]>;
+  /** Writes a new record. Throws for a store opened from a `FileSource`, which is read-only. */
+  create(input: NewRecord): Promise<WriteResult>;
+  /** Changes the named fields, or the body, of a record in place. Throws for a read-only store or an unknown id. */
+  update(id: string, changes: RecordChanges, options?: UpdateOptions): Promise<WriteResult>;
+  /** Writes a new record that supersedes the given one, which stays unchanged. */
+  supersede(id: string, input: NewRecord): Promise<WriteResult>;
+}
+
+/** The outcome of a write: the record as written, or the findings that prevented the write. */
+export type WriteResult = { ok: true; record: MemexRecord; warnings: Finding[] } | { ok: false; findings: Finding[] };
+
+/** A record to create. */
+export interface NewRecord {
+  /** The frontmatter. `create` mints `id` and sets `created-at` when the input lacks them; an import supplies both. */
+  fields: Record<string, unknown>;
+  body?: string;
+  /** The folder under `records/`, by default the directory of the record's kind or type. */
+  directory?: string;
+  /** The filename's slug, by default derived from the title. */
+  slug?: string;
+}
+
+/** The changes that `update` makes: each named field is set, or removed when its value is `undefined`. */
+export interface RecordChanges {
+  fields?: Record<string, unknown>;
+  body?: string;
+}
+
+/** Options for `update`. */
+export interface UpdateOptions {
+  /** The `version` that the editor read. The update fails with a `conflict` finding when the file has changed since. */
+  ifVersion?: string;
 }

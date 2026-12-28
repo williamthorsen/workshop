@@ -1,12 +1,12 @@
 import type { Finding, ValidateOptions } from '../model/types.ts';
 import { SUPPORTED_SPEC_VERSIONS } from '../schemas/coreSchemas.ts';
-import type { LoadedStore, RecordEntry } from '../store/LoadedStore.ts';
+import type { LoadedStore } from '../store/LoadedStore.ts';
 import { MANIFEST_PATH } from '../store/readManifest.ts';
 import type { StoreSet } from '../store/StoreSet.ts';
 import { checkDuplicateIdentifiers, checkDuplicateIds, checkDuplicateSlugs } from './checkDuplicates.ts';
 import { checkFiles } from './checkFiles.ts';
 import { checkRecords } from './checkRecords.ts';
-import { checkReferences, type ResolveEntry } from './checkReferences.ts';
+import { checkReferences, type ResolvedEntry, type ResolveEntry } from './checkReferences.ts';
 
 /**
  * Validates the given stores of a set, resolving references across the whole set, then runs the caller's store
@@ -53,11 +53,14 @@ export async function validateStores(
 
 // region | Helpers
 
-function createResolver(stores: readonly LoadedStore[]): ResolveEntry {
-  const index = new Map<string, { store: LoadedStore; entry: RecordEntry }>();
+/** Returns a resolver over every record of the given stores, keyed by id. */
+export function createResolver(stores: readonly LoadedStore[]): ResolveEntry {
+  const index = new Map<string, ResolvedEntry>();
   for (const store of stores) {
     for (const entry of store.entries) {
-      if (!index.has(entry.record.id)) index.set(entry.record.id, { store, entry });
+      if (!index.has(entry.record.id)) {
+        index.set(entry.record.id, { entry, storeId: store.manifest.id, visibility: store.manifest.visibility });
+      }
     }
   }
   return (ulid) => index.get(ulid);
