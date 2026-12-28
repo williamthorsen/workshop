@@ -123,13 +123,17 @@ function cacheKey(recordType: string, kind: string | undefined): string {
   return `${recordType}\0${kind ?? ''}`;
 }
 
+/**
+ * Adds the reference sites of a schema node, following `$ref`, the combinators, `properties`, and `items`. `descent`
+ * contains the `$ref` targets on the current path, so a recursive schema contributes the sites above its first cycle.
+ */
 function collectSites(
   node: unknown,
   path: readonly string[],
   baseId: string,
   documents: ReadonlyMap<string, JsonSchema>,
   sites: ReferenceSite[],
-  visited: Set<string>,
+  descent: Set<string>,
 ): void {
   if (!isJsonSchema(node)) return;
   const annotation = node['x-memex-ref'];
@@ -148,25 +152,26 @@ function collectSites(
   const reference = node['$ref'];
   if (typeof reference === 'string') {
     const resolved = resolveReference(reference, baseId, documents);
-    const visitKey = `${resolved.id}#${resolved.pointer}@${path.join('/')}`;
-    if (resolved.schema !== undefined && !visited.has(visitKey)) {
-      visited.add(visitKey);
-      collectSites(resolved.schema, path, resolved.id, documents, sites, visited);
+    const target = `${resolved.id}#${resolved.pointer}`;
+    if (resolved.schema !== undefined && !descent.has(target)) {
+      descent.add(target);
+      collectSites(resolved.schema, path, resolved.id, documents, sites, descent);
+      descent.delete(target);
     }
   }
   for (const keyword of ['allOf', 'anyOf', 'oneOf']) {
     const branches = node[keyword];
     if (Array.isArray(branches)) {
-      for (const branch of branches) collectSites(branch, path, baseId, documents, sites, visited);
+      for (const branch of branches) collectSites(branch, path, baseId, documents, sites, descent);
     }
   }
   const properties = node['properties'];
   if (isJsonSchema(properties)) {
     for (const [name, property] of Object.entries(properties)) {
-      collectSites(property, [...path, name], baseId, documents, sites, visited);
+      collectSites(property, [...path, name], baseId, documents, sites, descent);
     }
   }
-  if (node['items'] !== undefined) collectSites(node['items'], [...path, '*'], baseId, documents, sites, visited);
+  if (node['items'] !== undefined) collectSites(node['items'], [...path, '*'], baseId, documents, sites, descent);
 }
 
 function isJsonSchema(value: unknown): value is JsonSchema {

@@ -255,6 +255,37 @@ describe('validate', () => {
     expect(summarize(findings)).toStrictEqual([{ code: 'schema', field: 'fiel' }]);
   });
 
+  it('opens a store whose local type has a recursive schema, and collects the references above the cycle', async () => {
+    const schema = {
+      $defs: {
+        node: {
+          type: 'object',
+          properties: {
+            owner: {
+              $ref: `${getCoreSchemaId('common')}#/$defs/reference`,
+              'x-memex-ref': { 'record-type': 'entity' },
+            },
+            children: { type: 'array', items: { $ref: '#/$defs/node' } },
+          },
+        },
+      },
+      properties: { root: { $ref: '#/$defs/node' } },
+    };
+    const findings = await validateTree(
+      {
+        'schemas/tree.json': JSON.stringify(schema),
+        [`records/a--${IDS.a}.md`]: renderRecord({
+          id: IDS.a,
+          'record-type': 'tree',
+          root: { owner: `x--${IDS.c}`, children: [{ children: [] }] },
+        }),
+      },
+      { 'record-types': { tree: { schema: 'schemas/tree.json' } } },
+    );
+
+    expect(summarize(findings)).toStrictEqual([{ code: 'unresolved-reference', field: 'root' }]);
+  });
+
   it('reports an overlay that uses an unknown keyword as a schema finding on the overlay', async () => {
     const findings = await validateTree(
       { 'schemas/bad.json': JSON.stringify({ properties: {}, colour: 'blue' }) },

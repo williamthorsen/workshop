@@ -209,6 +209,26 @@ describe('update', () => {
     expect(tree.read(`records/a--${IDS.a}.md`)).toContain('Edited elsewhere');
   });
 
+  it('refuses a kind that the record type does not declare, and writes nothing', async () => {
+    const original = person(IDS.a, 'Jane');
+    using tree = createStoreTree({ [`records/people/jane--${IDS.a}.md`]: original });
+    const store = await openStore(tree);
+
+    const result = await store.update(IDS.a, { fields: { kind: 'robot' } });
+
+    expect(result).toMatchObject({ ok: false, findings: [{ code: 'unknown-kind', field: 'kind' }] });
+    expect(tree.read(`records/people/jane--${IDS.a}.md`)).toBe(original);
+  });
+
+  it('reports an update of a record whose type the store does not declare, rather than throwing', async () => {
+    using tree = createStoreTree({ [`records/a--${IDS.a}.md`]: renderRecord({ id: IDS.a, 'record-type': 'widget' }) });
+    const store = await openStore(tree);
+
+    const result = await store.update(IDS.a, { fields: { title: 'Renamed' } });
+
+    expect(result).toMatchObject({ ok: false, findings: [{ code: 'unknown-record-type', field: 'record-type' }] });
+  });
+
   it('refuses to change the id or the record type, and an invalid value', async () => {
     using tree = createStoreTree({ [`records/a--${IDS.a}.md`]: original });
     const store = await openStore(tree);

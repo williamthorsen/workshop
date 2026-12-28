@@ -2,7 +2,7 @@ import type { Finding } from '../model/types.ts';
 import { parseRecordFile } from '../records/parseRecordFile.ts';
 import type { RecordFilename } from '../records/record-filename.ts';
 import { createRecordEntry, type RecordEntry } from '../store/store-files.ts';
-import { toSchemaFindings } from '../validate/checkRecords.ts';
+import { checkRecordEntry } from '../validate/checkRecords.ts';
 import { checkEntryReferences } from '../validate/checkReferences.ts';
 import type { WriteContext } from './write-context.ts';
 
@@ -14,8 +14,8 @@ export interface CheckedCandidate {
 }
 
 /**
- * Checks a record that a write would put at `file` in the same way as `validate` checks a stored one: its composed
- * schema, its references, and, for a document, its attachment. The record's type must be declared by the store.
+ * Checks a record that a write would put at `file` in the same way as `validate` checks a stored one: its id, type,
+ * kind, and composed schema, its references, and, for a document, its attachment.
  */
 export async function checkCandidate(
   context: WriteContext,
@@ -35,18 +35,14 @@ export async function checkCandidate(
     context.schemas,
   );
   const { fields } = entry.record;
-  const recordType = String(fields['record-type']);
-  const kind = typeof fields['kind'] === 'string' ? fields['kind'] : undefined;
-  const findings: Finding[] = [];
-  const validate = context.schemas.validatorFor(recordType, kind);
-  if (!validate(fields)) findings.push(...toSchemaFindings(validate.errors ?? [], file, entry.record.id));
+  const findings: Finding[] = checkRecordEntry(context.manifest, context.schemas, entry);
   const ulids = entry.occurrences
     .map((occurrence) => (occurrence.parsed?.form === 'stem' ? occurrence.parsed.ulid : undefined))
     .filter((ulid) => ulid !== undefined);
   const resolve = await context.prepareResolver(ulids);
   findings.push(...checkEntryReferences(context.manifest.visibility, entry, resolve));
   const attachment = fields['file'];
-  if (recordType === 'document' && typeof attachment === 'string' && !context.listed.has(attachment)) {
+  if (fields['record-type'] === 'document' && typeof attachment === 'string' && !context.listed.has(attachment)) {
     findings.push({
       code: 'missing-file',
       severity: 'error',
