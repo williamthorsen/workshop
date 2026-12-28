@@ -94,7 +94,7 @@ id: 01JF8Z9K2P4R6S8T0V2X4Z6B8D
 record-type: event
 kind: annual-filing
 title: Annual report filed for 2026
-created: 2026-12-28T15:04:06Z
+created-at: 2026-12-28T15:04:06Z
 date: 2026-03-14
 participants:
   - entity: example-co--01JF8ZA3H5K7M9P1R3T5V7X9Z1
@@ -119,7 +119,7 @@ Every record may contain these, whatever its type.
 | `id`            | ULID                          | yes      | The record's identity, permanent across moves and renames |
 | `record-type`   | string                        | yes      | One of the types that `store.yaml` declares               |
 | `title`         | string                        | yes      | A one-line description                                    |
-| `created`       | UTC timestamp                 | yes      | When the record was written, `YYYY-MM-DDTHH:MM:SSZ`       |
+| `created-at`    | UTC timestamp                 | yes      | When the record was written, `YYYY-MM-DDTHH:MM:SSZ`       |
 | `tags`          | list of strings               | no       | Free-form tags                                            |
 | `supersedes`    | reference                     | no       | The record that this one replaces                         |
 | `sources`       | list of sources               | no       | The evidence for what the record states                   |
@@ -127,7 +127,7 @@ Every record may contain these, whatever its type.
 
 - A source is either a reference to a record, normally a `document`, or `{kind, ref?, url?}`, which names material outside every store, such as a web page, an email thread, or a chat message.
 - An external ref states correspondence, not evidence: the entry in the books for a payment, the ticket that tracks an event, or the wiki page that describes an entity.
-- `created` is the authority for when a record was written. The timestamp inside the ULID is when the id was minted, which differs for an imported record, and memex never reads it as data.
+- `created-at` is the authority for when a record was written. The timestamp inside the ULID is when the id was minted, which differs for an imported record, and memex never reads it as data.
 - The format does not have an `updated` field: Git records every change to a record.
 
 Field names are kebab-case. `kind` is the subtype within a record type; the format does not use any field named `type`. A store may add fields to any type: The core schemas allow additional properties, and a store's overlay can declare and close them.
@@ -160,7 +160,7 @@ A relation is stored on one side only, and the library derives the other: `super
 
 ### Dates
 
-- `created` is a UTC timestamp, because it records when a file was written.
+- `created-at` is a UTC timestamp, because it records when a file was written.
 - `date`, and the `from` and `to` of a relation, are calendar dates, `YYYY-MM-DD`, because a legal or business date is a day in a place, not an instant.
 
 ## Core record types
@@ -206,10 +206,10 @@ A document without a `file` records a document held elsewhere, such as a paper o
 
 A piece of knowledge.
 
-| Field           | Type          | Required | Meaning                                                 |
-| --------------- | ------------- | -------- | ------------------------------------------------------- |
-| `applies-to`    | string        | no       | The context in which the assertion holds                |
-| `last-verified` | UTC timestamp | no       | When the assertion was last checked against its sources |
+| Field         | Type          | Required | Meaning                                                 |
+| ------------- | ------------- | -------- | ------------------------------------------------------- |
+| `applies-to`  | string        | no       | The context in which the assertion holds                |
+| `verified-at` | UTC timestamp | no       | When the assertion was last checked against its sources |
 
 ### Store-local types
 
@@ -288,7 +288,7 @@ interface MemexRecord<TFields = Record<string, unknown>> {
 }
 
 interface NewRecord {
-  /** The frontmatter, without `id` and `created`. */
+  /** The frontmatter, without `id` and `created-at`. */
   fields: Record<string, unknown>;
   body?: string;
   /** The folder under `records/`, by default the type's `directory`. */
@@ -321,7 +321,7 @@ interface Finding {
 }
 ```
 
-- `create` and `supersede` mint the id, set `created`, write the file into the record's directory, and validate the record before writing it. A write that fails validation throws and does not write anything. A store opened from a `FileSource` is read-only, and its write methods throw.
+- `create` and `supersede` mint the id, set `created-at`, write the file into the record's directory, and validate the record before writing it. A write that fails validation throws and does not write anything. A store opened from a `FileSource` is read-only, and its write methods throw.
 - The package exports a typed interface for each core type's fields, generated from the schemas, for use as `TFields`. The interfaces keep the kebab-case names of the file, so a field has one name in the file, in the schema, and in code.
 - `list` does not take a predicate: A caller filters the array that it returns.
 - The core finding codes are `schema`, `unresolved-reference`, `reference-type-mismatch`, `stale-reference-label`, `reference-to-less-shared-store`, `missing-file`, `duplicate-id`, `duplicate-identifier`, `id-filename-mismatch`, `not-a-record`, `immutable-record-changed`, `unknown-record-type`, and `unsupported-spec-version`. A store check names its codes `<store-id>/<name>`, which keeps them apart from the core codes and from another store's.
@@ -340,33 +340,34 @@ Every command offers `--json`. An agent in a store without a `package.json` read
 
 ## Decisions
 
-| Decision                                         | Reason                                                                                                                                              |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Markdown with YAML frontmatter                   | The common format of note tools and static-site generators: readable, diffable, reviewable, and easy for an agent to write                          |
-| JSON Schema 2020-12                              | The standard schema language for YAML and JSON, which editors and validators already understand                                                     |
-| ULIDs as identity                                | Globally unique without coordination, sortable by time, and independent of the path                                                                 |
-| `record-type`, not `type`                        | `type` is overloaded; the prefix keeps it unambiguous, and kebab-case matches every other field                                                     |
-| Four core types                                  | People and organizations, dated events, documents, and knowledge cover both kinds of store; everything else is a `kind` or a store-local type       |
-| Relations stored on one side                     | Storing both sides states the same fact twice, and the two copies drift                                                                             |
-| Edits in place by default, with git as history   | Immutable records and correction chains cost more than a small store gains from them, so a store opts in per type, as an audit trail of events does |
-| Free folders under `records/`                    | A type folder restates `record-type`, and it prevents a store from grouping the records of one account, which is how its agents read them           |
-| References as `<slug>--<ulid>`                   | A list of bare ULIDs cannot be reviewed in a diff, and a wrong but valid ULID passes every check                                                    |
-| `x-memex-ref`, not a `format`                    | Validators treat `format` as a check on one string; an annotation keyword can name the target's type and kind, and other validators ignore it       |
-| Open core schemas, closed by a store's overlay   | A store knows its own kinds and added fields; the format does not                                                                                   |
-| `updated` is not stored                          | Git records it, and a stored copy drifts on every direct edit                                                                                       |
-| `sources` and `external-refs` on every type      | Any record can rest on evidence and can correspond to an item in another system; a field per system, such as `ledger-ref`, is a domain field        |
-| `participants` with a role, not a flat list      | A flat list cannot tell the account that an event concerns from a person who attended                                                               |
-| `filed-with`, `diataxis`, and `aliases` left out | Each is a field of one domain, which a store adds through its overlay                                                                               |
-| Lookup through `identifiers`, not `aliases`      | An email domain or a ticket key is an identifier in a scheme, and one mechanism serves both the official and the informal ones                      |
-| A store declares its `visibility`                | A reference from a widely shared store would reveal the id and the slug of a private record                                                         |
-| Field names in code are the file's own           | CamelCase common fields beside kebab-case type fields gave one record two conventions                                                               |
-| `list` without `where`                           | An equality filter cannot express a range, and a caller filters an array with less machinery than a predicate option would add                      |
+| Decision                                                          | Reason                                                                                                                                              |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Markdown with YAML frontmatter                                    | The common format of note tools and static-site generators: readable, diffable, reviewable, and easy for an agent to write                          |
+| JSON Schema 2020-12                                               | The standard schema language for YAML and JSON, which editors and validators already understand                                                     |
+| `created-at` and `verified-at`, not `created` and `last-verified` | A name that ends in `-at` states that the value is a time; `created` alone reads as a boolean                                                       |
+| ULIDs as identity                                                 | Globally unique without coordination, sortable by time, and independent of the path                                                                 |
+| `record-type`, not `type`                                         | `type` is overloaded; the prefix keeps it unambiguous, and kebab-case matches every other field                                                     |
+| Four core types                                                   | People and organizations, dated events, documents, and knowledge cover both kinds of store; everything else is a `kind` or a store-local type       |
+| Relations stored on one side                                      | Storing both sides states the same fact twice, and the two copies drift                                                                             |
+| Edits in place by default, with git as history                    | Immutable records and correction chains cost more than a small store gains from them, so a store opts in per type, as an audit trail of events does |
+| Free folders under `records/`                                     | A type folder restates `record-type`, and it prevents a store from grouping the records of one account, which is how its agents read them           |
+| References as `<slug>--<ulid>`                                    | A list of bare ULIDs cannot be reviewed in a diff, and a wrong but valid ULID passes every check                                                    |
+| `x-memex-ref`, not a `format`                                     | Validators treat `format` as a check on one string; an annotation keyword can name the target's type and kind, and other validators ignore it       |
+| Open core schemas, closed by a store's overlay                    | A store knows its own kinds and added fields; the format does not                                                                                   |
+| `updated` is not stored                                           | Git records it, and a stored copy drifts on every direct edit                                                                                       |
+| `sources` and `external-refs` on every type                       | Any record can rest on evidence and can correspond to an item in another system; a field per system, such as `ledger-ref`, is a domain field        |
+| `participants` with a role, not a flat list                       | A flat list cannot tell the account that an event concerns from a person who attended                                                               |
+| `filed-with`, `diataxis`, and `aliases` left out                  | Each is a field of one domain, which a store adds through its overlay                                                                               |
+| Lookup through `identifiers`, not `aliases`                       | An email domain or a ticket key is an identifier in a scheme, and one mechanism serves both the official and the informal ones                      |
+| A store declares its `visibility`                                 | A reference from a widely shared store would reveal the id and the slug of a private record                                                         |
+| Field names in code are the file's own                            | CamelCase common fields beside kebab-case type fields gave one record two conventions                                                               |
+| `list` without `where`                                            | An equality filter cannot express a range, and a caller filters an array with less machinery than a predicate option would add                      |
 
 Dropped after review, each because a small store does not need it and because it can be added later without changing records already written: domain payload standards, versioned profiles, content hashes, lifecycle states, valid-time axes, encrypted fields, stored projections, and a JSON-LD context.
 
 ## Migration from `kb`
 
-`kb` stores convert mechanically, through a command in `codeassembly`: `recordType` becomes `record-type`, `kb`'s `event` becomes the store-local `observation`, each assertion gains an `id`, records move from `content/<plural>/` to `records/` with their subfolders, `updated` is removed, each `sources` string becomes a source, `diataxis` moves to an overlay of `assertion`, `kb`'s `source` records become documents, the store's sharing level becomes its `visibility`, and `.kb/` becomes `store.yaml` plus schemas.
+`kb` stores convert mechanically, through a command in `codeassembly`: `recordType` becomes `record-type`, `kb`'s `event` becomes the store-local `observation`, each assertion gains an `id`, records move from `content/<plural>/` to `records/` with their subfolders, `created` becomes `created-at`, the time of an assertion's last verification becomes `verified-at`, `updated` is removed, each `sources` string becomes a source, `diataxis` moves to an overlay of `assertion`, `kb`'s `source` records become documents, the store's sharing level becomes its `visibility`, and `.kb/` becomes `store.yaml` plus schemas.
 
 ## Open questions
 
