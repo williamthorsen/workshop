@@ -1,10 +1,12 @@
 import { createCli, runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { checkStores } from './checkStores.ts';
+import { fixStore } from './fixStore.ts';
 import { getRecord } from './getRecord.ts';
 import { newRecord, type NewRecordSource } from './newRecord.ts';
 import { findRecords, listRecords, listReferrers } from './queryRecords.ts';
 import { renderCheck, type RenderedOutput } from './renderCheck.ts';
+import { renderFix } from './renderFix.ts';
 import { renderGet } from './renderGet.ts';
 import { renderNew } from './renderNew.ts';
 import { renderRecords } from './renderRecords.ts';
@@ -95,6 +97,27 @@ const FIND_EPILOG = `Examples:
   memex find --system registry --ref AR-2026-004417
   memex find --system jira --ref MAC-42 --json`;
 
+const FIX_DESCRIPTION = `Repair the references of the records at or under the given path, by default every record of the store that
+contains the working directory. Each repair is written in place, and every other byte of the file stays as it was:
+
+  - A frontmatter reference given as a bare slug is resolved to <slug>--<ulid>, as memex new resolves it.
+  - A reference or a body link whose slug differs from its target's filename, or that is a bare ULID of a record
+    with a slug, is rewritten with the target's slug.
+  - A body link without a label gets its target's title as one. An embed is left without one, and so is a link
+    whose target's title contains a bracket or a line break, which is reported as label-not-written.
+
+Each repair prints on stdout as its file, its field or line, and the value before and after; a summary prints on
+stderr. A target in another store is left as it is, because only the store that contains the path is opened. A value
+that cannot be rewritten in place, such as one reached through a YAML alias, is reported as edit-not-in-place. A
+record is not written when the repair would add an error to it. --dry-run reports the same repairs and writes
+nothing. The run fails when a bare slug does not resolve to one record or a record is not written.`;
+
+const FIX_EPILOG = `Examples:
+  memex fix
+  memex fix --dry-run
+  memex fix records/accounts/example-co
+  memex fix --json | jq '.repairs | length'`;
+
 const ROOT = defineGroup({
   summary: 'Check and write stores of linked records.',
   epilog: `Exit codes:
@@ -148,6 +171,26 @@ const ROOT = defineGroup({
         const { scheme, value, system, ref } = flags;
         const result = await findRecords({ cwd: context.cwd(), scheme, value, system, ref });
         return writeOutput(renderRecords('find', result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    fix: defineCommand({
+      summary: "Repair records' references and links",
+      description: FIX_DESCRIPTION,
+      epilog: FIX_EPILOG,
+      flags: {
+        dryRun: { type: 'boolean', short: 'n', description: 'Report the repairs without writing them' },
+        json: { type: 'boolean', description: 'Print the repairs and the findings as JSON' },
+      },
+      operands: [
+        {
+          name: 'path',
+          description: 'A record file or a folder of a store (default: the store that contains the working directory)',
+          optional: true,
+        },
+      ],
+      run: async ({ context, flags, operands, stderr, stdout }) => {
+        const result = await fixStore({ cwd: context.cwd(), path: operands.path, dryRun: flags.dryRun });
+        return writeOutput(renderFix(result, { json: flags.json }), { stderr, stdout });
       },
     }),
     get: defineCommand({
