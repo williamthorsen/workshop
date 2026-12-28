@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseBodyLinks } from '../parseBodyLinks.ts';
+
+const ULID = '01JF8Z6Q4M9W1T3Y5B7C2D0E8G';
+const STEM = `jane-doe--${ULID}`;
+
+describe(parseBodyLinks, () => {
+  it('reads the four link forms', () => {
+    const body = `[[${STEM}]] [[${STEM}|Jane]] [[${STEM}#Early life]] [[${STEM}#Early life|Jane's youth]]`;
+
+    expect(parseBodyLinks(body).map(({ target, heading, label }) => ({ target, heading, label }))).toStrictEqual([
+      { target: STEM, heading: undefined, label: undefined },
+      { target: STEM, heading: undefined, label: 'Jane' },
+      { target: STEM, heading: 'Early life', label: undefined },
+      { target: STEM, heading: 'Early life', label: "Jane's youth" },
+    ]);
+  });
+
+  it('reads an embed whose target is a reference, and omits one whose target is not', () => {
+    const links = parseBodyLinks(`![[${STEM}]] ![[diagram.png]]`);
+
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({ isEmbed: true, reference: { ulid: ULID } });
+  });
+
+  it('returns a link by title without a reference, so that validation reports it', () => {
+    expect(parseBodyLinks('See [[Jane Doe]].')).toStrictEqual([
+      { raw: 'Jane Doe', line: 1, target: 'Jane Doe', isEmbed: false },
+    ]);
+  });
+
+  it('skips fenced code and code spans', () => {
+    const body = [
+      'Run `[[ -z "$x" ]]` first.',
+      '```bash',
+      'if [[ -z "$x" ]]; then exit; fi',
+      '```',
+      '~~~~',
+      '[[not a link]]',
+      '~~~~',
+      `Then see [[${STEM}]].`,
+    ].join('\n');
+
+    expect(parseBodyLinks(body)).toStrictEqual([
+      { raw: STEM, line: 8, target: STEM, isEmbed: false, reference: { form: 'stem', slug: 'jane-doe', ulid: ULID } },
+    ]);
+  });
+});

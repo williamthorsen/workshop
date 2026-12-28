@@ -76,13 +76,13 @@
       "title": "ULID",
       "description": "A ULID in canonical upper-case Crockford base32.",
       "type": "string",
-      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
     },
     "reference": {
       "title": "Reference",
       "description": "The target record's filename stem: <slug>--<ulid>, or the bare <ulid> for a record of a type without a slug.",
       "type": "string",
-      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*--)?[0-9A-HJKMNP-TV-Z]{26}$"
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*--)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
     },
     "timestamp": {
       "title": "Timestamp",
