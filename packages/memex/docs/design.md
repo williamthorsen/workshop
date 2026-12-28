@@ -1,6 +1,6 @@
 # memex: design
 
-Status: Version 1 of the format and the library is implemented, and of the CLI, `memex check`; the CLI's other commands and the web app are not. The open questions at the end are the ones on which a decision is still needed.
+Status: Version 1 of the format and the library is implemented, and of the CLI, `memex check` and `memex new`; the CLI's other commands and the web app are not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -456,7 +456,7 @@ interface Finding {
 ## CLI
 
 - `memex check [<path>...]` validates the stores at the paths together, by default the store that contains the working directory, prints each finding, and exits 1 when one is an error. `--staged` validates the git index rather than the working tree, which is what a pre-commit hook needs, and `--tree <rev>` validates a commit.
-- `memex new <record-type>` creates a record with a minted id and the common fields, and prints its path. `--dir <path>` names its folder, and `--slug <slug>` its slug. `--from <file>` reads the record's fields and body from a Markdown file with frontmatter, and `--from -` from stdin, so that an agent writes a complete record with one command.
+- `memex new <record-type>` creates a record through `createRecord` in the store that contains the working directory, and prints its path. The record type must be one that the store declares. `--from <file>` reads the record's fields and body from a Markdown file with frontmatter, and `--from -` from stdin, so that an agent writes a complete record with one command. `--title` and `--kind` set those fields, overriding the input's; `--dir <path>` names the record's folder under `records/`, and `--slug <slug>` its slug. A record that fails validation is not written: The command prints the findings on stderr and exits 1.
 - `memex get <id>` prints a record.
 - `memex list` prints the records, narrowed by `--record-type`, `--kind`, and `--tag`.
 - `memex referrers <id>` prints the records that reference the given one.
