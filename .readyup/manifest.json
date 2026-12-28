@@ -62,10 +62,10 @@
       ],
       "name": "demo",
       "path": "kits/demo.js",
-      "readyupVersion": "0.47.5",
+      "readyupVersion": "0.48.0",
       "source": "kits/demo.ts",
       "sourceHash": "0b7e1daf",
-      "targetHash": "8cb56a85"
+      "targetHash": "59da5181"
     },
     {
       "checklistChecks": [
@@ -90,10 +90,10 @@
       ],
       "name": "preflight",
       "path": "kits/preflight.js",
-      "readyupVersion": "0.47.5",
+      "readyupVersion": "0.48.0",
       "source": "kits/preflight.ts",
       "sourceHash": "7192fe2f",
-      "targetHash": "239966d5"
+      "targetHash": "0d6710a3"
     }
   ]
 }

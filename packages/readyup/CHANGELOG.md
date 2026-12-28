@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.48.0 — 2026-12-28
+
+### 🎉 Features
+
+- Add the memex record-store library (#1165)
+
+  Adds the first implementation of `@williamthorsen/memex`, which previously did not export anything, with `openStores` to load stores of linked records from a directory or from git, validation of every record against the JSON Schemas that the package ships, and writes that create, update, and supersede a record only when it is valid, and leaves out the CLI that the package's design describes.
+
+### 📦 Dependencies
+
+- Upgrade @vitest/eslint-plugin and split the bundled-kits fixture (#1160)
+
+  Upgrades `@vitest/eslint-plugin` to 1.6.29 and restructures a fixture in readyup's bundled-kits test, which the new release's `no-test-return-statement` rule wrongly reports as a test body that returns a value.
+
 ## 0.47.5 — 2026-12-25
 
 ### 🐛 Bug fixes

@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.1 — 2026-12-28
+
+### ♻️ Refactoring
+
+- Moves code out of `repo-commands.ts`, `rotateSecret.ts`, and `createOnePasswordStore.ts` into `git-adapters.ts`, `rotate-steps.ts`, `resolveCreatingSecret.ts`, and `apiCredentialItem.ts`, which lets `revoke` import its address resolver without depending on the rotate module and merges the credential replacement that `setSecret` and `restoreSecret` each performed into `replaceCredential`. (#1158)
+
+### 🧪 Tests
+
+- Splits the browser route of the revoke tests into `run.revoke.browser.unit.test.ts` and the store's metadata cases into `createOnePasswordStore.metadata.unit.test.ts`, with the fixtures that the split files share in `test-utils/createRevokeWorld.ts` and `test-utils/storeFixtures.ts`. (#1158)
+
 ## 0.4.0 — 2026-12-25
 
 ### 🎉 Features
