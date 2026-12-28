@@ -1,8 +1,10 @@
 import { createCli, runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { checkStores } from './checkStores.ts';
+import { getRecord } from './getRecord.ts';
 import { newRecord, type NewRecordSource } from './newRecord.ts';
-import { renderCheck } from './renderCheck.ts';
+import { renderCheck, type RenderedOutput } from './renderCheck.ts';
+import { renderGet } from './renderGet.ts';
 import { renderNew } from './renderNew.ts';
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
@@ -43,6 +45,18 @@ const NEW_EPILOG = `Examples:
   EOF
   memex new assertion --title 'A fact' --json | jq -r .path`;
 
+const GET_DESCRIPTION = `Print a record of the store that contains the working directory: its file exactly as stored. The record is
+named by its ULID or by its filename stem, <slug>--<ulid>, as a reference names it; the slug of a stem is ignored.
+
+--json prints the record as one JSON document: its id, its fields, its body, its path relative to the working
+directory, the id of its store, and its version, a hash of the file's content. An id that the store does not contain
+prints a message on stderr, and nothing on stdout, and fails the run.`;
+
+const GET_EPILOG = `Examples:
+  memex get 01JF8Z6Q4M9W1T3Y5B7C2D0E8G
+  memex get jane-doe--01JF8Z6Q4M9W1T3Y5B7C2D0E8G
+  memex get 01JF8Z6Q4M9W1T3Y5B7C2D0E8G --json | jq .fields`;
+
 const ROOT = defineGroup({
   summary: 'Check and write stores of linked records.',
   epilog: `Exit codes:
@@ -78,10 +92,20 @@ const ROOT = defineGroup({
           staged: flags.staged,
           tree: flags.tree,
         });
-        const output = renderCheck(result, { json: flags.json });
-        if (output.stderr !== '') stderr.write(output.stderr);
-        if (output.stdout !== '') stdout.write(output.stdout);
-        return output.exitCode;
+        return writeOutput(renderCheck(result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    get: defineCommand({
+      summary: 'Print a record',
+      description: GET_DESCRIPTION,
+      epilog: GET_EPILOG,
+      flags: {
+        json: { type: 'boolean', description: 'Print the record as JSON' },
+      },
+      operands: [{ name: 'id', description: "The record's ULID, or its filename stem <slug>--<ulid>" }],
+      run: async ({ context, flags, operands, stderr, stdout }) => {
+        const result = await getRecord({ cwd: context.cwd(), id: operands.id });
+        return writeOutput(renderGet(result, { json: flags.json }), { stderr, stdout });
       },
     }),
     new: defineCommand({
@@ -111,10 +135,7 @@ const ROOT = defineGroup({
           dir: flags.dir,
           slug: flags.slug,
         });
-        const output = renderNew(result, { json: flags.json });
-        if (output.stderr !== '') stderr.write(output.stderr);
-        if (output.stdout !== '') stdout.write(output.stdout);
-        return output.exitCode;
+        return writeOutput(renderNew(result, { json: flags.json }), { stderr, stdout });
       },
     }),
   },
@@ -156,6 +177,13 @@ async function readFromFlag(from: string | undefined, effects: RunEffects): Prom
   if (from === undefined) return undefined;
   if (from === '-') return { kind: 'stdin', text: await effects.readStdin() };
   return { kind: 'file', path: from };
+}
+
+/** Writes a command's rendered output to its streams and returns its exit code. */
+function writeOutput(output: RenderedOutput, streams: RunStreams): number {
+  if (output.stderr !== '') streams.stderr.write(output.stderr);
+  if (output.stdout !== '') streams.stdout.write(output.stdout);
+  return output.exitCode;
 }
 
 // endregion | Helpers
