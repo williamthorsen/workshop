@@ -29,6 +29,8 @@ export interface Finding {
   severity: 'error' | 'warning';
   /** The file that the finding concerns, relative to its store's root. */
   path: string;
+  /** The id of the store whose file the finding concerns; validation sets it, and a failed write omits it. */
+  storeId?: string;
   recordId?: string;
   field?: string;
   message: string;

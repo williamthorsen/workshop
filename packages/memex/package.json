@@ -21,7 +21,9 @@
   },
   "license": "ISC",
   "author": "William Thorsen <william@thorsen.dev> (https://github.com/williamthorsen)",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/esm/bin/memex.js"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -30,9 +32,13 @@
     },
     "./schemas/*": "./schemas/*"
   },
+  "bin": {
+    "memex": "bin/memex.js"
+  },
   "files": [
     ".meta/changelog.json",
     "CHANGELOG.md",
+    "bin",
     "dist",
     "schemas"
   ],
@@ -41,6 +47,8 @@
     "prepare": "nmr-compile"
   },
   "dependencies": {
+    "@williamthorsen/readout": "catalog:",
+    "@williamthorsen/toolbelt.cli": "catalog:",
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.packaging": "catalog:",
     "ajv": "catalog:",

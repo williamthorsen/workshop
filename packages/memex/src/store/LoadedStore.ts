@@ -24,20 +24,34 @@ import type { StoreSet } from './StoreSet.ts';
 /** A store read from a `FileSource` into a snapshot of its manifest, its schemas, and its records. */
 export class LoadedStore implements Store {
   readonly root: string;
+  readonly files: FileSource;
+  readonly manifest: StoreManifest;
+  readonly schemas: StoreSchemas;
+  readonly entries: readonly RecordEntry[];
+  /** The problems found while loading, which `validate` reports. */
+  readonly loadFindings: readonly Finding[];
+  /** Every file that the source lists, relative to the root. */
+  readonly listedFiles: ReadonlySet<string>;
+  readonly isWritable: boolean;
   private set: StoreSet | undefined;
 
   private constructor(
-    readonly files: FileSource,
-    readonly manifest: StoreManifest,
-    readonly schemas: StoreSchemas,
-    readonly entries: readonly RecordEntry[],
-    /** The problems found while loading, which `validate` reports. */
-    readonly loadFindings: readonly Finding[],
-    /** Every file that the source lists, relative to the root. */
-    readonly listedFiles: ReadonlySet<string>,
-    readonly isWritable: boolean,
+    files: FileSource,
+    manifest: StoreManifest,
+    schemas: StoreSchemas,
+    entries: readonly RecordEntry[],
+    loadFindings: readonly Finding[],
+    listedFiles: ReadonlySet<string>,
+    isWritable: boolean,
   ) {
     this.root = files.root;
+    this.files = files;
+    this.manifest = manifest;
+    this.schemas = schemas;
+    this.entries = entries;
+    this.loadFindings = loadFindings;
+    this.listedFiles = listedFiles;
+    this.isWritable = isWritable;
   }
 
   /** Reads a store from a source. Throws when the source does not contain a readable `store.yaml`. */

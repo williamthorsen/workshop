@@ -5,7 +5,7 @@ import type { FileSource } from '../../sources/file-source.ts';
 import { readDirectory } from '../../sources/readDirectory.ts';
 import { openStores } from '../../store/openStores.ts';
 import type { StoreSet } from '../../store/StoreSet.ts';
-import { IDS, renderManifest, renderRecord } from '../../validate/test-utils/store-files.ts';
+import { IDS, renderManifest, renderRecord } from '../../test-utils/store-files.ts';
 import { createRecord } from '../createRecord.ts';
 import { resolveBareSlugs } from '../resolveBareSlugs.ts';
 import { createDirectoryContext } from '../write-context.ts';

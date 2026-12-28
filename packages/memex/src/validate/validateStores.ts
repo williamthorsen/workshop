@@ -22,25 +22,7 @@ export async function validateStores(
   const resolve = createResolver(set.loaded);
   const findings: Finding[] = [];
   for (const store of targets) {
-    findings.push(...store.loadFindings);
-    const specVersion = store.manifest['spec-version'];
-    if (!SUPPORTED_SPEC_VERSIONS.includes(specVersion)) {
-      findings.push({
-        code: 'unsupported-spec-version',
-        severity: 'error',
-        path: MANIFEST_PATH,
-        field: 'spec-version',
-        message: `This package supports spec-version ${SUPPORTED_SPEC_VERSIONS.join(', ')}, not ${specVersion}.`,
-      });
-      continue;
-    }
-    findings.push(
-      ...checkRecords(store),
-      ...checkReferences(store, resolve),
-      ...checkFiles(store),
-      ...checkDuplicateSlugs(store),
-      ...checkDuplicateIdentifiers(store),
-    );
+    findings.push(...attributeTo(store, checkStore(store, resolve)));
     if (!acrossSet) findings.push(...checkDuplicateIds([store]));
   }
   if (acrossSet) findings.push(...checkDuplicateIds(set.loaded));
@@ -50,8 +32,6 @@ export async function validateStores(
   }
   return findings;
 }
-
-// region | Helpers
 
 /** Returns a resolver over every record of the given stores, keyed by id. */
 export function createResolver(stores: readonly LoadedStore[]): ResolveEntry {
@@ -64,6 +44,38 @@ export function createResolver(stores: readonly LoadedStore[]): ResolveEntry {
     }
   }
   return (ulid) => index.get(ulid);
+}
+
+// region | Helpers
+
+/** Returns copies of the given findings that name the store whose files they concern. */
+function attributeTo(store: LoadedStore, findings: readonly Finding[]): Finding[] {
+  return findings.map((finding) => ({ ...finding, storeId: store.manifest.id }));
+}
+
+/** Runs the core checks of one store, or reports only its spec version when this package does not support it. */
+function checkStore(store: LoadedStore, resolve: ResolveEntry): Finding[] {
+  const specVersion = store.manifest['spec-version'];
+  if (!SUPPORTED_SPEC_VERSIONS.includes(specVersion)) {
+    return [
+      ...store.loadFindings,
+      {
+        code: 'unsupported-spec-version',
+        severity: 'error',
+        path: MANIFEST_PATH,
+        field: 'spec-version',
+        message: `This package supports spec-version ${SUPPORTED_SPEC_VERSIONS.join(', ')}, not ${specVersion}.`,
+      },
+    ];
+  }
+  return [
+    ...store.loadFindings,
+    ...checkRecords(store),
+    ...checkReferences(store, resolve),
+    ...checkFiles(store),
+    ...checkDuplicateSlugs(store),
+    ...checkDuplicateIdentifiers(store),
+  ];
 }
 
 // endregion | Helpers
