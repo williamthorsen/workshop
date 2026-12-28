@@ -109,8 +109,9 @@ contains the working directory. Each repair is written in place, and every other
 Each repair prints on stdout as its file, its field or line, and the value before and after; a summary prints on
 stderr. A target in another store is left as it is, because only the store that contains the path is opened. A value
 that cannot be rewritten in place, such as one reached through a YAML alias, is reported as edit-not-in-place. A
-record is not written when the repair would add an error to it. --dry-run reports the same repairs and writes
-nothing. The run fails when a bare slug does not resolve to one record or a record is not written.`;
+record is not written when the repair would add an error to it, or when its file changed after memex fix read it,
+which is reported as conflict. --dry-run reports the same repairs and writes nothing. The run fails when a bare slug
+does not resolve to one record or a record is not written.`;
 
 const FIX_EPILOG = `Examples:
   memex fix

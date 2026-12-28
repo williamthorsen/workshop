@@ -5,7 +5,7 @@ import { type Document, isMap, isScalar, isSeq, type Node } from 'yaml';
 
 import type { Finding, MemexRecord } from '../model/types.ts';
 import { parseRecordFile } from '../records/parseRecordFile.ts';
-import type { RecordEntry } from '../store/store-files.ts';
+import { hashContent, type RecordEntry } from '../store/store-files.ts';
 import { checkCandidate } from './checkCandidate.ts';
 import type { FrontmatterEdit } from './rewriteBareSlugs.ts';
 import type { WriteContext } from './write-context.ts';
@@ -44,9 +44,9 @@ const SAFE_VALUE = /^[\w.-]+$/;
 
 /**
  * Edits a record in place by replacing the text of each edited value and body span in the file, so that every other
- * byte stays as it was. It reads the file again at write time. It refuses the edit when the edited record has an
- * error, by code and field, that the record did not have before, so that a record with an unrelated error can still
- * be edited.
+ * byte stays as it was. It reads the file again at write time and refuses the edit with a `conflict` finding when the
+ * file differs from the entry's `version`. It also refuses the edit when the edited record has an error, by code and
+ * field, that the record did not have before, so that a record with an unrelated error can still be edited.
  */
 export async function editRecord(
   context: WriteContext,
@@ -55,17 +55,15 @@ export async function editRecord(
 ): Promise<EditResult> {
   const file = existing.record.path;
   const current = await context.files.readFile(file);
-  const parsed = parseRecordFile(current);
-  if (!parsed.ok) {
-    const finding: Finding = {
-      path: file,
-      recordId: existing.record.id,
-      code: 'schema',
-      severity: 'error',
-      message: parsed.message,
-    };
-    return { ok: false, findings: [finding] };
+  const base = { path: file, recordId: existing.record.id };
+  // The edits' offsets locate text in the entry as it was read, so a file that has changed since cannot take them.
+  if (hashContent(current) !== existing.record.version) {
+    const message = 'The file has changed since it was read.';
+    return { ok: false, findings: [{ ...base, code: 'conflict', severity: 'error', message }] };
   }
+  const parsed = parseRecordFile(current);
+  if (!parsed.ok)
+    return { ok: false, findings: [{ ...base, code: 'schema', severity: 'error', message: parsed.message }] };
   // The frontmatter's source starts after the opening delimiter's line, and the body is the file's suffix.
   const frontmatterStart = current.indexOf('\n') + 1;
   const bodyStart = current.length - parsed.body.length;

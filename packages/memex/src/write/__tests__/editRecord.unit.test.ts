@@ -88,6 +88,18 @@ describe(editRecord, () => {
     expect(tree.read(EVENT)).toBe(EVENT_CONTENT);
   });
 
+  it('refuses with a conflict when the file changed after the store was read, and writes nothing', async () => {
+    using tree = createTempTree(storeFiles());
+    const changed = EVENT_CONTENT.replace('See ', 'Saw ');
+
+    const result = await edit(tree, { fields: [{ pointer: '/participants/0/entity', value: JANE }], body: [] }, () => {
+      tree.write(EVENT, changed);
+    });
+
+    expect(result).toMatchObject({ ok: false, findings: [{ code: 'conflict', severity: 'error', path: EVENT }] });
+    expect(tree.read(EVENT)).toBe(changed);
+  });
+
   it('writes a record whose errors the edit does not add to', async () => {
     using tree = createTempTree(storeFiles());
 
@@ -100,12 +112,13 @@ describe(editRecord, () => {
 
 // region | Helpers
 
-async function edit(tree: TempTree, edits: RecordEdits): ReturnType<typeof editRecord> {
+async function edit(tree: TempTree, edits: RecordEdits, afterOpen?: () => void): ReturnType<typeof editRecord> {
   const set = await openStores([tree.dir]);
   const [store] = set.loaded;
   if (!(store instanceof LoadedStore)) throw new TypeError('The store did not open.');
   const entry = store.entries.find((candidate) => candidate.record.path === EVENT);
   if (entry === undefined) throw new Error('The event did not load.');
+  afterOpen?.();
   return editRecord(createSnapshotContext(store, set.loaded), entry, edits);
 }
 
