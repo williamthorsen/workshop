@@ -586,6 +586,12 @@ importers:
 
   packages/memex:
     dependencies:
+      '@williamthorsen/readout':
+        specifier: 'catalog:'
+        version: 0.2.0
+      '@williamthorsen/toolbelt.cli':
+        specifier: 'catalog:'
+        version: 0.14.2
       '@williamthorsen/toolbelt.errors':
         specifier: 'catalog:'
         version: 0.12.1

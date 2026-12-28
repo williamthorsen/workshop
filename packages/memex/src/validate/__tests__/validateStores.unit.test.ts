@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Finding } from '../../model/types.ts';
 import { getCoreSchemaId } from '../../schemas/coreSchemas.ts';
 import { openStores } from '../../store/openStores.ts';
-import { IDS, renderManifest, renderRecord } from '../test-utils/store-files.ts';
+import { IDS, renderManifest, renderRecord } from '../../test-utils/store-files.ts';
 
 const FIXTURES = path.join(import.meta.dirname, '..', '..', 'store', '__tests__', 'fixtures');
 
