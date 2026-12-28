@@ -26,7 +26,7 @@ describe(parseBodyLinks, () => {
 
   it('returns a link by title without a reference, so that validation reports it', () => {
     expect(parseBodyLinks('See [[Jane Doe]].')).toStrictEqual([
-      { raw: 'Jane Doe', line: 1, target: 'Jane Doe', isEmbed: false },
+      { raw: 'Jane Doe', line: 1, start: 4, end: 16, target: 'Jane Doe', isEmbed: false },
     ]);
   });
 
@@ -42,8 +42,17 @@ describe(parseBodyLinks, () => {
       `Then see [[${STEM}]].`,
     ].join('\n');
 
-    expect(parseBodyLinks(body)).toStrictEqual([
-      { raw: STEM, line: 8, target: STEM, isEmbed: false, reference: { form: 'stem', slug: 'jane-doe', ulid: ULID } },
-    ]);
+    const [link] = parseBodyLinks(body);
+
+    expect(link).toMatchObject({ raw: STEM, line: 8, target: STEM, reference: { form: 'stem', slug: 'jane-doe' } });
+    expect(body.slice(link?.start, link?.end)).toBe(`[[${STEM}]]`);
+  });
+
+  it('reports offsets that slice each link out of the body, an embed from its `!`', () => {
+    const body = `First line.\r\nSee [[${STEM}|Jane]] and ![[${STEM}#Bio]].`;
+
+    const slices = parseBodyLinks(body).map((link) => body.slice(link.start, link.end));
+
+    expect(slices).toStrictEqual([`[[${STEM}|Jane]]`, `![[${STEM}#Bio]]`]);
   });
 });

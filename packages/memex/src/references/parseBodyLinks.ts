@@ -6,6 +6,10 @@ export interface BodyLink {
   readonly raw: string;
   /** The 1-based line on which the link starts. */
   readonly line: number;
+  /** The offset in the body of the link's first character, the `[` of `[[` or the `!` of an embed. */
+  readonly start: number;
+  /** The offset in the body just past the link's closing `]]`. */
+  readonly end: number;
   /** The text before any `#` and `|`. */
   readonly target: string;
   readonly heading?: string;
@@ -25,7 +29,10 @@ const LINK_PATTERN = /(!?)\[\[([^[\]\n]+)\]\]/g;
 export function parseBodyLinks(body: string): BodyLink[] {
   const links: BodyLink[] = [];
   let openFence: string | undefined;
+  let lineStart = 0;
   for (const [index, line] of body.split('\n').entries()) {
+    const offset = lineStart;
+    lineStart += line.length + 1;
     const fence = FENCE_PATTERN.exec(line)?.[1];
     if (openFence !== undefined) {
       if (fence !== undefined && fence[0] === openFence[0] && fence.length >= openFence.length) openFence = undefined;
@@ -36,7 +43,9 @@ export function parseBodyLinks(body: string): BodyLink[] {
       continue;
     }
     for (const match of maskCodeSpans(line).matchAll(LINK_PATTERN)) {
-      const link = readLink(match[2] ?? '', match[1] === '!', index + 1);
+      const start = offset + match.index;
+      const span = { line: index + 1, start, end: start + match[0].length };
+      const link = readLink(match[2] ?? '', match[1] === '!', span);
       if (link !== undefined) links.push(link);
     }
   }
@@ -49,7 +58,11 @@ function maskCodeSpans(line: string): string {
   return line.replaceAll(/(`+)(.+?)\1(?!`)/g, (span) => ' '.repeat(span.length));
 }
 
-function readLink(raw: string, isEmbed: boolean, line: number): BodyLink | undefined {
+function readLink(
+  raw: string,
+  isEmbed: boolean,
+  span: { line: number; start: number; end: number },
+): BodyLink | undefined {
   const labelSeparator = raw.indexOf('|');
   const destination = labelSeparator === -1 ? raw : raw.slice(0, labelSeparator);
   const label = labelSeparator === -1 ? undefined : raw.slice(labelSeparator + 1);
@@ -61,7 +74,7 @@ function readLink(raw: string, isEmbed: boolean, line: number): BodyLink | undef
   if (isEmbed && reference === undefined) return undefined;
   return {
     raw,
-    line,
+    ...span,
     target,
     isEmbed,
     ...(heading !== undefined && { heading }),

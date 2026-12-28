@@ -5,6 +5,7 @@ export const IDS = {
   a: '01JH0000000000000000000001',
   b: '01JH0000000000000000000002',
   c: '01JH0000000000000000000003',
+  d: '01JH0000000000000000000004',
 } as const;
 
 /** Renders a `store.yaml` with valid defaults that the given members replace. */

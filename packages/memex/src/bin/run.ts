@@ -1,9 +1,15 @@
 import { createCli, runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
 import { checkStores } from './checkStores.ts';
+import { fixStore } from './fixStore.ts';
+import { getRecord } from './getRecord.ts';
 import { newRecord, type NewRecordSource } from './newRecord.ts';
-import { renderCheck } from './renderCheck.ts';
+import { findRecords, listRecords, listReferrers } from './queryRecords.ts';
+import { renderCheck, type RenderedOutput } from './renderCheck.ts';
+import { renderFix } from './renderFix.ts';
+import { renderGet } from './renderGet.ts';
 import { renderNew } from './renderNew.ts';
+import { renderRecords } from './renderRecords.ts';
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
@@ -43,11 +49,82 @@ const NEW_EPILOG = `Examples:
   EOF
   memex new assertion --title 'A fact' --json | jq -r .path`;
 
+const GET_DESCRIPTION = `Print a record of the store that contains the working directory: its file exactly as stored. The record is
+named by its ULID or by its filename stem, <slug>--<ulid>, as a reference names it; the slug of a stem is ignored.
+
+--json prints the record as one JSON document: its id, its fields, its body, its path relative to the working
+directory, the id of its store, and its version, a hash of the file's content. An id that the store does not contain
+prints a message on stderr, and nothing on stdout, and fails the run.`;
+
+const GET_EPILOG = `Examples:
+  memex get 01JF8Z6Q4M9W1T3Y5B7C2D0E8G
+  memex get jane-doe--01JF8Z6Q4M9W1T3Y5B7C2D0E8G
+  memex get 01JF8Z6Q4M9W1T3Y5B7C2D0E8G --json | jq .fields`;
+
+const LISTING_OUTPUT = `Each record prints on a line of its own, ordered by path: its file, relative to the working directory, then a
+tab, then its title. --json prints {"records": [...]}, each with its id, path, store id, and fields, without its
+body, which memex get prints. An empty result prints nothing and succeeds.`;
+
+const LIST_DESCRIPTION = `List the records of the store that contains the working directory, narrowed by record type, by kind, and by
+tag. A record matches when it has every tag that --tag names.
+
+${LISTING_OUTPUT}`;
+
+const LIST_EPILOG = `Examples:
+  memex list
+  memex list --record-type entity --kind person
+  memex list --tag tax --tag 2026
+  memex list --record-type event --json | jq -r '.records[].id'`;
+
+const REFERRERS_DESCRIPTION = `List the records of the store that contains the working directory that reference the given one, in a
+frontmatter field or in a body link. The record is named by its ULID or by its filename stem, <slug>--<ulid>. An id
+that the store does not contain fails the run, so that a mistyped id does not read as a record without referrers.
+
+${LISTING_OUTPUT}`;
+
+const REFERRERS_EPILOG = `Examples:
+  memex referrers 01JF8Z6Q4M9W1T3Y5B7C2D0E8G
+  memex referrers jane-doe--01JF8Z6Q4M9W1T3Y5B7C2D0E8G --json`;
+
+const FIND_DESCRIPTION = `Find records of the store that contains the working directory by a key that another system gives them: the
+entities with an identifier, given --scheme and --value, or the records with an external ref, given --system and
+--ref. Pass exactly one of the two pairs.
+
+${LISTING_OUTPUT}`;
+
+const FIND_EPILOG = `Examples:
+  memex find --scheme email-domain --value example.com
+  memex find --system registry --ref AR-2026-004417
+  memex find --system jira --ref MAC-42 --json`;
+
+const FIX_DESCRIPTION = `Repair the references of the records at or under the given path, by default every record of the store that
+contains the working directory. Each repair is written in place, and every other byte of the file stays as it was:
+
+  - A frontmatter reference given as a bare slug is resolved to <slug>--<ulid>, as memex new resolves it.
+  - A reference or a body link whose slug differs from its target's filename, or that is a bare ULID of a record
+    with a slug, is rewritten with the target's slug.
+  - A body link without a label gets its target's title as one. An embed is left without one, and so is a link
+    whose target's title contains a bracket or a line break, which is reported as label-not-written.
+
+Each repair prints on stdout as its file, its field or line, and the value before and after; a summary prints on
+stderr. A target in another store is left as it is, because only the store that contains the path is opened. A value
+that cannot be rewritten in place, such as one reached through a YAML alias, is reported as edit-not-in-place. A
+record is not written when the repair would add an error to it, or when its file changed after memex fix read it,
+which is reported as conflict. --dry-run reports the same repairs and writes nothing. The run fails when a bare slug
+does not resolve to one record or a record is not written.`;
+
+const FIX_EPILOG = `Examples:
+  memex fix
+  memex fix --dry-run
+  memex fix records/accounts/example-co
+  memex fix --json | jq '.repairs | length'`;
+
 const ROOT = defineGroup({
-  summary: 'Check and write stores of linked records.',
+  summary: 'Check, read, write, and repair stores of linked records.',
   epilog: `Exit codes:
   0  No finding is an error, or help or version was printed
-  1  A finding is an error, a record was not written, a store cannot be read, or memex hit an internal error
+  1  A finding is an error, a record was not written, a record that a command names is not in the store, a store
+     cannot be read, or memex hit an internal error
   2  Usage error, such as a directory that does not contain store.yaml`,
   commands: {
     check: defineCommand({
@@ -78,10 +155,77 @@ const ROOT = defineGroup({
           staged: flags.staged,
           tree: flags.tree,
         });
-        const output = renderCheck(result, { json: flags.json });
-        if (output.stderr !== '') stderr.write(output.stderr);
-        if (output.stdout !== '') stdout.write(output.stdout);
-        return output.exitCode;
+        return writeOutput(renderCheck(result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    find: defineCommand({
+      summary: 'Find records by an identifier or an external ref',
+      description: FIND_DESCRIPTION,
+      epilog: FIND_EPILOG,
+      flags: {
+        json: { type: 'boolean', description: 'Print the records as JSON' },
+        ref: { type: 'string', description: "The external ref's ref, with --system" },
+        scheme: { type: 'string', description: "The identifier's scheme, with --value" },
+        system: { type: 'string', description: "The external ref's system, with --ref" },
+        value: { type: 'string', description: "The identifier's value, with --scheme" },
+      },
+      run: async ({ context, flags, stderr, stdout }) => {
+        const { scheme, value, system, ref } = flags;
+        const result = await findRecords({ cwd: context.cwd(), scheme, value, system, ref });
+        return writeOutput(renderRecords('find', result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    fix: defineCommand({
+      summary: "Repair records' references and links",
+      description: FIX_DESCRIPTION,
+      epilog: FIX_EPILOG,
+      flags: {
+        dryRun: { type: 'boolean', short: 'n', description: 'Report the repairs without writing them' },
+        json: { type: 'boolean', description: 'Print the repairs and the findings as JSON' },
+      },
+      operands: [
+        {
+          name: 'path',
+          description: 'A record file or a folder of a store (default: the store that contains the working directory)',
+          optional: true,
+        },
+      ],
+      run: async ({ context, flags, operands, stderr, stdout }) => {
+        const result = await fixStore({ cwd: context.cwd(), path: operands.path, dryRun: flags.dryRun });
+        return writeOutput(renderFix(result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    get: defineCommand({
+      summary: 'Print a record',
+      description: GET_DESCRIPTION,
+      epilog: GET_EPILOG,
+      flags: {
+        json: { type: 'boolean', description: 'Print the record as JSON' },
+      },
+      operands: [{ name: 'id', description: "The record's ULID, or its filename stem <slug>--<ulid>" }],
+      run: async ({ context, flags, operands, stderr, stdout }) => {
+        const result = await getRecord({ cwd: context.cwd(), id: operands.id });
+        return writeOutput(renderGet(result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    list: defineCommand({
+      summary: 'List records',
+      description: LIST_DESCRIPTION,
+      epilog: LIST_EPILOG,
+      flags: {
+        json: { type: 'boolean', description: 'Print the records as JSON' },
+        kind: { type: 'string', description: 'Only records of this kind' },
+        recordType: { type: 'string', description: 'Only records of this type', valueHint: 'type' },
+        tag: { type: 'string', description: 'Only records with this tag', multiple: true },
+      },
+      run: async ({ context, flags, stderr, stdout }) => {
+        const query = {
+          ...(flags.recordType !== undefined && { recordType: flags.recordType }),
+          ...(flags.kind !== undefined && { kind: flags.kind }),
+          ...(flags.tag.length > 0 && { tags: flags.tag }),
+        };
+        const result = await listRecords({ cwd: context.cwd(), query });
+        return writeOutput(renderRecords('list', result, { json: flags.json }), { stderr, stdout });
       },
     }),
     new: defineCommand({
@@ -111,10 +255,20 @@ const ROOT = defineGroup({
           dir: flags.dir,
           slug: flags.slug,
         });
-        const output = renderNew(result, { json: flags.json });
-        if (output.stderr !== '') stderr.write(output.stderr);
-        if (output.stdout !== '') stdout.write(output.stdout);
-        return output.exitCode;
+        return writeOutput(renderNew(result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    referrers: defineCommand({
+      summary: 'List the records that reference a record',
+      description: REFERRERS_DESCRIPTION,
+      epilog: REFERRERS_EPILOG,
+      flags: {
+        json: { type: 'boolean', description: 'Print the records as JSON' },
+      },
+      operands: [{ name: 'id', description: "The record's ULID, or its filename stem <slug>--<ulid>" }],
+      run: async ({ context, flags, operands, stderr, stdout }) => {
+        const result = await listReferrers({ cwd: context.cwd(), id: operands.id });
+        return writeOutput(renderRecords('referrers', result, { json: flags.json }), { stderr, stdout });
       },
     }),
   },
@@ -156,6 +310,13 @@ async function readFromFlag(from: string | undefined, effects: RunEffects): Prom
   if (from === undefined) return undefined;
   if (from === '-') return { kind: 'stdin', text: await effects.readStdin() };
   return { kind: 'file', path: from };
+}
+
+/** Writes a command's rendered output to its streams and returns its exit code. */
+function writeOutput(output: RenderedOutput, streams: RunStreams): number {
+  if (output.stderr !== '') streams.stderr.write(output.stderr);
+  if (output.stdout !== '') streams.stdout.write(output.stdout);
+  return output.exitCode;
 }
 
 // endregion | Helpers

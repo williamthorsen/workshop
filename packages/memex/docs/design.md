@@ -1,6 +1,6 @@
 # memex: design
 
-Status: Version 1 of the format and the library is implemented, and of the CLI, `memex check` and `memex new`; the CLI's other commands and the web app are not. The open questions at the end are the ones on which a decision is still needed.
+Status: Version 1 of the format, the library, and the CLI is implemented; the web app is not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -457,11 +457,12 @@ interface Finding {
 
 - `memex check [<path>...]` validates the stores at the paths together, by default the store that contains the working directory, prints each finding, and exits 1 when one is an error. `--staged` validates the git index rather than the working tree, which is what a pre-commit hook needs, and `--tree <rev>` validates a commit.
 - `memex new <record-type>` creates a record through `createRecord` in the store that contains the working directory, and prints its path. The record type must be one that the store declares. `--from <file>` reads the record's fields and body from a Markdown file with frontmatter, and `--from -` from stdin, so that an agent writes a complete record with one command. `--title` and `--kind` set those fields, overriding the input's; `--dir <path>` names the record's folder under `records/`, and `--slug <slug>` its slug. A record that fails validation is not written: The command prints the findings on stderr and exits 1.
-- `memex get <id>` prints a record.
-- `memex list` prints the records, narrowed by `--record-type`, `--kind`, and `--tag`.
-- `memex referrers <id>` prints the records that reference the given one.
-- `memex find` prints the entities with an identifier, given `--scheme <scheme> --value <value>`, or the records with an external ref, given `--system <system> --ref <ref>`.
-- `memex fix [<path>]` resolves each bare slug, rewrites each reference whose label is missing or stale, and writes the target's title as the label of each body link that lacks one.
+- `memex get <id>` prints a record of the store that contains the working directory: its file exactly as stored, or under `--json` its `MemexRecord`, with `path` relative to the working directory. `<id>` is the record's ULID or its stem, `<slug>--<ulid>`, whose slug is ignored; a bare slug is a usage error, because several records may share it. An id that the store does not contain fails the run with a message on stderr and nothing on stdout.
+- `memex list` prints the records of the store that contains the working directory, narrowed by `--record-type`, `--kind`, and `--tag`, which repeats; a record matches when it has every tag given.
+- `memex referrers <id>` prints the records that reference the given one, which `<id>` names as `memex get` takes it. An id that the store does not contain fails the run, so that a mistyped id does not read as a record without referrers.
+- `memex find` prints the entities with an identifier, given `--scheme <scheme> --value <value>`, or the records with an external ref, given `--system <system> --ref <ref>`. Exactly one complete pair is a valid invocation, and anything else is a usage error.
+- `list`, `referrers`, and `find` print one line per record, ordered by path: its file, relative to the working directory, a tab, and its title. Under `--json`, they print `{"records": [...]}`, each record with its `id`, `path`, `storeId`, and `fields` but without its body, which `get` prints. An empty result prints nothing and succeeds.
+- `memex fix [<path>]` repairs the references of the records at or under `<path>`, a record file or a folder, by default every record of the store that contains the working directory. It resolves each frontmatter bare slug as `create` does, rewrites each reference and body link whose slug differs from the target's filename or that is a bare ULID of a record with a slug, and writes the target's `title` as the label of each body link that lacks one, except an embed's. It opens only the store that contains the path, so a target in another store is left as it is. It replaces the text of each repaired value and link in the file, so every other byte stays as it was, and it does not write a record to which the repair would add an error, by code and field, or whose file changed after `fix` read it, which it reports as a `conflict`. It reports a link whose target's title contains a bracket or a line break, which would break the link as a label, as `label-not-written`, and a value that is not a plain or quoted scalar of the file, such as one reached through a YAML alias, as `edit-not-in-place`; both are warnings, and neither is a core finding code. It prints each repair on stdout, and `--json` prints `{"repairs": [...], "findings": [...], "written": <boolean>}`. `-n` or `--dry-run` reports the same repairs and writes nothing. The run fails when a bare slug does not resolve to one record or a record is not written.
 
 Every command offers `--json`. An agent in a store without a `package.json` reads and writes the store through these commands alone.
 
