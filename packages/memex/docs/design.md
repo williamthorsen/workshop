@@ -1,6 +1,6 @@
 # memex: design
 
-Status: draft for review, revised three times after a prospective consumer's reviews. Comments are welcome on any section; the open questions at the end are the ones on which a decision is still needed.
+Status: draft for review, revised after the reviews of three prospective consumers: a records store and two knowledge stores. Comments are welcome on any section; the open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -40,10 +40,12 @@ files/                # attachments, such as signed PDFs
 ```
 
 - A store is a directory, normally a git repository, that contains only data and configuration. It does not need a `package.json`.
-- A record's path is `records/**/<slug>--<ulid>.md`. The folders under `records/` are free, for the store's own organization: A store can group its records by type, by year, or by the account to which they belong.
+- A record's path is `records/**/<slug>--<ulid>.md`, or `records/**/<ulid>.md` for a type that `store.yaml` declares without a slug. The folders under `records/` are free, for the store's own organization: A store can group its records by type, by year, or by the account to which they belong.
 - The path never identifies a record or states its type; the `id` and the `record-type` field do. The ULID in the filename duplicates the `id` so that a person or `grep` can find a record without parsing every file, and `check` reports a filename whose ULID differs from its `id`.
-- Under `records/`, every file is a record or matches a `sidecars` pattern in `store.yaml`, whatever its extension. `check` reports any other file, so that a record with a mistyped name, or a file in an unexpected place, is not skipped silently. In the working tree, `check` skips a file or a folder whose name starts with a dot, such as `.DS_Store`; it reports one that is in the index or in a commit.
-- A slug consists of lowercase letters and digits in groups joined by single hyphens, such as `2026-03-14-annual-filing`. It never contains `--`, which separates it from the ULID. `create` derives the slug from the title unless the caller names one. `check` warns when two records of one type and kind in a store have the same slug, and `create` returns the same warning, because a bare slug that matches both cannot be resolved.
+- Under `records/`, every file is a record or matches a `sidecars` pattern in `store.yaml`, whatever its extension. `check` reports any other file, so that a record with a mistyped name, or a file in an unexpected place, is not skipped silently. In the working tree, `check` skips a file that git ignores and a file or a folder whose name starts with a dot, such as `.DS_Store`; it reports one that is in the index or in a commit.
+- A slug consists of lowercase ASCII letters and digits in groups joined by single hyphens, such as `2026-03-14-annual-filing`. It never contains `--`, which separates it from the ULID, and it is at most 60 characters long.
+- `create` derives the slug from the title unless the caller names one: It decomposes the title (Unicode NFKD), removes the combining marks, lowercases the result, replaces each run of other characters with one hyphen, trims the hyphens at both ends, and cuts the result at the last hyphen within 60 characters. A migration uses the same rule.
+- The slug is a label that is fixed when the record is created. A slug that differs from the title is not a finding. `check` warns when two records of one type and kind in a store have the same slug, because a bare slug that matches both cannot be resolved.
 
 ### `store.yaml`
 
@@ -69,25 +71,29 @@ record-types:
   assertion: {}
   observation:
     schema: schemas/observation.schema.json
+    slug: false
 ```
 
-| Field          | Type            | Required | Meaning                                                                  |
-| -------------- | --------------- | -------- | ------------------------------------------------------------------------ |
-| `spec-version` | integer         | yes      | The version of this format to which the store conforms                   |
-| `id`           | string          | yes      | The store's name, unique among the stores that a caller opens together   |
-| `title`        | string          | yes      | A human-readable name                                                    |
-| `scope`        | string          | yes      | What belongs in the store, in one sentence                               |
-| `visibility`   | string          | yes      | `private`, `shared`, or `public`: how widely the store is shared         |
-| `sidecars`     | list of strings | no       | Glob patterns, relative to `records/`, of the files that are not records |
-| `record-types` | map             | yes      | Each record type that the store uses, with the settings below            |
+| Field          | Type            | Required | Meaning                                                                                              |
+| -------------- | --------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `spec-version` | integer         | yes      | The version of this format to which the store conforms                                               |
+| `id`           | string          | yes      | The store's name, unique among the stores that a caller opens together                               |
+| `title`        | string          | yes      | A human-readable name                                                                                |
+| `scope`        | string          | yes      | What belongs in the store, in one sentence                                                           |
+| `visibility`   | string          | yes      | `private`, `shared`, or `public`: how widely the store is shared                                     |
+| `sidecars`     | list of strings | no       | Glob patterns, relative to `records/`, of the files that are not records. A pattern may contain `**` |
+| `record-types` | map             | yes      | Each record type that the store uses, with the settings below                                        |
 
 Each entry of `record-types` takes these settings, all optional for a core type:
 
-| Setting     | Type | Meaning                                                                                                                                                                                                                                                |
-| ----------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `schema`    | path | A JSON Schema, relative to the store root. For a store-local type, it is required and defines the type. For a core type, it is an overlay that constrains the type, as "Schemas" states                                                                |
-| `directory` | path | The folder under `records/` into which `create` writes a record of the type when the caller does not name one. Default: the type's name                                                                                                                |
-| `kinds`     | map  | The kinds of the type that the store declares, each with an optional `schema` and `directory` of its own, which take the place of the type's `directory` and add to its `schema`. When a type declares `kinds`, a record of any other kind is an error |
+| Setting     | Type    | Meaning                                                                                                                                                                                                                                                |
+| ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schema`    | path    | A JSON Schema, relative to the store root. For a store-local type, it is required and defines the type. For a core type, it is an overlay that constrains the type, as "Schemas" states                                                                |
+| `directory` | path    | The folder under `records/` into which `create` writes a record of the type when the caller does not name one. Default: the type's name                                                                                                                |
+| `kinds`     | map     | The kinds of the type that the store declares, each with an optional `schema` and `directory` of its own, which take the place of the type's `directory` and add to its `schema`. When a type declares `kinds`, a record of any other kind is an error |
+| `slug`      | boolean | Whether a record of the type has a slug in its filename. Default: `true`. With `false`, the file is `<ulid>.md` and a reference to it is the bare ULID, which suits a log of records that other records rarely reference                               |
+
+`store.yaml` is closed: `check` reports a key that the format does not define, which catches a mistyped one. The configuration of a tool that works on the store stays in files of the tool's own.
 
 ### Record file
 
@@ -124,25 +130,25 @@ Every record may contain these, whatever its type.
 | `id`            | ULID                                  | yes      | The record's identity, permanent across moves and renames |
 | `record-type`   | string                                | yes      | One of the types that `store.yaml` declares               |
 | `title`         | string                                | yes      | A one-line description                                    |
-| `created-at`    | UTC timestamp                         | yes      | When the record was written, `YYYY-MM-DDTHH:MM:SSZ`       |
+| `created-at`    | UTC timestamp or calendar date        | yes      | When the record was written                               |
 | `tags`          | list of strings                       | no       | Free-form tags                                            |
 | `supersedes`    | reference                             | no       | The record that this one replaces                         |
 | `sources`       | list of sources                       | no       | The evidence for what the record states                   |
 | `external-refs` | list of `{system, kind?, ref?, url?}` | no       | The same thing as another system holds it                 |
 
-- A source is either a reference to a record, normally a `document`, or `{kind, ref?, url?}`, which names material outside every store, such as a web page, an email thread, or a chat message.
+- A source is either a reference to a record, normally a `document`, or `{kind?, ref?, url?}` with at least one member, which names material outside every store, such as a web page, an email thread, or a chat message.
 - An external ref states correspondence, not evidence: the entry in the books for a payment, the ticket that tracks an event, or the wiki page that describes an entity. It needs a `ref` or a `url`. Its `kind` states what the item is to the record, which tells apart several items of one system, such as three wiki pages with different purposes.
 - `created-at` is the authority for when a record was written. The timestamp inside the ULID is when the id was minted, which differs for an imported record, and memex never reads it as data.
-- The format does not have an `updated` field: Git records every change to a record.
+- The format does not have an `updated` field. Git records each change to a record's file, which is not the same fact as the last change to what the record states: A move, a formatter run, and a migration also change the file. A store whose tooling maintains the second fact adds a field for it, such as `updated-at`, through its overlay.
 
-Field names are kebab-case. `kind` is the subtype within a record type; the format does not use any field named `type`. A store may add fields to any type: The core schemas allow additional properties, and a store's overlay can declare and close them.
+Field names are kebab-case. `kind` is the subtype within a record type; the format does not use any field named `type`, and a store may add one. A store may add fields to any type: The core schemas allow additional properties, and a store's overlay can declare and close them.
 
 ### References
 
 A reference is the target's filename stem, `<slug>--<ulid>`, in a frontmatter field or as `[[<slug>--<ulid>]]` or `[[<slug>--<ulid>|<label>]]` in a body.
 
 - The ULID alone identifies the target. The slug is a label, which lets a person review a reference in a diff and lets `check` catch a reference whose ULID was copied from the wrong record.
-- `check` warns when a reference's slug differs from the slug of the target's filename, or when a reference is a bare ULID. `memex fix` rewrites both. The finding is a warning, not an error, because renaming a record in one store cannot rewrite the references to it in another.
+- `check` warns when a reference's slug differs from the slug of the target's filename, or when a reference to a record that has a slug is a bare ULID. `memex fix` rewrites both. The finding is a warning, not an error, because renaming a record in one store cannot rewrite the references to it in another.
 - A reference may point into another store: The library resolves it across the stores that the caller opens. Finding those stores, for example through a registry, is the caller's job, not the format's.
 - A reference never points from a store into a less widely shared one, such as from a `public` store into a `private` one, because the reference would reveal the target's id and slug. `check` reports such a reference.
 - A writer may state a frontmatter reference as a bare slug, such as `entity: jane-doe`. The bare slug is an input form only: `create`, `memex new`, and `memex fix` resolve it with one function and write `<slug>--<ulid>`, and `check` reports a bare slug as an error, so a committed reference always contains the ULID.
@@ -163,11 +169,24 @@ A schema declares that a field is a reference, and what its target must be, with
 
 Both members of `x-memex-ref` are optional. The core schemas annotate their own reference fields in the same way. `check` reports a reference whose target has another type or kind, and `referrers()` reads the annotated fields and the body links. A rule that relates two records beyond the target's type and kind, such as "a use case of the same account", is a store check rather than a schema rule.
 
+In a field that takes a reference or another value, such as `sources`, a string in the form of a reference is one, and the schema puts `x-memex-ref` on that branch of its `oneOf`.
+
 A relation is stored on one side only, and the library derives the other: `supersedes` is stored on the newer record, and the older record's successor is computed. The same holds for an entity's `relations`.
+
+### Body links
+
+A body link is `[[<target>]]`, `[[<target>|<label>]]`, `[[<target>#<heading>]]`, or `[[<target>#<heading>|<label>]]`, where `<target>` is a reference.
+
+- The parser skips fenced code and code spans, so a shell test such as `[[ -z "$x" ]]` in an example is not a link.
+- Any other text in double brackets that is not a reference, such as a link by title, is an `unresolved-reference` error, so that a link in another tool's form does not pass silently.
+- `check` resolves the target record of a heading link and does not verify the heading.
+- An embed, `![[<target>]]`, is a body link when its target is a reference. memex does not read any other embed, such as the name of an image.
+- A label is free text, and `check` does not compare it with anything. `memex fix` writes the target's `title` as the label of a link that lacks one, and it leaves an existing label unchanged.
+- A body link contains the slug as well as the ULID, although the label already serves the reader, because a note tool resolves a link by the name of the target's file.
 
 ### Dates
 
-- `created-at` is a UTC timestamp, because it records when a file was written.
+- `created-at` and `verified-at` are UTC timestamps, `YYYY-MM-DDTHH:MM:SSZ`, because they record when something was done to a file. Each also accepts a calendar date, for a record whose time of day is not known: A converter does not invent one.
 - `date`, and the `from` and `to` of a relation, are calendar dates, `YYYY-MM-DD`, because a legal or business date is a day in a place, not an instant.
 
 ## Core record types
@@ -213,10 +232,10 @@ A document without a `file` records a document held elsewhere, such as a paper o
 
 A piece of knowledge.
 
-| Field         | Type          | Required | Meaning                                                 |
-| ------------- | ------------- | -------- | ------------------------------------------------------- |
-| `applies-to`  | string        | no       | The context in which the assertion holds                |
-| `verified-at` | UTC timestamp | no       | When the assertion was last checked against its sources |
+| Field         | Type                           | Required | Meaning                                                 |
+| ------------- | ------------------------------ | -------- | ------------------------------------------------------- |
+| `applies-to`  | list of strings                | no       | The contexts in which the assertion holds               |
+| `verified-at` | UTC timestamp or calendar date | no       | When the assertion was last checked against its sources |
 
 ### Store-local types
 
@@ -235,9 +254,11 @@ A store constrains a core type with an overlay, the `schema` of the type's entry
 
 The schemas also describe each field for a person, because a web app renders a record's view and its form from them. Each property of a core schema has a `title` and a `description`, uses a standard `format` where one exists (`date`, `date-time`, `uri`), and keeps its `x-memex-ref`, from which an app builds a link or a record picker. JSON Schema does not order an object's properties, so a schema states the display order of its fields with the `x-memex-order` keyword, a list of field names. Without the keyword, an app shows the common fields, then the core type's, then the store's, each group in the order of its schema file. An overlay should follow the same conventions.
 
+A schema that several stores share, such as the `observation` type of the agent knowledge stores, is copied into each store, so that a store describes itself to any reader, a hosted app included. The copy keeps the `$id` and the version of its origin, and the tooling that owns the schema reports a copy that differs from it.
+
 ## Rules
 
-- **Each fact is stored once.** A value that can be derived from other records or from git, such as a balance, a register, the inverse of a relation, or the time of a record's last change, is not stored.
+- **Each fact is stored once.** A value that can be derived from other records, such as a balance, a register, or the inverse of a relation, is not stored.
 - **Identity is the ULID.** A record can move between folders or stores without breaking any reference to it.
 - **Records are edited in place.** Git keeps the history. The format never forbids an edit: A defect in a record is corrected in that record. A record that replaces another, rather than correcting it, is a new record that `supersedes` the old one.
 - **The books stay authoritative for money.** An `external-refs` entry points to them.
@@ -323,7 +344,7 @@ interface UpdateOptions {
 }
 
 interface NewRecord {
-  /** The frontmatter, without `id` and `created-at`. */
+  /** The frontmatter. `create` mints `id` and sets `created-at` when the input lacks them; an import supplies both. */
   fields: Record<string, unknown>;
   body?: string;
   /** The folder under `records/`, by default the type's `directory`. */
@@ -356,13 +377,15 @@ interface Finding {
 }
 ```
 
-- `create` and `supersede` mint the id, set `created-at`, resolve each bare slug, validate the record, and write the file into the record's directory. A write that fails validation returns its findings, each with the `field` that it concerns, and does not write anything. A failure of another kind, such as an unwritable directory, throws.
+- `create` and `supersede` mint the id and set `created-at` unless the input supplies them, resolve each bare slug, validate the record, and write the file into the record's directory. A write that fails validation returns its findings, each with the `field` that it concerns, and does not write anything. A failure of another kind, such as an unwritable directory, throws.
+- `create` reads `store.yaml`, the schemas, and the records that the new record references. It does not parse the rest of the store, so an append to a store of thousands of records stays cheap.
 - `update` changes only the fields that the caller names. It never renames the file, and it leaves the order of the other fields and the comments in the frontmatter as they were, so that an edit shows a diff of what changed. `memex fix` rewrites references under the same rule.
 - A store opened from a directory is writable. A store opened from a `FileSource` is read-only, and its write methods throw.
 - The library writes the working tree and never stages or commits. The caller commits.
 - A `StoreSet` is a snapshot of the files at the time of opening: `get` and `list` are synchronous, and they do not see a later change until `refresh`.
 - A `MemexRecord`, a `RecordLink`, and a `Finding` are plain data that serialize to JSON without loss, so an app can send them to a browser.
 - Parsing, validation, and resolution read files only through a `FileSource`, so they work over any source that a caller supplies.
+- A store check that compares two revisions, such as one that forbids a change to a committed record, opens the other revision itself with `readGitTree`.
 - The package exports a typed interface for each core type's fields, generated from the schemas, for use as `TFields`. The interfaces keep the kebab-case names of the file, so a field has one name in the file, in the schema, and in code.
 - `list` does not take a predicate: A caller filters the array that it returns.
 - The core finding codes are `schema`, `unresolved-reference`, `unresolved-slug`, `reference-type-mismatch`, `stale-reference-label`, `reference-to-less-shared-store`, `missing-file`, `duplicate-id`, `duplicate-identifier`, `duplicate-slug`, `id-filename-mismatch`, `not-a-record`, `conflict`, `unknown-record-type`, `unknown-kind`, and `unsupported-spec-version`. A store check names its codes `<store-id>/<name>`, which keeps them apart from the core codes and from another store's.
@@ -375,7 +398,7 @@ interface Finding {
 - `memex list` prints the records, narrowed by `--record-type`, `--kind`, and `--tag`.
 - `memex referrers <id>` prints the records that reference the given one.
 - `memex find` prints the entities with an identifier, given `--scheme <scheme> --value <value>`, or the records with an external ref, given `--system <system> --ref <ref>`.
-- `memex fix [<path>]` resolves each bare slug and rewrites each reference whose label is missing or stale.
+- `memex fix [<path>]` resolves each bare slug, rewrites each reference whose label is missing or stale, and writes the target's title as the label of each body link that lacks one.
 
 Every command offers `--json`. An agent in a store without a `package.json` reads and writes the store through these commands alone.
 
@@ -388,50 +411,64 @@ A web app that renders any store from its schemas is a planned consumer, and the
 
 The app relies on these parts of the design: `schemaFor` and the schemas' descriptions of each field, for views and forms; `x-memex-ref`, `links`, and `referrers`, for links between records in both directions; findings from a failed write, for the messages beside a form's inputs; plain-data records, for the browser; and `files`, for sidecar files and attachments.
 
-Each of these can be added later without changing an existing method or a record already written: the time of a record's last change and its history, both derived from git; a listing of the sidecar files beside a record; and full-text search.
+Each of these can be added later without changing an existing method or a record already written: the time of a record's last change and its history, both derived from git; a listing of the sidecar files beside a record; and full-text search. A method that derives a time from git must state which commits it counts, because a move and a migration also change a file, and a hosted `FileSource` may not have git behind it.
 
 ## Decisions
 
-| Decision                                                          | Reason                                                                                                                                                                                                                                |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Markdown with YAML frontmatter                                    | The common format of note tools and static-site generators: readable, diffable, reviewable, and easy for an agent to write                                                                                                            |
-| JSON Schema 2020-12                                               | The standard schema language for YAML and JSON, which editors and validators already understand                                                                                                                                       |
-| `created-at` and `verified-at`, not `created` and `last-verified` | A name that ends in `-at` states that the value is a time; `created` alone reads as a boolean                                                                                                                                         |
-| ULIDs as identity                                                 | Globally unique without coordination, sortable by time, and independent of the path                                                                                                                                                   |
-| `record-type`, not `type`                                         | `type` is overloaded; the prefix keeps it unambiguous, and kebab-case matches every other field                                                                                                                                       |
-| Four core types                                                   | People and organizations, dated events, documents, and knowledge cover both kinds of store; everything else is a `kind` or a store-local type                                                                                         |
-| Relations stored on one side                                      | Storing both sides states the same fact twice, and the two copies drift                                                                                                                                                               |
-| Edits in place, with git as history                               | Immutable records and correction chains cost more than a small store gains from them, and a rule against edits blocks the correction of a plain defect. A store that needs such a rule for a type enforces it with a check of its own |
-| Free folders under `records/`                                     | A type folder restates `record-type`, and it prevents a store from grouping the records of one account, which is how its agents read them                                                                                             |
-| References as `<slug>--<ulid>`                                    | A list of bare ULIDs cannot be reviewed in a diff, and a wrong but valid ULID passes every check                                                                                                                                      |
-| `x-memex-ref`, not a `format`                                     | Validators treat `format` as a check on one string; an annotation keyword can name the target's type and kind, and other validators ignore it                                                                                         |
-| Open core schemas, closed by a store's overlay                    | A store knows its own kinds and added fields; the format does not                                                                                                                                                                     |
-| `updated` is not stored                                           | Git records it, and a stored copy drifts on every direct edit                                                                                                                                                                         |
-| `sources` and `external-refs` on every type                       | Any record can rest on evidence and can correspond to an item in another system; a field per system, such as `ledger-ref`, is a domain field                                                                                          |
-| `participants` with a role, not a flat list                       | A flat list cannot tell the account that an event concerns from a person who attended                                                                                                                                                 |
-| `filed-with`, `diataxis`, and `aliases` left out                  | Each is a field of one domain, which a store adds through its overlay                                                                                                                                                                 |
-| Lookup through `identifiers`, not `aliases`                       | An email domain or a chat channel is an identifier in a scheme. A name is not, and a ticket is an external ref, which has a lookup of its own                                                                                         |
-| A store declares its `visibility`                                 | A reference from a widely shared store would reveal the id and the slug of a private record                                                                                                                                           |
-| Field names in code are the file's own                            | CamelCase common fields beside kebab-case type fields gave one record two conventions                                                                                                                                                 |
-| `list` without `where`                                            | An equality filter cannot express a range, and a caller filters an array with less machinery than a predicate option would add                                                                                                        |
-| Duplicate identifiers compared within one store                   | A comparison across stores would make the result of `check` depend on which stores are open, and two stores that describe one company could not repair the duplicate                                                                  |
-| A bare slug as an input form only                                 | Looking up a ULID for every reference makes an agent's writes heavier; a resolver that fails rather than guesses keeps the stored form exact                                                                                          |
-| A failed write returns findings                                   | A form marks the input that each finding concerns, which a thrown message does not allow                                                                                                                                              |
-| A `StoreSet` is a snapshot                                        | Synchronous reads over a fixed state are simple to reason about; `refresh` makes the moment of change explicit                                                                                                                        |
-| Writable from a directory, read-only from a `FileSource`          | The local app writes a working tree, and the hosted app only reads                                                                                                                                                                    |
-| The library never commits                                         | Whoever runs the app or the agent decides what a commit contains                                                                                                                                                                      |
-| A schema and a directory per kind                                 | Two kinds of one type, such as a person and an account, may not share any field of their own, and they are kept in different folders                                                                                                  |
-| `x-memex-order` for display order                                 | JSON Schema leaves properties unordered, and an order that rests on a parser's behaviour is not a rule                                                                                                                                |
-| `update` preserves what it does not change                        | The app and agents write the same working tree, and a write that serializes the whole frontmatter again makes every diff noisy                                                                                                        |
+| Decision                                                          | Reason                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Markdown with YAML frontmatter                                    | The common format of note tools and static-site generators: readable, diffable, reviewable, and easy for an agent to write                                                                                                                                         |
+| JSON Schema 2020-12                                               | The standard schema language for YAML and JSON, which editors and validators already understand                                                                                                                                                                    |
+| `created-at` and `verified-at`, not `created` and `last-verified` | A name that ends in `-at` states that the value is a time; `created` alone reads as a boolean                                                                                                                                                                      |
+| ULIDs as identity                                                 | Globally unique without coordination, sortable by time, and independent of the path                                                                                                                                                                                |
+| `record-type`, not `type`                                         | `type` is overloaded; the prefix keeps it unambiguous, and kebab-case matches every other field                                                                                                                                                                    |
+| Four core types                                                   | People and organizations, dated events, documents, and knowledge cover both kinds of store; everything else is a `kind` or a store-local type                                                                                                                      |
+| Relations stored on one side                                      | Storing both sides states the same fact twice, and the two copies drift                                                                                                                                                                                            |
+| Edits in place, with git as history                               | Immutable records and correction chains cost more than a small store gains from them, and a rule against edits blocks the correction of a plain defect. A store that needs such a rule for a type enforces it with a check of its own                              |
+| Free folders under `records/`                                     | A type folder restates `record-type`, and it prevents a store from grouping the records of one account, which is how its agents read them                                                                                                                          |
+| References as `<slug>--<ulid>`                                    | A list of bare ULIDs cannot be reviewed in a diff, and a wrong but valid ULID passes every check                                                                                                                                                                   |
+| The filename is not the title                                     | A link by title breaks on a rename and collides by name, and identity in the filename prevents both. The cost is real: A note tool shows `<slug>--<ulid>` in its file list, its switcher, and its graph, and a person who creates a note by hand needs `memex new` |
+| A type may omit the slug                                          | In a log of thousands of records that other records rarely reference, a slug is a truncated sentence that does not serve any reader, and `<ulid>.md` sorts by time                                                                                                 |
+| A stated slug rule with a length cap                              | `create`, `memex fix`, and a migration must derive the same slug, and a title can be longer than a filename may be                                                                                                                                                 |
+| `x-memex-ref`, not a `format`                                     | Validators treat `format` as a check on one string; an annotation keyword can name the target's type and kind, and other validators ignore it                                                                                                                      |
+| Open core schemas, closed by a store's overlay                    | A store knows its own kinds and added fields; the format does not                                                                                                                                                                                                  |
+| `updated` is not stored                                           | Git records the last change of a record's file, not of what the record states, so the core can neither derive that fact nor keep a stored copy current under direct edits. A store whose tooling maintains it adds the field through its overlay                   |
+| `sources` and `external-refs` on every type                       | Any record can rest on evidence and can correspond to an item in another system; a field per system, such as `ledger-ref`, is a domain field                                                                                                                       |
+| `participants` with a role, not a flat list                       | A flat list cannot tell the account that an event concerns from a person who attended                                                                                                                                                                              |
+| `filed-with`, `diataxis`, and `aliases` left out                  | Each is a field of one domain, which a store adds through its overlay                                                                                                                                                                                              |
+| Lookup through `identifiers`, not `aliases`                       | An email domain or a chat channel is an identifier in a scheme. A name is not, and a ticket is an external ref, which has a lookup of its own                                                                                                                      |
+| A store declares its `visibility`                                 | A reference from a widely shared store would reveal the id and the slug of a private record                                                                                                                                                                        |
+| Field names in code are the file's own                            | CamelCase common fields beside kebab-case type fields gave one record two conventions                                                                                                                                                                              |
+| `list` without `where`                                            | An equality filter cannot express a range, and a caller filters an array with less machinery than a predicate option would add                                                                                                                                     |
+| Duplicate identifiers compared within one store                   | A comparison across stores would make the result of `check` depend on which stores are open, and two stores that describe one company could not repair the duplicate                                                                                               |
+| A bare slug as an input form only                                 | Looking up a ULID for every reference makes an agent's writes heavier; a resolver that fails rather than guesses keeps the stored form exact                                                                                                                       |
+| A failed write returns findings                                   | A form marks the input that each finding concerns, which a thrown message does not allow                                                                                                                                                                           |
+| A `StoreSet` is a snapshot                                        | Synchronous reads over a fixed state are simple to reason about; `refresh` makes the moment of change explicit                                                                                                                                                     |
+| Writable from a directory, read-only from a `FileSource`          | The local app writes a working tree, and the hosted app only reads                                                                                                                                                                                                 |
+| The library never commits                                         | Whoever runs the app or the agent decides what a commit contains                                                                                                                                                                                                   |
+| A schema and a directory per kind                                 | Two kinds of one type, such as a person and an account, may not share any field of their own, and they are kept in different folders                                                                                                                               |
+| `x-memex-order` for display order                                 | JSON Schema leaves properties unordered, and an order that rests on a parser's behaviour is not a rule                                                                                                                                                             |
+| `update` preserves what it does not change                        | The app and agents write the same working tree, and a write that serializes the whole frontmatter again makes every diff noisy                                                                                                                                     |
+| `create` accepts an existing `id` and `created-at`                | An import keeps the ids that other systems already cite and the times at which the records were written                                                                                                                                                            |
+| `create` does not parse the store                                 | A capture command appends many times a day to a store of thousands of records                                                                                                                                                                                      |
+| A timestamp field accepts a calendar date                         | Many existing records state only a day, and a time of day added by a converter would be invented                                                                                                                                                                   |
+| Shared schemas are copied into each store                         | A store without a `package.json` cannot resolve a schema from a package, and a hosted app renders a store from the store alone                                                                                                                                     |
+| `store.yaml` is closed                                            | An open file would accept a mistyped key, and a tool's configuration has files of its own                                                                                                                                                                          |
+| `check` covers `records/` only                                    | A store's root contains a README and tool configuration, so a rule against undefined entries there would fail on correct stores. A tool that migrates a store adds a store check against its old layout                                                            |
 
 Dropped after review, each because a small store does not need it and because it can be added later without changing records already written: domain payload standards, versioned profiles, content hashes, lifecycle states, valid-time axes, encrypted fields, stored projections, and a JSON-LD context.
 
 ## Migration from `kb`
 
-`kb` stores convert mechanically, through a command in `codeassembly`: `recordType` becomes `record-type`, `kb`'s `event` becomes the store-local `observation`, each assertion gains an `id`, records move from `content/<plural>/` to `records/` with their subfolders, `created` becomes `created-at`, the time of an assertion's last verification becomes `verified-at`, `updated` is removed, each `sources` string becomes a source, `diataxis` moves to an overlay of `assertion`, `kb`'s `source` records become documents, the store's sharing level becomes its `visibility`, and `.kb/` becomes `store.yaml` plus schemas.
+`kb` stores convert through a command in `codeassembly`, and williamthorsen/codeassembly#2458 owns the conversion and the changes to the `kb` tooling. The format supports it in these ways:
+
+- `create` accepts an existing `id` and `created-at`, and `mintId(at)` gives each assertion an id that sorts by its creation time.
+- `kb`'s `event` becomes the store-local type `observation`, declared with `slug: false`.
+- `diataxis`, a required `tags`, and `updated-at` are fields of a store overlay.
+- A link by title becomes `[[<slug>--<ulid>|<title>]]`.
+- The rules of `kb` that memex does not have, such as the immutability of events, become store checks.
 
 ## Open questions
 
 1. **Attachments in git.** Plain git is fine for a few hundred PDFs. Should the format also allow a `file` that points outside the store, such as to cloud storage?
 2. **Vendored schemas.** Should a store copy the core schemas into `schemas/`, so that it validates without the package, at the cost of copies to keep current?
-3. **Review from a knowledge store.** The revisions above answer a records store. Free folders, references with slugs, and the removal of `updated` have not been tested against a `kb` store.
