@@ -1,0 +1,50 @@
+{
+  "name": "@williamthorsen/memex",
+  "version": "0.0.0",
+  "private": false,
+  "description": "Read, write, and validate stores of linked records",
+  "keywords": [
+    "frontmatter",
+    "json-schema",
+    "knowledge-base",
+    "markdown",
+    "records"
+  ],
+  "homepage": "https://github.com/williamthorsen/workshop/tree/main/packages/memex#readme",
+  "bugs": {
+    "url": "https://github.com/williamthorsen/workshop/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/williamthorsen/workshop.git",
+    "directory": "packages/memex"
+  },
+  "license": "ISC",
+  "author": "William Thorsen <william@thorsen.dev> (https://github.com/williamthorsen)",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.js",
+      "types": "./dist/esm/index.d.ts"
+    }
+  },
+  "files": [
+    ".meta/changelog.json",
+    "CHANGELOG.md",
+    "dist"
+  ],
+  "scripts": {
+    "prepare": "nmr-compile"
+  },
+  "devDependencies": {
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
