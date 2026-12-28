@@ -14,13 +14,19 @@ export type StoreSource = string | FileSource;
  */
 export class StoreSet {
   readonly stores: Store[];
+  /** The loaded stores, in the order of their sources. */
+  readonly loaded: readonly LoadedStore[];
+  private readonly sources: readonly StoreSource[];
+  private readonly reopen: (sources: readonly StoreSource[]) => Promise<StoreSet>;
 
   constructor(
-    private readonly sources: readonly StoreSource[],
-    /** The loaded stores, in the order of their sources. */
-    readonly loaded: readonly LoadedStore[],
-    private readonly reopen: (sources: readonly StoreSource[]) => Promise<StoreSet>,
+    sources: readonly StoreSource[],
+    loaded: readonly LoadedStore[],
+    reopen: (sources: readonly StoreSource[]) => Promise<StoreSet>,
   ) {
+    this.sources = sources;
+    this.loaded = loaded;
+    this.reopen = reopen;
     this.stores = [...loaded];
     for (const store of loaded) store.attachTo(this);
   }

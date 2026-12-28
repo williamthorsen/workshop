@@ -29,11 +29,10 @@ export class StoreSchemas {
   private readonly idsByPath = new Map<string, string>();
   private readonly validators = new Map<string, ValidateFunction>();
   private readonly sites = new Map<string, ReferenceSite[]>();
+  private readonly manifest: StoreManifest;
 
-  constructor(
-    private readonly manifest: StoreManifest,
-    storeSchemas: ReadonlyMap<string, JsonSchema>,
-  ) {
+  constructor(manifest: StoreManifest, storeSchemas: ReadonlyMap<string, JsonSchema>) {
+    this.manifest = manifest;
     this.ajv = createSchemaValidator();
     const findings: Finding[] = [];
     for (const name of ['common', 'assertion', 'document', 'entity', 'event'] as const) {
