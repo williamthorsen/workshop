@@ -145,7 +145,7 @@ Field names are kebab-case. `kind` is the subtype within a record type; the form
 
 ### References
 
-A reference is the target's filename stem, `<slug>--<ulid>`, in a frontmatter field or as `[[<slug>--<ulid>]]` or `[[<slug>--<ulid>|<label>]]` in a body.
+A reference is the target's filename stem, in a frontmatter field or in a body link, as "Body links" states. The stem is `<slug>--<ulid>`, or the bare `<ulid>` for a record of a type without a slug.
 
 - The ULID alone identifies the target. The slug is a label, which lets a person review a reference in a diff and lets `check` catch a reference whose ULID was copied from the wrong record.
 - `check` warns when a reference's slug differs from the slug of the target's filename, or when a reference to a record that has a slug is a bare ULID. `memex fix` rewrites both. The finding is a warning, not an error, because renaming a record in one store cannot rewrite the references to it in another.
