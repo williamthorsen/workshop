@@ -41,6 +41,8 @@
     "prepare": "nmr-compile"
   },
   "dependencies": {
+    "@williamthorsen/toolbelt.errors": "catalog:",
+    "@williamthorsen/toolbelt.packaging": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "ulid": "catalog:",
