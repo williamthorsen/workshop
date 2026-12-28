@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://github.com/williamthorsen/codeassembly/raw/main/packages/agents/schemas/preferences.json
+# yaml-language-server: $schema=https://unpkg.com/codeassembly-guidance@0.19.0/schemas/preferences.v1.json
 project:
   audience: public
   maturity: early
