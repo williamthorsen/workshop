@@ -31,17 +31,17 @@ export interface RenderedOutput {
   readonly stdout: string;
 }
 
+/** Renders a finding as its file, relative to the working directory, followed by its severity, code, and message. */
+export function renderFinding(finding: CheckedFinding): string {
+  const file = finding.store === undefined || finding.store === '.' ? finding.path : `${finding.store}/${finding.path}`;
+  return `${file}: ${finding.severity} ${finding.code}: ${finding.message}`;
+}
+
 // region | Helpers
 
 /** Returns the count with its noun, plural unless the count is 1. */
 function count(value: number, noun: string): string {
   return `${value} ${noun}${value === 1 ? '' : 's'}`;
-}
-
-/** Renders a finding as its file, relative to the working directory, followed by its severity, code, and message. */
-function renderFinding(finding: CheckedFinding): string {
-  const file = finding.store === undefined || finding.store === '.' ? finding.path : `${finding.store}/${finding.path}`;
-  return `${file}: ${finding.severity} ${finding.code}: ${finding.message}`;
 }
 
 // endregion | Helpers

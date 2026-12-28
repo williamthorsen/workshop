@@ -9,6 +9,7 @@ const EFFECTS: RunEffects = {
   cwd: () => {
     throw new Error('Unexpected cwd call');
   },
+  readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
   resolveVersion: () => VERSION,
 };
 
@@ -20,6 +21,7 @@ describe(run, () => {
     expect(stderr).toBe('');
     expect(stdout).toContain('Usage: memex [options] <command>');
     expect(stdout).toContain('check');
+    expect(stdout).toContain('new');
     expect(stdout).toContain('Exit codes:');
   });
 
@@ -37,6 +39,14 @@ describe(run, () => {
     expect(exitCode).toBe(0);
     expect(stdout).toContain('Usage: memex check');
     for (const flag of ['--json', '--staged', '--tree']) expect(stdout).toContain(flag);
+  });
+
+  it('prints the help of new, with its flags, without reading the working directory or stdin', async () => {
+    const { exitCode, stdout } = await runWithBuffers(['new', '--help']);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain('Usage: memex new');
+    for (const flag of ['--dir', '--from', '--json', '--kind', '--slug', '--title']) expect(stdout).toContain(flag);
   });
 
   it('rejects an unknown command as a usage error', async () => {

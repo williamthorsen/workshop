@@ -10,6 +10,7 @@ import { readGitTree } from '../sources/readGitTree.ts';
 import { openStores } from '../store/openStores.ts';
 import { MANIFEST_PATH } from '../store/readManifest.ts';
 import type { StoreSet, StoreSource } from '../store/StoreSet.ts';
+import { findContainingStore } from './findStore.ts';
 
 /** A finding, with the root of its store as `memex check` displays it: relative to the working directory. */
 export interface CheckedFinding extends Finding {
@@ -74,17 +75,6 @@ function displayRoot(cwd: string, root: string): string {
   return path.relative(cwd, root) || '.';
 }
 
-/** Returns the nearest directory, from `cwd` upward, that contains a store's manifest. */
-function findContainingStore(cwd: string): string {
-  for (let dir = cwd; ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, MANIFEST_PATH))) return dir;
-    if (path.dirname(dir) === dir) break;
-  }
-  throw new UsageError(
-    `neither ${cwd} nor any directory above it contains ${MANIFEST_PATH}; run memex check inside a store, or pass a store's directory`,
-  );
-}
-
 /** Returns the real path of the store directory that a path operand names, or throws a `UsageError`. */
 function resolveRoot(operand: string, cwd: string): string {
   const dir = path.resolve(cwd, operand);
@@ -98,7 +88,8 @@ function resolveRoot(operand: string, cwd: string): string {
 
 /** Returns the distinct real paths of the stores to check, in the order in which the operands name them. */
 function resolveRoots(operands: readonly string[], cwd: string): string[] {
-  if (operands.length === 0) return [findContainingStore(cwd)];
+  if (operands.length === 0)
+    return [findContainingStore(cwd, "run memex check inside a store, or pass a store's directory")];
   return [...new Set(operands.map((operand) => resolveRoot(operand, cwd)))];
 }
 

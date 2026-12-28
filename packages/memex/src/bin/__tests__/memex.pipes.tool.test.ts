@@ -29,6 +29,19 @@ describe('memex over a pipe', () => {
     expect(status).toBe(0);
     expect(stdout.match(/warning duplicate-slug/g)).toHaveLength(2);
   });
+
+  it('creates a record from a pipe, which check then passes', () => {
+    using tree = createTempTree({ 'store.yaml': renderManifest() });
+    const input = quoteForShell('---\ntitle: Piped in\n---\nThe body.\n');
+
+    const { status, stderr, stdout } = runPipeline(
+      `cd ${quoteForShell(tree.dir)} && printf '%s' ${input} | ${buildCommand(['new', 'assertion', '--from', '-'])} && ${buildCommand(['check'])}`,
+    );
+
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^records\/assertion\/piped-in--[0-9A-Z]{26}\.md\n$/);
+    expect(stderr).toBe('memex check: .: 0 errors, 0 warnings\n');
+  });
 });
 
 // region | Helpers

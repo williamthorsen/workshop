@@ -2,7 +2,7 @@
 
 import process from 'node:process';
 
-import { ignoreBrokenPipes, installCrashHandler } from '@williamthorsen/toolbelt.cli/candidate';
+import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@williamthorsen/toolbelt.cli/candidate';
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 
 import { run } from './run.ts';
@@ -16,6 +16,7 @@ process.exitCode = await run(
   process.argv.slice(2),
   {
     cwd: () => process.cwd(),
+    readStdin: () => readStreamText(process.stdin),
     resolveVersion: () => resolveSelfVersion(import.meta.url),
   },
   { stderr: process.stderr, stdout: process.stdout },
