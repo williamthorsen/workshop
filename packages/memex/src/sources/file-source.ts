@@ -1,4 +1,7 @@
-/** Supplies a store's files, which lets a caller validate something other than the working tree and lets a test pass a fake. */
+/**
+ * Supplies a store's files, which lets a caller validate something other than the working tree and lets a test pass a
+ * fake.
+ */
 export interface FileSource {
   readonly root: string;
   /** Lists the store's files as paths relative to `root`, with `/` separators. */
