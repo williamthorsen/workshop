@@ -134,7 +134,11 @@ describe('memex check', () => {
 
 /** Runs `memex check` with the given arguments from a directory of the tree, by default its root. */
 function check(tree: TempTree, args: readonly string[], cwd = '.'): Promise<BufferedRun> {
-  const effects: RunEffects = { cwd: () => tree.resolve(cwd), resolveVersion: () => '0.0.0' };
+  const effects: RunEffects = {
+    cwd: () => tree.resolve(cwd),
+    readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
+    resolveVersion: () => '0.0.0',
+  };
   return runWithBuffers(['check', ...args], effects);
 }
 
