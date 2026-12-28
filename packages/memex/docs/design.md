@@ -1,6 +1,6 @@
 # memex: design
 
-Status: draft for review, revised after the reviews of three prospective consumers: a records store and two knowledge stores. Comments are welcome on any section; the open questions at the end are the ones on which a decision is still needed.
+Status: Version 1 of the format and the library is implemented; the CLI and the web app are not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -254,6 +254,8 @@ A store constrains a core type with an overlay, the `schema` of the type's entry
 
 The schemas also describe each field for a person, because a web app renders a record's view and its form from them. Each property of a core schema has a `title` and a `description`, uses a standard `format` where one exists (`date`, `date-time`, `uri`), and keeps its `x-memex-ref`, from which an app builds a link or a record picker. JSON Schema does not order an object's properties, so a schema states the display order of its fields with the `x-memex-order` keyword, a list of field names. Without the keyword, an app shows the common fields, then the core type's, then the store's, each group in the order of its schema file. An overlay should follow the same conventions.
 
+The shipped schemas are under `schemas/v1/` in the package, exported as `@williamthorsen/memex/schemas/v1/<name>.schema.json` for `common`, `store`, and each core type. Each one's `$id` is its URL in the repository, `https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/<name>.schema.json`, and memex registers the shipped schemas by that `$id`, so it never fetches one. An overlay refers to a core schema by its `$id`; an overlay without an `$id` is registered under a name of memex's own.
+
 A schema that several stores share, such as the `observation` type of the agent knowledge stores, is copied into each store, so that a store describes itself to any reader, a hosted app included. The copy keeps the `$id` and the version of its origin, and the tooling that owns the schema reports a copy that differs from it.
 
 ## Rules
@@ -267,8 +269,30 @@ A schema that several stores share, such as the `observation` type of the agent 
 ## Library API
 
 ```typescript
-/** Opens the given stores together, so that references resolve across them. A string is a store's directory. */
-function openStores(sources: Array<string | FileSource>): Promise<StoreSet>;
+/** Opens the given stores together, so that references resolve across them. */
+function openStores(sources: StoreSource[]): Promise<StoreSet>;
+
+/** A store's directory, which opens writable, or a `FileSource`, which opens read-only. */
+type StoreSource = string | FileSource;
+
+/**
+ * Creates a record in the store at the given directory without opening the store. It reads `store.yaml`, the schemas,
+ * the file listing, and only the records that the new record references.
+ */
+function createRecord(root: string, input: NewRecord): Promise<WriteResult>;
+
+/**
+ * Returns a copy of a record's frontmatter in which each bare slug of a reference is written as `<slug>--<ulid>`, with
+ * an `unresolved-slug` finding for each one that does not resolve to exactly one record.
+ */
+function resolveBareSlugs(
+  store: Store,
+  recordPath: string,
+  fields: Record<string, unknown>,
+): Promise<{ fields: Record<string, unknown>; findings: Finding[] }>;
+
+/** Derives a slug from a title by the format's rule, or returns an empty string when the title does not yield one. */
+function deriveSlug(title: string): string;
 
 /** Reads a store's files from the git index of the repository at the given root. */
 function readGitIndex(root: string): FileSource;
@@ -338,6 +362,13 @@ interface RecordLink {
 
 type WriteResult = { ok: true; record: MemexRecord; warnings: Finding[] } | { ok: false; findings: Finding[] };
 
+/** The changes that `update` makes: Each named field is set, or removed when its value is `undefined`. */
+interface RecordChanges {
+  fields?: Record<string, unknown>;
+  /** The new body. When it is absent, the body is kept byte for byte. */
+  body?: string;
+}
+
 interface UpdateOptions {
   /** The `version` that the editor read. The update fails with a `conflict` finding when the file has changed since. */
   ifVersion?: string;
@@ -347,7 +378,7 @@ interface NewRecord {
   /** The frontmatter. `create` mints `id` and sets `created-at` when the input lacks them; an import supplies both. */
   fields: Record<string, unknown>;
   body?: string;
-  /** The folder under `records/`, by default the type's `directory`. */
+  /** The folder under `records/`, by default the `directory` of the record's kind or type. */
   directory?: string;
   /** The filename's slug, by default derived from the title. */
   slug?: string;
@@ -367,6 +398,34 @@ interface ValidateOptions {
 /** Reports findings on the opened stores under codes of its own. It reads other files through each store's `files`. */
 type StoreCheck = (stores: StoreSet) => Finding[] | Promise<Finding[]>;
 
+/** A store's `store.yaml`, with the field names of the file. */
+interface StoreManifest {
+  readonly 'spec-version': number;
+  readonly id: string;
+  readonly title: string;
+  readonly scope: string;
+  readonly visibility: StoreVisibility;
+  readonly sidecars?: readonly string[];
+  readonly 'record-types': Readonly<Record<string, RecordTypeSettings>>;
+}
+
+type StoreVisibility = 'private' | 'shared' | 'public';
+
+interface RecordTypeSettings {
+  readonly schema?: string;
+  readonly directory?: string;
+  readonly kinds?: Readonly<Record<string, KindSettings>>;
+  readonly slug?: boolean;
+}
+
+interface KindSettings {
+  readonly schema?: string;
+  readonly directory?: string;
+}
+
+/** A JSON Schema, as a plain object. */
+type JsonSchema = Record<string, unknown>;
+
 interface Finding {
   code: string;
   severity: 'error' | 'warning';
@@ -378,15 +437,17 @@ interface Finding {
 ```
 
 - `create` and `supersede` mint the id and set `created-at` unless the input supplies them, resolve each bare slug, validate the record, and write the file into the record's directory. A write that fails validation returns its findings, each with the `field` that it concerns, and does not write anything. A failure of another kind, such as an unwritable directory, throws.
-- `create` reads `store.yaml`, the schemas, and the records that the new record references. It does not parse the rest of the store, so an append to a store of thousands of records stays cheap.
+- `createRecord` reads `store.yaml`, the schemas, the file listing, and the records that the new record references. It does not parse the rest of the store, so an append to a store of thousands of records stays cheap. It checks the new id against the listing, and leaves `duplicate-slug` and `duplicate-identifier`, which need the whole store, to `validate`. A reference that is not in the store is a warning rather than an error, because the other stores are not open. `Store.create` does the same work over the snapshot that it already holds, and resolves references across its set.
+- A bare slug resolves among the referring record's own store, to the records of the type and kind that the field requires, outward from the referring record's folder to the nearest folder that contains a match. When that folder contains several, the resolver reports them and does not choose.
 - `update` changes only the fields that the caller names. It never renames the file, and it leaves the order of the other fields and the comments in the frontmatter as they were, so that an edit shows a diff of what changed. `memex fix` rewrites references under the same rule.
+- `update` reads the file again at write time, so `ifVersion` is compared with the file as it is. Changing `id` or `record-type` fails with a `schema` finding. A write never replaces an existing file except through `update`.
 - A store opened from a directory is writable. A store opened from a `FileSource` is read-only, and its write methods throw.
 - The library writes the working tree and never stages or commits. The caller commits.
 - A `StoreSet` is a snapshot of the files at the time of opening: `get` and `list` are synchronous, and they do not see a later change until `refresh`.
 - A `MemexRecord`, a `RecordLink`, and a `Finding` are plain data that serialize to JSON without loss, so an app can send them to a browser.
 - Parsing, validation, and resolution read files only through a `FileSource`, so they work over any source that a caller supplies.
 - A store check that compares two revisions, such as one that forbids a change to a committed record, opens the other revision itself with `readGitTree`.
-- The package exports a typed interface for each core type's fields, generated from the schemas, for use as `TFields`. The interfaces keep the kebab-case names of the file, so a field has one name in the file, in the schema, and in code.
+- The package exports a typed interface for each core type's fields, generated from the schemas, for use as `TFields`: `EntityFields`, `EventFields`, `DocumentFields`, and `AssertionFields`. The interfaces keep the kebab-case names of the file, so a field has one name in the file, in the schema, and in code.
 - `list` does not take a predicate: A caller filters the array that it returns.
 - The core finding codes are `schema`, `unresolved-reference`, `unresolved-slug`, `reference-type-mismatch`, `stale-reference-label`, `reference-to-less-shared-store`, `missing-file`, `duplicate-id`, `duplicate-identifier`, `duplicate-slug`, `id-filename-mismatch`, `not-a-record`, `conflict`, `unknown-record-type`, `unknown-kind`, and `unsupported-spec-version`. A store check names its codes `<store-id>/<name>`, which keeps them apart from the core codes and from another store's.
 
