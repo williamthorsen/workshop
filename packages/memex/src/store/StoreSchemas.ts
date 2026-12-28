@@ -83,12 +83,18 @@ export class StoreSchemas {
     return sites;
   }
 
+  /** Returns the compiled validator of the common schema alone, for a record whose type is not declared. */
+  commonValidator(): ValidateFunction {
+    return this.validatorFor(undefined);
+  }
+
   /** Returns the compiled validator of the composed schema of a type and kind. */
-  validatorFor(recordType: string, kind?: string): ValidateFunction {
-    const key = cacheKey(recordType, kind);
+  validatorFor(recordType: string | undefined, kind?: string): ValidateFunction {
+    const key = recordType === undefined ? '' : cacheKey(recordType, kind);
     let validator = this.validators.get(key);
     if (validator === undefined) {
-      validator = this.ajv.compile(this.schemaFor(recordType, kind));
+      const schema = recordType === undefined ? { $ref: getCoreSchemaId('common') } : this.schemaFor(recordType, kind);
+      validator = this.ajv.compile(schema);
       this.validators.set(key, validator);
     }
     return validator;

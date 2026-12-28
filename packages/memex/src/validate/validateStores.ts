@@ -1,0 +1,66 @@
+import type { Finding, ValidateOptions } from '../model/types.ts';
+import { SUPPORTED_SPEC_VERSIONS } from '../schemas/coreSchemas.ts';
+import type { LoadedStore, RecordEntry } from '../store/LoadedStore.ts';
+import { MANIFEST_PATH } from '../store/readManifest.ts';
+import type { StoreSet } from '../store/StoreSet.ts';
+import { checkDuplicateIdentifiers, checkDuplicateIds, checkDuplicateSlugs } from './checkDuplicates.ts';
+import { checkFiles } from './checkFiles.ts';
+import { checkRecords } from './checkRecords.ts';
+import { checkReferences, type ResolveEntry } from './checkReferences.ts';
+
+/**
+ * Validates the given stores of a set, resolving references across the whole set, then runs the caller's store
+ * checks on the set. A store whose `spec-version` this package does not support is validated no further than that
+ * finding. Duplicate ids are compared across the whole set when `acrossSet` is true, and within each store otherwise.
+ */
+export async function validateStores(
+  set: StoreSet,
+  targets: readonly LoadedStore[],
+  options: ValidateOptions,
+  acrossSet: boolean,
+): Promise<Finding[]> {
+  const resolve = createResolver(set.loaded);
+  const findings: Finding[] = [];
+  for (const store of targets) {
+    findings.push(...store.loadFindings);
+    const specVersion = store.manifest['spec-version'];
+    if (!SUPPORTED_SPEC_VERSIONS.includes(specVersion)) {
+      findings.push({
+        code: 'unsupported-spec-version',
+        severity: 'error',
+        path: MANIFEST_PATH,
+        field: 'spec-version',
+        message: `This package supports spec-version ${SUPPORTED_SPEC_VERSIONS.join(', ')}, not ${specVersion}.`,
+      });
+      continue;
+    }
+    findings.push(
+      ...checkRecords(store),
+      ...checkReferences(store, resolve),
+      ...checkFiles(store),
+      ...checkDuplicateSlugs(store),
+      ...checkDuplicateIdentifiers(store),
+    );
+    if (!acrossSet) findings.push(...checkDuplicateIds([store]));
+  }
+  if (acrossSet) findings.push(...checkDuplicateIds(set.loaded));
+  const checks = options.checks ?? [];
+  for (const check of checks) {
+    findings.push(...(await check(set)));
+  }
+  return findings;
+}
+
+// region | Helpers
+
+function createResolver(stores: readonly LoadedStore[]): ResolveEntry {
+  const index = new Map<string, { store: LoadedStore; entry: RecordEntry }>();
+  for (const store of stores) {
+    for (const entry of store.entries) {
+      if (!index.has(entry.record.id)) index.set(entry.record.id, { store, entry });
+    }
+  }
+  return (ulid) => index.get(ulid);
+}
+
+// endregion | Helpers

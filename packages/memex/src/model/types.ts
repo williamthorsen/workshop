@@ -88,4 +88,5 @@ export interface Store {
   schemaFor(recordType: string, kind?: string): JsonSchema;
   list(query?: RecordQuery): MemexRecord[];
   get(id: string): MemexRecord | undefined;
+  validate(options?: ValidateOptions): Promise<Finding[]>;
 }

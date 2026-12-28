@@ -1,5 +1,6 @@
-import type { MemexRecord, RecordLink, RecordQuery, Store } from '../model/types.ts';
+import type { Finding, MemexRecord, RecordLink, RecordQuery, Store, ValidateOptions } from '../model/types.ts';
 import type { FileSource } from '../sources/file-source.ts';
+import { validateStores } from '../validate/validateStores.ts';
 import { toRecordLinks } from './collectReferences.ts';
 import { type LoadedStore, matchesQuery, type RecordEntry } from './LoadedStore.ts';
 
@@ -20,6 +21,7 @@ export class StoreSet {
     private readonly reopen: (sources: readonly StoreSource[]) => Promise<StoreSet>,
   ) {
     this.stores = [...loaded];
+    for (const store of loaded) store.attachTo(this);
   }
 
   /** Returns every record of every store, with the store that contains it. */
@@ -67,6 +69,11 @@ export class StoreSet {
   /** Reads the stores again and returns a new snapshot. */
   async refresh(): Promise<StoreSet> {
     return this.reopen(this.sources);
+  }
+
+  /** Validates every opened store and the references and ids across them, then runs the store checks. */
+  async validate(options: ValidateOptions = {}): Promise<Finding[]> {
+    return validateStores(this, this.loaded, options, true);
   }
 }
 

@@ -3,14 +3,16 @@ import path from 'node:path';
 
 import { describeError } from '@williamthorsen/toolbelt.errors';
 
-import type { Finding, MemexRecord, RecordQuery, Store, StoreManifest } from '../model/types.ts';
+import type { Finding, MemexRecord, RecordQuery, Store, StoreManifest, ValidateOptions } from '../model/types.ts';
 import { parseRecordFile } from '../records/parseRecordFile.ts';
 import { parseRecordFilename, type RecordFilename } from '../records/record-filename.ts';
 import type { JsonSchema } from '../schemas/coreSchemas.ts';
 import type { FileSource } from '../sources/file-source.ts';
+import { validateStores } from '../validate/validateStores.ts';
 import { collectReferences, type ReferenceOccurrence } from './collectReferences.ts';
 import { MANIFEST_PATH, readManifest } from './readManifest.ts';
 import { StoreSchemas } from './StoreSchemas.ts';
+import type { StoreSet } from './StoreSet.ts';
 
 /** The folder of a store that contains its records. */
 export const RECORDS_DIRECTORY = 'records/';
@@ -25,6 +27,7 @@ export interface RecordEntry {
 /** A store read from a `FileSource` into a snapshot of its manifest, its schemas, and its records. */
 export class LoadedStore implements Store {
   readonly root: string;
+  private set: StoreSet | undefined;
 
   private constructor(
     readonly files: FileSource,
@@ -59,6 +62,11 @@ export class LoadedStore implements Store {
     return new LoadedStore(files, manifest, schemas, entries, findings, listedSet, isWritable);
   }
 
+  /** Records the set that opened this store, across which its references resolve. */
+  attachTo(set: StoreSet): void {
+    this.set = set;
+  }
+
   get(id: string): MemexRecord | undefined {
     return this.entries.find((entry) => entry.record.id === id)?.record;
   }
@@ -69,6 +77,12 @@ export class LoadedStore implements Store {
 
   schemaFor(recordType: string, kind?: string): JsonSchema {
     return this.schemas.schemaFor(recordType, kind);
+  }
+
+  /** Validates this store, resolving its references across the set that opened it, then runs the store checks. */
+  async validate(options: ValidateOptions = {}): Promise<Finding[]> {
+    if (this.set === undefined) throw new Error(`The store at ${this.root} was not opened by openStores.`);
+    return validateStores(this.set, [this], options, false);
   }
 }
 

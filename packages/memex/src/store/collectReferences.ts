@@ -9,6 +9,8 @@ export interface ReferenceOccurrence {
   readonly field?: string;
   /** The value as written. */
   readonly raw: string;
+  /** The value's JSON Pointer in the frontmatter, as a schema validator reports it; absent for a body link. */
+  readonly pointer?: string;
   /** The value read as a reference, or `undefined` when it is neither a stem nor a bare slug. */
   readonly parsed?: ParsedReference;
   readonly target: ReferenceTarget;
@@ -28,9 +30,9 @@ export function collectReferences(
   for (const site of schemas.referenceSitesFor(recordType, kind)) {
     const field = site.path[0];
     if (field === undefined) continue;
-    for (const raw of readStringsAt(fields, site.path)) {
+    for (const { value: raw, pointer } of readStringsAt(fields, site.path)) {
       const parsed = parseReference(raw);
-      occurrences.push({ field, raw, target: site.target, ...(parsed !== undefined && { parsed }) });
+      occurrences.push({ field, raw, pointer, target: site.target, ...(parsed !== undefined && { parsed }) });
     }
   }
   for (const link of parseBodyLinks(body)) {
@@ -61,17 +63,24 @@ export function toRecordLinks(occurrences: readonly ReferenceOccurrence[]): Reco
 
 // region | Helpers
 
-function readStringsAt(root: unknown, path: readonly string[]): string[] {
-  let values: unknown[] = [root];
+function readStringsAt(root: unknown, path: readonly string[]): Array<{ value: string; pointer: string }> {
+  let located: Array<{ value: unknown; pointer: string }> = [{ value: root, pointer: '' }];
   for (const segment of path) {
-    values = values.flatMap((value): unknown[] => {
-      if (segment === '*') return Array.isArray(value) ? value : [];
+    located = located.flatMap(({ value, pointer }) => {
+      if (segment === '*') {
+        return Array.isArray(value)
+          ? value.map((item: unknown, index) => ({ value: item, pointer: `${pointer}/${index}` }))
+          : [];
+      }
       if (typeof value !== 'object' || value === null || Array.isArray(value)) return [];
-      const entry = Object.entries(value).find(([key]) => key === segment);
-      return entry === undefined ? [] : [entry[1]];
+      const entries: Array<[string, unknown]> = Object.entries(value);
+      const escaped = segment.replaceAll('~', '~0').replaceAll('/', '~1');
+      return entries
+        .filter(([key]) => key === segment)
+        .map(([, item]) => ({ value: item, pointer: `${pointer}/${escaped}` }));
     });
   }
-  return values.filter((value) => typeof value === 'string');
+  return located.filter((item): item is { value: string; pointer: string } => typeof item.value === 'string');
 }
 
 // endregion | Helpers
