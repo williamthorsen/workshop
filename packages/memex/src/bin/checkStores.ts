@@ -11,6 +11,11 @@ import { openStores } from '../store/openStores.ts';
 import { MANIFEST_PATH } from '../store/readManifest.ts';
 import type { StoreSet, StoreSource } from '../store/StoreSet.ts';
 
+/** A finding, with the root of its store as `memex check` displays it: relative to the working directory. */
+export interface CheckedFinding extends Finding {
+  readonly store?: string;
+}
+
 /** What `memex check` validates: the stores' directories, and the files of each that it reads. */
 export interface CheckOptions {
   /** The directories of the stores, relative to `cwd`; empty for the store that contains `cwd`. */
@@ -20,11 +25,6 @@ export interface CheckOptions {
   readonly staged: boolean;
   /** Reads each store from this commit rather than the working tree. */
   readonly tree: string | undefined;
-}
-
-/** A finding, with the root of its store as `memex check` displays it: relative to the working directory. */
-export interface CheckedFinding extends Finding {
-  readonly store?: string;
 }
 
 /** The outcome of `memex check`: the stores' findings, or the reason that the stores could not be opened. */

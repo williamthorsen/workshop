@@ -3,13 +3,6 @@ import { serializeReadout } from '@williamthorsen/readout';
 import type { CheckedFinding, CheckResult } from './checkStores.ts';
 import { EXIT_FAILED, EXIT_OK } from './exitCodes.ts';
 
-/** The text that a command writes to each stream, and the exit code with which it ends. */
-export interface RenderedOutput {
-  readonly exitCode: number;
-  readonly stderr: string;
-  readonly stdout: string;
-}
-
 /**
  * Renders the outcome of `memex check`: one line per finding and a summary that names the checked stores, or one JSON
  * document under `json`. The run fails when a finding is an error or when the stores could not be opened.
@@ -29,6 +22,13 @@ export function renderCheck(result: CheckResult, options: { readonly json: boole
     stderr: summary,
     stdout: result.findings.map((finding) => `${renderFinding(finding)}\n`).join(''),
   };
+}
+
+/** The text that a command writes to each stream, and the exit code with which it ends. */
+export interface RenderedOutput {
+  readonly exitCode: number;
+  readonly stderr: string;
+  readonly stdout: string;
 }
 
 // region | Helpers
