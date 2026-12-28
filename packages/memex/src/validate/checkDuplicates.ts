@@ -15,6 +15,7 @@ export function checkDuplicateIds(stores: readonly LoadedStore[]): Finding[] {
           code: 'duplicate-id',
           severity: 'error' as const,
           path: entry.record.path,
+          storeId: entry.record.storeId,
           recordId: id,
           field: 'id',
           message: `The id ${id} is also declared by ${describeOthers(entry, entries)}.`,

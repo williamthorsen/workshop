@@ -148,6 +148,34 @@ describe('validate', () => {
     await expect(stores.stores[0]?.validate()).resolves.toStrictEqual([]);
   });
 
+  it('names the store of each finding, including each side of an id duplicated across stores', async () => {
+    using first = createTempTree(
+      {
+        'store.yaml': renderManifest({ id: 'first' }),
+        [`records/a--${IDS.a}.md`]: renderRecord({ id: IDS.a }),
+        [`records/b--${IDS.b}.md`]: renderRecord({ id: IDS.b, 'created-at': 'soon' }),
+      },
+      { prefix: 'memex-validate-' },
+    );
+    using second = createTempTree(
+      { 'store.yaml': renderManifest({ id: 'second' }), [`records/a--${IDS.a}.md`]: renderRecord({ id: IDS.a }) },
+      { prefix: 'memex-validate-' },
+    );
+    const stores = await openStores([first.dir, second.dir]);
+
+    const findings = await stores.validate();
+
+    expect(findings.map(({ code, storeId }) => ({ code, storeId }))).toStrictEqual([
+      { code: 'schema', storeId: 'first' },
+      { code: 'duplicate-id', storeId: 'first' },
+      { code: 'duplicate-id', storeId: 'second' },
+    ]);
+    const storeFindings = await stores.stores[0]?.validate();
+    expect(storeFindings?.map(({ code, storeId }) => ({ code, storeId }))).toStrictEqual([
+      { code: 'schema', storeId: 'first' },
+    ]);
+  });
+
   it('warns about an identifier that two entities of one store share', async () => {
     const entity = (id: string) =>
       renderRecord({
