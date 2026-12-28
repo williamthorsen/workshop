@@ -258,6 +258,9 @@ catalogs:
     kokoro-js:
       specifier: 1.2.1
       version: 1.2.1
+    prettier:
+      specifier: 3.10.3
+      version: 3.10.3
     stemmer:
       specifier: 2.0.1
       version: 2.0.1
@@ -333,7 +336,7 @@ importers:
         specifier: 2.2.1
         version: 2.2.1
       prettier:
-        specifier: 3.10.3
+        specifier: 'catalog:'
         version: 3.10.3
       readyup:
         specifier: workspace:*
@@ -605,6 +608,9 @@ importers:
       json-schema-to-typescript:
         specifier: 'catalog:'
         version: 17.0.2
+      prettier:
+        specifier: 'catalog:'
+        version: 3.10.3
       vite:
         specifier: 'catalog:'
         version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)

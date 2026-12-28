@@ -1,2 +1,1 @@
-// The entry point of the memex record-store library, which does not export anything yet.
-export {};
+export type { AssertionFields, DocumentFields, EntityFields, EventFields } from './generated/core-records.ts';

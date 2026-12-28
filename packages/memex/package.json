@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "json-schema-to-typescript": "catalog:",
+    "prettier": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
