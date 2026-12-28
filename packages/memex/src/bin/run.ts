@@ -119,10 +119,11 @@ const FIX_EPILOG = `Examples:
   memex fix --json | jq '.repairs | length'`;
 
 const ROOT = defineGroup({
-  summary: 'Check and write stores of linked records.',
+  summary: 'Check, read, write, and repair stores of linked records.',
   epilog: `Exit codes:
   0  No finding is an error, or help or version was printed
-  1  A finding is an error, a record was not written, a store cannot be read, or memex hit an internal error
+  1  A finding is an error, a record was not written, a record that a command names is not in the store, a store
+     cannot be read, or memex hit an internal error
   2  Usage error, such as a directory that does not contain store.yaml`,
   commands: {
     check: defineCommand({
