@@ -81,7 +81,7 @@
     "@williamthorsen/toolbelt.filesystem": "catalog:",
     "@williamthorsen/toolbelt.testing": "catalog:",
     "@williamthorsen/toolbelt.vitest": "catalog:",
-    "ajv": "8.20.0",
+    "ajv": "catalog:",
     "esbuild": "catalog:",
     "strip-ansi": "8.0.0",
     "typescript": "catalog:",

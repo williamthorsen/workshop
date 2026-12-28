@@ -1,0 +1,449 @@
+// Generated from schemas/v1 by `pnpm run generate:types`. Do not edit; edit the schemas and regenerate.
+
+/**
+ * A piece of knowledge.
+ */
+export interface AssertionFields {
+  /**
+   * The record's identity, a ULID, permanent across moves and renames.
+   */
+  id: string;
+  /**
+   * One of the record types that the store's store.yaml declares.
+   */
+  'record-type': string;
+  /**
+   * A one-line description of the record.
+   */
+  title: string;
+  /**
+   * When the record was written: a UTC timestamp, or a calendar date when the time of day is not known.
+   */
+  'created-at': string;
+  /**
+   * Free-form tags.
+   */
+  tags?: string[];
+  /**
+   * The record that this one replaces.
+   */
+  supersedes?: string;
+  /**
+   * The evidence for what the record states: references to records, normally documents, or material outside every store.
+   *
+   * Items: A reference to a record, or material outside every store, named by at least one of kind, ref, and url.
+   */
+  sources?: (
+    | string
+    | {
+        /**
+         * What the material is, such as web-page or email-thread.
+         */
+        kind?: string;
+        /**
+         * An identifier of the material in its own system.
+         */
+        ref?: string;
+        /**
+         * Where the material can be read.
+         */
+        url?: string;
+      }
+  )[];
+  /**
+   * The same thing as another system holds it, such as an entry in the books or a ticket.
+   *
+   * Items: An item in another system that corresponds to the record. It needs a ref or a url.
+   */
+  'external-refs'?: ((
+    | {
+        /**
+         * The item's identifier in the system.
+         */
+        ref: string;
+      }
+    | {
+        /**
+         * Where the item can be read.
+         */
+        url: string;
+      }
+  ) & {
+    /**
+     * The system that holds the item, such as books or registry.
+     */
+    system: string;
+    /**
+     * What the item is to the record, which tells apart several items of one system.
+     */
+    kind?: string;
+    /**
+     * The item's identifier in the system.
+     */
+    ref?: string;
+    /**
+     * Where the item can be read.
+     */
+    url?: string;
+  })[];
+  /**
+   * The contexts in which the assertion holds.
+   */
+  'applies-to'?: string[];
+  /**
+   * When the assertion was last checked against its sources: a UTC timestamp, or a calendar date.
+   */
+  'verified-at'?: string;
+  [k: string]: unknown;
+}
+
+/**
+ * A file, such as a contract, a filed return, or a resolution.
+ */
+export interface DocumentFields {
+  /**
+   * The record's identity, a ULID, permanent across moves and renames.
+   */
+  id: string;
+  /**
+   * One of the record types that the store's store.yaml declares.
+   */
+  'record-type': string;
+  /**
+   * A one-line description of the record.
+   */
+  title: string;
+  /**
+   * When the record was written: a UTC timestamp, or a calendar date when the time of day is not known.
+   */
+  'created-at': string;
+  /**
+   * Free-form tags.
+   */
+  tags?: string[];
+  /**
+   * The record that this one replaces.
+   */
+  supersedes?: string;
+  /**
+   * The evidence for what the record states: references to records, normally documents, or material outside every store.
+   *
+   * Items: A reference to a record, or material outside every store, named by at least one of kind, ref, and url.
+   */
+  sources?: (
+    | string
+    | {
+        /**
+         * What the material is, such as web-page or email-thread.
+         */
+        kind?: string;
+        /**
+         * An identifier of the material in its own system.
+         */
+        ref?: string;
+        /**
+         * Where the material can be read.
+         */
+        url?: string;
+      }
+  )[];
+  /**
+   * The same thing as another system holds it, such as an entry in the books or a ticket.
+   *
+   * Items: An item in another system that corresponds to the record. It needs a ref or a url.
+   */
+  'external-refs'?: ((
+    | {
+        /**
+         * The item's identifier in the system.
+         */
+        ref: string;
+      }
+    | {
+        /**
+         * Where the item can be read.
+         */
+        url: string;
+      }
+  ) & {
+    /**
+     * The system that holds the item, such as books or registry.
+     */
+    system: string;
+    /**
+     * What the item is to the record, which tells apart several items of one system.
+     */
+    kind?: string;
+    /**
+     * The item's identifier in the system.
+     */
+    ref?: string;
+    /**
+     * Where the item can be read.
+     */
+    url?: string;
+  })[];
+  /**
+   * Such as contract, tax-return, or resolution.
+   */
+  kind: string;
+  /**
+   * The attachment, relative to the store root, under files/.
+   */
+  file?: string;
+  /**
+   * The document's date: signed, issued, or filed.
+   */
+  date?: string;
+  [k: string]: unknown;
+}
+
+/**
+ * A person or an organization.
+ */
+export interface EntityFields {
+  /**
+   * The record's identity, a ULID, permanent across moves and renames.
+   */
+  id: string;
+  /**
+   * One of the record types that the store's store.yaml declares.
+   */
+  'record-type': string;
+  /**
+   * A one-line description of the record.
+   */
+  title: string;
+  /**
+   * When the record was written: a UTC timestamp, or a calendar date when the time of day is not known.
+   */
+  'created-at': string;
+  /**
+   * Free-form tags.
+   */
+  tags?: string[];
+  /**
+   * The record that this one replaces.
+   */
+  supersedes?: string;
+  /**
+   * The evidence for what the record states: references to records, normally documents, or material outside every store.
+   *
+   * Items: A reference to a record, or material outside every store, named by at least one of kind, ref, and url.
+   */
+  sources?: (
+    | string
+    | {
+        /**
+         * What the material is, such as web-page or email-thread.
+         */
+        kind?: string;
+        /**
+         * An identifier of the material in its own system.
+         */
+        ref?: string;
+        /**
+         * Where the material can be read.
+         */
+        url?: string;
+      }
+  )[];
+  /**
+   * The same thing as another system holds it, such as an entry in the books or a ticket.
+   *
+   * Items: An item in another system that corresponds to the record. It needs a ref or a url.
+   */
+  'external-refs'?: ((
+    | {
+        /**
+         * The item's identifier in the system.
+         */
+        ref: string;
+      }
+    | {
+        /**
+         * Where the item can be read.
+         */
+        url: string;
+      }
+  ) & {
+    /**
+     * The system that holds the item, such as books or registry.
+     */
+    system: string;
+    /**
+     * What the item is to the record, which tells apart several items of one system.
+     */
+    kind?: string;
+    /**
+     * The item's identifier in the system.
+     */
+    ref?: string;
+    /**
+     * Where the item can be read.
+     */
+    url?: string;
+  })[];
+  /**
+   * person, company, government, or another kind that the store uses.
+   */
+  kind: string;
+  /**
+   * The values by which a scheme identifies the entity, such as a registration number, an email domain, or a chat channel.
+   */
+  identifiers?: {
+    /**
+     * The scheme that issues the identifier.
+     */
+    scheme: string;
+    /**
+     * The identifier.
+     */
+    value: string;
+  }[];
+  /**
+   * Email addresses, phone numbers, postal addresses, and websites.
+   */
+  contacts?: {
+    /**
+     * email, phone, postal-address, website, or another kind.
+     */
+    kind: string;
+    /**
+     * The contact detail.
+     */
+    value: string;
+  }[];
+  /**
+   * This entity's relations to others, such as employee-of or director-of. The inverse of each is derived, not stored.
+   */
+  relations?: {
+    /**
+     * The relation, such as employee-of, director-of, or accountant-for.
+     */
+    kind: string;
+    /**
+     * The entity to which this one is related.
+     */
+    entity: string;
+    /**
+     * The first day of the relation.
+     */
+    from?: string;
+    /**
+     * The last day of the relation.
+     */
+    to?: string;
+  }[];
+  [k: string]: unknown;
+}
+
+/**
+ * Something that happened on a date.
+ */
+export interface EventFields {
+  /**
+   * The record's identity, a ULID, permanent across moves and renames.
+   */
+  id: string;
+  /**
+   * One of the record types that the store's store.yaml declares.
+   */
+  'record-type': string;
+  /**
+   * A one-line description of the record.
+   */
+  title: string;
+  /**
+   * When the record was written: a UTC timestamp, or a calendar date when the time of day is not known.
+   */
+  'created-at': string;
+  /**
+   * Free-form tags.
+   */
+  tags?: string[];
+  /**
+   * The record that this one replaces.
+   */
+  supersedes?: string;
+  /**
+   * The evidence for what the record states: references to records, normally documents, or material outside every store.
+   *
+   * Items: A reference to a record, or material outside every store, named by at least one of kind, ref, and url.
+   */
+  sources?: (
+    | string
+    | {
+        /**
+         * What the material is, such as web-page or email-thread.
+         */
+        kind?: string;
+        /**
+         * An identifier of the material in its own system.
+         */
+        ref?: string;
+        /**
+         * Where the material can be read.
+         */
+        url?: string;
+      }
+  )[];
+  /**
+   * The same thing as another system holds it, such as an entry in the books or a ticket.
+   *
+   * Items: An item in another system that corresponds to the record. It needs a ref or a url.
+   */
+  'external-refs'?: ((
+    | {
+        /**
+         * The item's identifier in the system.
+         */
+        ref: string;
+      }
+    | {
+        /**
+         * Where the item can be read.
+         */
+        url: string;
+      }
+  ) & {
+    /**
+     * The system that holds the item, such as books or registry.
+     */
+    system: string;
+    /**
+     * What the item is to the record, which tells apart several items of one system.
+     */
+    kind?: string;
+    /**
+     * The item's identifier in the system.
+     */
+    ref?: string;
+    /**
+     * Where the item can be read.
+     */
+    url?: string;
+  })[];
+  /**
+   * What happened, such as tax-filing or dividend.
+   */
+  kind: string;
+  /**
+   * When it happened.
+   */
+  date: string;
+  /**
+   * The entities involved, each with the part that it played in the event.
+   */
+  participants?: {
+    /**
+     * The entity involved.
+     */
+    entity: string;
+    /**
+     * The part that the entity played, such as filer.
+     */
+    role?: string;
+  }[];
+  [k: string]: unknown;
+}

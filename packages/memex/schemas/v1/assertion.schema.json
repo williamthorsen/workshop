@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/assertion.schema.json",
+  "title": "Assertion",
+  "description": "A piece of knowledge.",
+  "type": "object",
+  "properties": {
+    "applies-to": {
+      "title": "Applies to",
+      "description": "The contexts in which the assertion holds.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "verified-at": {
+      "title": "Verified at",
+      "description": "When the assertion was last checked against its sources: a UTC timestamp, or a calendar date.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/timestamp"
+    }
+  },
+  "x-memex-order": ["applies-to", "verified-at"]
+}

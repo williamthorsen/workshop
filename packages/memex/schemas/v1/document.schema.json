@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/document.schema.json",
+  "title": "Document",
+  "description": "A file, such as a contract, a filed return, or a resolution.",
+  "type": "object",
+  "required": ["kind"],
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "description": "Such as contract, tax-return, or resolution.",
+      "type": "string",
+      "minLength": 1
+    },
+    "file": {
+      "title": "File",
+      "description": "The attachment, relative to the store root, under files/.",
+      "type": "string",
+      "pattern": "^files/[^/].*$"
+    },
+    "date": {
+      "title": "Date",
+      "description": "The document's date: signed, issued, or filed.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+    }
+  },
+  "x-memex-order": ["kind", "date", "file"]
+}

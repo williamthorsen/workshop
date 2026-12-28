@@ -89,6 +89,8 @@ const config = defineConfig([
     ...commonIgnores,
     ...toolIgnores,
     'packages/compositor/samples/**',
+    // Generated from the memex schemas; its freshness test is what checks it.
+    'packages/memex/src/generated/**',
     'packages/readyup/presentation/captures/**',
     'packages/readyup/presentation/deck.js',
   ]),

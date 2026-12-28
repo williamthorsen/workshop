@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json",
+  "title": "Common record fields",
+  "description": "The fields that a record of any type may contain. A record is validated against this schema composed with its type's schema.",
+  "type": "object",
+  "required": ["id", "record-type", "title", "created-at"],
+  "properties": {
+    "id": {
+      "title": "ID",
+      "description": "The record's identity, a ULID, permanent across moves and renames.",
+      "$ref": "#/$defs/ulid"
+    },
+    "record-type": {
+      "title": "Record type",
+      "description": "One of the record types that the store's store.yaml declares.",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "title": "Title",
+      "description": "A one-line description of the record.",
+      "type": "string",
+      "minLength": 1
+    },
+    "created-at": {
+      "title": "Created at",
+      "description": "When the record was written: a UTC timestamp, or a calendar date when the time of day is not known.",
+      "$ref": "#/$defs/timestamp"
+    },
+    "tags": {
+      "title": "Tags",
+      "description": "Free-form tags.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "supersedes": {
+      "title": "Supersedes",
+      "description": "The record that this one replaces.",
+      "$ref": "#/$defs/reference",
+      "x-memex-ref": {}
+    },
+    "sources": {
+      "title": "Sources",
+      "description": "The evidence for what the record states: references to records, normally documents, or material outside every store.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "external-refs": {
+      "title": "External refs",
+      "description": "The same thing as another system holds it, such as an entry in the books or a ticket.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/external-ref"
+      }
+    }
+  },
+  "x-memex-order": [
+    "id",
+    "record-type",
+    "kind",
+    "title",
+    "created-at",
+    "tags",
+    "supersedes",
+    "sources",
+    "external-refs"
+  ],
+  "$defs": {
+    "ulid": {
+      "title": "ULID",
+      "description": "A ULID in canonical upper-case Crockford base32.",
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "reference": {
+      "title": "Reference",
+      "description": "The target record's filename stem: <slug>--<ulid>, or the bare <ulid> for a record of a type without a slug.",
+      "type": "string",
+      "pattern": "^([a-z0-9]+(-[a-z0-9]+)*--)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "timestamp": {
+      "title": "Timestamp",
+      "description": "A UTC timestamp, YYYY-MM-DDTHH:MM:SSZ, or a calendar date, YYYY-MM-DD.",
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      ]
+    },
+    "date": {
+      "title": "Date",
+      "description": "A calendar date, YYYY-MM-DD.",
+      "type": "string",
+      "format": "date"
+    },
+    "source": {
+      "title": "Source",
+      "description": "A reference to a record, or material outside every store, named by at least one of kind, ref, and url.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/reference",
+          "x-memex-ref": {}
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "title": "Kind",
+              "description": "What the material is, such as web-page or email-thread.",
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "title": "Ref",
+              "description": "An identifier of the material in its own system.",
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "title": "URL",
+              "description": "Where the material can be read.",
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        }
+      ]
+    },
+    "external-ref": {
+      "title": "External ref",
+      "description": "An item in another system that corresponds to the record. It needs a ref or a url.",
+      "type": "object",
+      "required": ["system"],
+      "anyOf": [
+        {
+          "required": ["ref"]
+        },
+        {
+          "required": ["url"]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "title": "System",
+          "description": "The system that holds the item, such as books or registry.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "title": "Kind",
+          "description": "What the item is to the record, which tells apart several items of one system.",
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "title": "Ref",
+          "description": "The item's identifier in the system.",
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "title": "URL",
+          "description": "Where the item can be read.",
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    }
+  }
+}

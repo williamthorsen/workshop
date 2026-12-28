@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/store.schema.json",
+  "title": "memex store manifest",
+  "description": "The store.yaml at a store's root.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec-version", "id", "title", "scope", "visibility", "record-types"],
+  "properties": {
+    "spec-version": {
+      "title": "Spec version",
+      "description": "The version of the memex format to which the store conforms.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "id": {
+      "title": "ID",
+      "description": "The store's name, unique among the stores that a caller opens together.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "title": {
+      "title": "Title",
+      "description": "A human-readable name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "title": "Scope",
+      "description": "What belongs in the store, in one sentence.",
+      "type": "string",
+      "minLength": 1
+    },
+    "visibility": {
+      "title": "Visibility",
+      "description": "How widely the store is shared.",
+      "enum": ["private", "shared", "public"]
+    },
+    "sidecars": {
+      "title": "Sidecars",
+      "description": "Glob patterns, relative to records/, of the files that are not records.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "record-types": {
+      "title": "Record types",
+      "description": "Each record type that the store uses. A store-local type requires a schema.",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "assertion": {
+          "$ref": "#/$defs/type-entry"
+        },
+        "document": {
+          "$ref": "#/$defs/type-entry"
+        },
+        "entity": {
+          "$ref": "#/$defs/type-entry"
+        },
+        "event": {
+          "$ref": "#/$defs/type-entry"
+        }
+      },
+      "additionalProperties": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/type-entry"
+          },
+          {
+            "required": ["schema"]
+          }
+        ]
+      },
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    }
+  },
+  "$defs": {
+    "type-entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "title": "Schema",
+          "description": "A JSON Schema, relative to the store root. It defines a store-local type, and it constrains a core type as an overlay.",
+          "type": "string",
+          "minLength": 1
+        },
+        "directory": {
+          "title": "Directory",
+          "description": "The folder under records/ into which create writes a record of the type when the caller does not name one.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kinds": {
+          "title": "Kinds",
+          "description": "The kinds of the type that the store declares. When a type declares kinds, a record of any other kind is an error.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/kind-entry"
+          }
+        },
+        "slug": {
+          "title": "Slug",
+          "description": "Whether a record of the type has a slug in its filename.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "kind-entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "title": "Schema",
+          "description": "A JSON Schema, relative to the store root. It defines a store-local type, and it constrains a core type as an overlay.",
+          "type": "string",
+          "minLength": 1
+        },
+        "directory": {
+          "title": "Directory",
+          "description": "The folder under records/ into which create writes a record of the type when the caller does not name one.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

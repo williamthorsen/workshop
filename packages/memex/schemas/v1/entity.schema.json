@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/entity.schema.json",
+  "title": "Entity",
+  "description": "A person or an organization.",
+  "type": "object",
+  "required": ["kind"],
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "description": "person, company, government, or another kind that the store uses.",
+      "type": "string",
+      "minLength": 1
+    },
+    "identifiers": {
+      "title": "Identifiers",
+      "description": "The values by which a scheme identifies the entity, such as a registration number, an email domain, or a chat channel.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["scheme", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "scheme": {
+            "title": "Scheme",
+            "description": "The scheme that issues the identifier.",
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "title": "Value",
+            "description": "The identifier.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "contacts": {
+      "title": "Contacts",
+      "description": "Email addresses, phone numbers, postal addresses, and websites.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "description": "email, phone, postal-address, website, or another kind.",
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "title": "Value",
+            "description": "The contact detail.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "relations": {
+      "title": "Relations",
+      "description": "This entity's relations to others, such as employee-of or director-of. The inverse of each is derived, not stored.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "entity"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "description": "The relation, such as employee-of, director-of, or accountant-for.",
+            "type": "string",
+            "minLength": 1
+          },
+          "entity": {
+            "title": "Entity",
+            "description": "The entity to which this one is related.",
+            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/reference",
+            "x-memex-ref": {
+              "record-type": "entity"
+            }
+          },
+          "from": {
+            "title": "From",
+            "description": "The first day of the relation.",
+            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+          },
+          "to": {
+            "title": "To",
+            "description": "The last day of the relation.",
+            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+          }
+        }
+      }
+    }
+  },
+  "x-memex-order": ["kind", "identifiers", "contacts", "relations"]
+}

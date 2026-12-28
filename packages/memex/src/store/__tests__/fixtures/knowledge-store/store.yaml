@@ -1,0 +1,8 @@
+spec-version: 1
+id: example-knowledge
+title: Example knowledge
+scope: What is known about filing rules.
+visibility: private
+record-types:
+  assertion:
+    directory: assertions

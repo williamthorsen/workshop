@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/event.schema.json",
+  "title": "Event",
+  "description": "Something that happened on a date.",
+  "type": "object",
+  "required": ["kind", "date"],
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "description": "What happened, such as tax-filing or dividend.",
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "title": "Date",
+      "description": "When it happened.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+    },
+    "participants": {
+      "title": "Participants",
+      "description": "The entities involved, each with the part that it played in the event.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["entity"],
+        "additionalProperties": false,
+        "properties": {
+          "entity": {
+            "title": "Entity",
+            "description": "The entity involved.",
+            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/reference",
+            "x-memex-ref": {
+              "record-type": "entity"
+            }
+          },
+          "role": {
+            "title": "Role",
+            "description": "The part that the entity played, such as filer.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "x-memex-order": ["kind", "date", "participants"]
+}
