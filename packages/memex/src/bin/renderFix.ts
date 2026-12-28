@@ -28,15 +28,18 @@ export function renderFix(result: FixResult, options: { readonly json: boolean }
 
 // region | Helpers
 
+/** Returns the count with its noun, plural unless the count is 1. */
 function count(value: number, noun: string): string {
   return `${value} ${noun}${value === 1 ? '' : 's'}`;
 }
 
+/** Renders a repair as its file, its field or line, and the text before and after. */
 function renderRepair(repair: Repair): string {
   const where = repair.field ?? `line ${String(repair.line)}`;
   return `${repair.path}: ${where}: ${repair.from} -> ${repair.to}`;
 }
 
+/** Renders the closing line: the repairs made, those that a dry run would make, or that there is nothing to fix. */
 function renderSummary(repairs: number, records: number, dryRun: boolean): string {
   if (repairs === 0) return 'memex fix: nothing to fix';
   const made = `${count(repairs, 'repair')} in ${count(records, 'record')}`;

@@ -11,6 +11,7 @@ import { type BodyEdit, editRecord } from '../write/editRecord.ts';
 import { type FrontmatterEdit, resolveBareSlugEdits } from '../write/rewriteBareSlugs.ts';
 import { createSnapshotContext, type WriteContext } from '../write/write-context.ts';
 import type { CheckedFinding } from './checkStores.ts';
+import { compareCodePoints } from './compareCodePoints.ts';
 import { displayPath, openContainingStore, type OpenedStore, type UnopenableStore } from './openContainingStore.ts';
 
 /** What `memex fix` repairs: the records at or under a path, by default the store around the working directory. */
@@ -114,15 +115,12 @@ interface PlannedRepairs {
   readonly findings: Finding[];
 }
 
-function compareCodePoints(left: string, right: string): number {
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
-
+/** Returns the members that every finding of a record names: its file and its id. */
 function findingBase(entry: RecordEntry): Pick<Finding, 'path' | 'recordId'> {
   return { path: entry.record.path, recordId: entry.record.id };
 }
 
+/** Reports whether a record's file is the scope's path or lies under it; an empty prefix covers the store. */
 function isInScope(file: string, prefix: string): boolean {
   return prefix === '' || file === prefix || file.startsWith(`${prefix}/`);
 }
@@ -219,10 +217,12 @@ function sortByFieldOrder(fields: PlannedRepairs['fields'], order: readonly stri
   return fields.toSorted((left, right) => locate(left.repair) - locate(right.repair));
 }
 
+/** Returns a relative path with forward slashes, as a store lists its files. */
 function toPosix(file: string): string {
   return file.split(path.sep).join('/');
 }
 
+/** Returns the finding with the displayed root of its store. */
 function withStore(finding: Finding, store: string): CheckedFinding {
   return { ...finding, store };
 }

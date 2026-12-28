@@ -24,6 +24,7 @@ export function renderRecords(
 
 // region | Helpers
 
+/** Renders a record as its path and its title, separated by a tab. */
 function renderLine(record: ListedRecord): string {
   const title = record.fields['title'];
   return `${record.path}\t${typeof title === 'string' ? title : ''}\n`;

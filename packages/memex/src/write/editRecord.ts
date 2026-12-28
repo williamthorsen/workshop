@@ -105,6 +105,7 @@ function applySplices(text: string, splices: readonly Splice[]): string {
   return result;
 }
 
+/** Reports whether a value is a scalar, a sequence, or a map, rather than an alias or a pair. */
 function isNode(value: unknown): value is Node {
   return isScalar(value) || isSeq(value) || isMap(value);
 }
@@ -150,6 +151,7 @@ function locateScalar(document: Document, edit: FrontmatterEdit): Splice | undef
   return undefined;
 }
 
+/** Returns the child of a sequence or a map that a pointer segment names, or `undefined` for any other node. */
 function readChild(node: unknown, segment: string): Node | undefined {
   if (isSeq(node)) {
     const item: unknown = node.items[Number(segment)];
@@ -162,6 +164,7 @@ function readChild(node: unknown, segment: string): Node | undefined {
   return undefined;
 }
 
+/** Returns the key by which two errors count as the same: their code and their field. */
 function toErrorKey(finding: Finding): string {
   return `${finding.code}\0${finding.field ?? ''}`;
 }

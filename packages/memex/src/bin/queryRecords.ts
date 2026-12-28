@@ -1,6 +1,7 @@
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import type { MemexRecord, RecordQuery } from '../model/types.ts';
+import { compareCodePoints } from './compareCodePoints.ts';
 import type { NotFoundResult } from './getRecord.ts';
 import { displayPath, openContainingStore, type OpenedStore, type UnopenableStore } from './openContainingStore.ts';
 import { readRecordId } from './readRecordId.ts';
@@ -66,11 +67,6 @@ type Lookup =
   | { readonly kind: 'external-ref'; readonly system: string; readonly ref: string }
   | { readonly kind: 'identifier'; readonly scheme: string; readonly value: string };
 
-function compareCodePoints(left: string, right: string): number {
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
-
 /** Returns the one complete pair of lookup flags, or throws a `UsageError` that names the two accepted pairs. */
 function readLookup(options: FindOptions): Lookup {
   const { scheme, value, system, ref } = options;
@@ -86,10 +82,12 @@ function readLookup(options: FindOptions): Lookup {
   throw new UsageError(`nothing to find; ${pairs}`);
 }
 
+/** Returns a record as a listing shows it. */
 function toListedRecord(opened: OpenedStore, record: MemexRecord): ListedRecord {
   return { id: record.id, path: displayPath(opened, record.path), storeId: record.storeId, fields: record.fields };
 }
 
+/** Returns the records as a listing of the opened store, ordered by path. */
 function toRecordsResult(opened: OpenedStore, records: readonly MemexRecord[]): RecordsResult {
   const listed = records.map((record) => toListedRecord(opened, record));
   return { kind: 'records', records: listed.toSorted((left, right) => compareCodePoints(left.path, right.path)) };
