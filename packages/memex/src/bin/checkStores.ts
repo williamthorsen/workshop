@@ -88,7 +88,8 @@ function resolveRoot(operand: string, cwd: string): string {
 
 /** Returns the distinct real paths of the stores to check, in the order in which the operands name them. */
 function resolveRoots(operands: readonly string[], cwd: string): string[] {
-  if (operands.length === 0) return [findContainingStore(cwd)];
+  if (operands.length === 0)
+    return [findContainingStore(cwd, "run memex check inside a store, or pass a store's directory")];
   return [...new Set(operands.map((operand) => resolveRoot(operand, cwd)))];
 }
 

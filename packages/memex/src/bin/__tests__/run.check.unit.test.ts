@@ -126,7 +126,9 @@ describe('memex check', () => {
     const { exitCode, stderr } = await check(tree, [], 'empty');
 
     expect(exitCode).toBe(2);
-    expect(stderr).toMatch(/nor any directory above it contains store\.yaml/);
+    expect(stderr).toMatch(
+      /nor any directory above it contains store\.yaml; run memex check inside a store, or pass a store's directory/,
+    );
   });
 });
 

@@ -46,7 +46,7 @@ export type NewRecordResult =
  */
 export async function newRecord(options: NewRecordOptions): Promise<NewRecordResult> {
   const cwd = fs.realpathSync(options.cwd);
-  const root = findContainingStore(cwd);
+  const root = findContainingStore(cwd, 'run memex new inside a store');
   const store = path.relative(cwd, root) || '.';
   const result = await createRecord(root, buildInput(options, cwd));
   if (!result.ok)

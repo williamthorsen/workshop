@@ -114,7 +114,10 @@ describe(newRecord, () => {
   it('rejects a working directory outside any store as a usage error', async () => {
     using tree = createTempTree({ 'empty/file.txt': '' });
 
-    await expect(create(tree, { recordType: 'assertion', title: 'X' }, 'empty')).rejects.toThrow(UsageError);
+    const created = create(tree, { recordType: 'assertion', title: 'X' }, 'empty');
+
+    await expect(created).rejects.toThrow(UsageError);
+    await expect(created).rejects.toThrow(/contains store\.yaml; run memex new inside a store$/);
   });
 });
 

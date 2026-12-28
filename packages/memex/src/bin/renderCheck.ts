@@ -24,17 +24,17 @@ export function renderCheck(result: CheckResult, options: { readonly json: boole
   };
 }
 
-/** Renders a finding as its file, relative to the working directory, followed by its severity, code, and message. */
-export function renderFinding(finding: CheckedFinding): string {
-  const file = finding.store === undefined || finding.store === '.' ? finding.path : `${finding.store}/${finding.path}`;
-  return `${file}: ${finding.severity} ${finding.code}: ${finding.message}`;
-}
-
 /** The text that a command writes to each stream, and the exit code with which it ends. */
 export interface RenderedOutput {
   readonly exitCode: number;
   readonly stderr: string;
   readonly stdout: string;
+}
+
+/** Renders a finding as its file, relative to the working directory, followed by its severity, code, and message. */
+export function renderFinding(finding: CheckedFinding): string {
+  const file = finding.store === undefined || finding.store === '.' ? finding.path : `${finding.store}/${finding.path}`;
+  return `${file}: ${finding.severity} ${finding.code}: ${finding.message}`;
 }
 
 // region | Helpers
