@@ -27,17 +27,27 @@
     ".": {
       "import": "./dist/esm/index.js",
       "types": "./dist/esm/index.d.ts"
-    }
+    },
+    "./schemas/*": "./schemas/*"
   },
   "files": [
     ".meta/changelog.json",
     "CHANGELOG.md",
-    "dist"
+    "dist",
+    "schemas"
   ],
   "scripts": {
+    "generate:types": "node scripts/generate-types.ts",
     "prepare": "nmr-compile"
   },
+  "dependencies": {
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "ulid": "catalog:",
+    "yaml": "catalog:"
+  },
   "devDependencies": {
+    "json-schema-to-typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
