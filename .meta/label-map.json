@@ -26,6 +26,7 @@
     "git-tools": "scope:git-tools",
     "image-tools": "scope:image-tools",
     "launchd-agent": "scope:launchd-agent",
+    "memex": "scope:memex",
     "nodejs-tools": "scope:nodejs-tools",
     "npm-tools": "scope:npm-tools",
     "overlay": "scope:overlay",

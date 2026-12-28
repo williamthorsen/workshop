@@ -63,6 +63,8 @@ const ROOT_MODULES: Readonly<Record<string, readonly string[]>> = {
   // The one exception is the entry point.
   'launchd-agent': ['index.ts'],
   // The one exception is the entry point.
+  memex: ['index.ts'],
+  // The one exception is the entry point.
   'nodejs-tools': ['index.ts'],
   'npm-tools': [],
   // The exceptions name the package rather than a role within it.
