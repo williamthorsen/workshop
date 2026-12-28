@@ -1,0 +1,17 @@
+spec-version: 1
+id: example-records
+title: Example Co. records
+scope: The company's parties, events, and documents.
+visibility: private
+sidecars:
+  - accounts/*/todo.md
+record-types:
+  entity:
+    kinds:
+      person:
+        directory: people
+      company: {}
+  event: {}
+  document:
+    directory: documents
+  assertion: {}
