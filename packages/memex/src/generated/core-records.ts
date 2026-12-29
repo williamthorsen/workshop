@@ -98,6 +98,128 @@ export interface AssertionFields {
 }
 
 /**
+ * An obligation due by a time or a date, with whether it was met and what met it.
+ */
+export interface DeadlineFields {
+  /**
+   * The record's identity, a ULID, permanent across moves and renames.
+   */
+  id: string;
+  /**
+   * One of the record types that the store's store.yaml declares.
+   */
+  'record-type': string;
+  /**
+   * A one-line description of the record.
+   */
+  title: string;
+  /**
+   * When the record was written: a UTC timestamp, or a calendar date when the time of day is not known.
+   */
+  'created-at': string;
+  /**
+   * Free-form tags.
+   */
+  tags?: string[];
+  /**
+   * The record that this one replaces.
+   */
+  supersedes?: string;
+  /**
+   * The evidence for what the record states: references to records, normally documents, or material outside every store.
+   *
+   * Items: A reference to a record, or material outside every store, named by at least one of kind, ref, and url.
+   */
+  sources?: (
+    | string
+    | {
+        /**
+         * What the material is, such as web-page or email-thread.
+         */
+        kind?: string;
+        /**
+         * An identifier of the material in its own system.
+         */
+        ref?: string;
+        /**
+         * Where the material can be read.
+         */
+        url?: string;
+      }
+  )[];
+  /**
+   * The same thing as another system holds it, such as an entry in the books or a ticket.
+   *
+   * Items: An item in another system that corresponds to the record. It needs a ref or a url.
+   */
+  'external-refs'?: ((
+    | {
+        /**
+         * The item's identifier in the system.
+         */
+        ref: string;
+      }
+    | {
+        /**
+         * Where the item can be read.
+         */
+        url: string;
+      }
+  ) & {
+    /**
+     * The system that holds the item, such as books or registry.
+     */
+    system: string;
+    /**
+     * What the item is to the record, which tells apart several items of one system.
+     */
+    kind?: string;
+    /**
+     * The item's identifier in the system.
+     */
+    ref?: string;
+    /**
+     * Where the item can be read.
+     */
+    url?: string;
+  })[];
+  /**
+   * What is due, such as tax-filing or payment.
+   */
+  kind: string;
+  /**
+   * When it is due. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.
+   */
+  due: string;
+  /**
+   * The state of the obligation: open (not yet met, missed, or waived), met, missed (not met by its due date; a met-by records a late fulfilment), or waived (released, with the waiver among the sources).
+   */
+  status: 'open' | 'met' | 'missed' | 'waived';
+  /**
+   * The records that met the obligation, normally events or documents. Required when the status is met.
+   *
+   * Items: The target record's filename stem: <slug>--<ulid>, or the bare <ulid> for a record of a type without a slug.
+   */
+  'met-by'?: string[];
+  /**
+   * The entities involved, each with its part, such as obligor or authority.
+   *
+   * Items: An entity involved in a record, with the part that it plays.
+   */
+  participants?: {
+    /**
+     * The entity involved.
+     */
+    entity: string;
+    /**
+     * The part that the entity plays, such as filer or obligor.
+     */
+    role?: string;
+  }[];
+  [k: string]: unknown;
+}
+
+/**
  * A file, such as a contract, an email, a filed return, or a resolution.
  */
 export interface DocumentFields {
@@ -438,6 +560,8 @@ export interface EventFields {
   end?: string;
   /**
    * The entities involved, each with the part that it played in the event.
+   *
+   * Items: An entity involved in a record, with the part that it plays.
    */
   participants?: {
     /**
@@ -445,7 +569,7 @@ export interface EventFields {
      */
     entity: string;
     /**
-     * The part that the entity played, such as filer.
+     * The part that the entity plays, such as filer or obligor.
      */
     role?: string;
   }[];

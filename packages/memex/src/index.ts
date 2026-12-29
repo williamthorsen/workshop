@@ -1,4 +1,10 @@
-export type { AssertionFields, DocumentFields, EntityFields, EventFields } from './generated/core-records.ts';
+export type {
+  AssertionFields,
+  DeadlineFields,
+  DocumentFields,
+  EntityFields,
+  EventFields,
+} from './generated/core-records.ts';
 export { deriveSlug } from './ids/deriveSlug.ts';
 export { mintId } from './ids/mintId.ts';
 export type {

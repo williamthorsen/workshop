@@ -9,7 +9,7 @@ memex is a standard format for a store of linked records, kept as plain files in
 One format serves two kinds of store:
 
 - **Knowledge stores:** notes of what is known, written by a person or an agent.
-- **Records stores:** the people and organizations that one deals with, what happened and when, and the documents that prove it.
+- **Records stores:** the people and organizations that one deals with, what happened and when, what is due and whether it was met, and the documents that prove it.
 
 Because both kinds share the format, one toolset works across all of them, and a record in one store can link to a record in another.
 
@@ -17,7 +17,7 @@ Because both kinds share the format, one toolset works across all of them, and a
 
 - **Not a database.** A store is files that a person can read, diff, and review in a pull request. A query index, if one is ever needed, is derived from the files and disposable.
 - **Not a ledger.** Money is kept in the books. A record points to an entry in the books and never replaces it.
-- **Not a domain model.** The format defines four general record types. The kinds and fields of a particular domain, such as corporate filings, belong to the stores that use them.
+- **Not a domain model.** The format defines five general record types. The kinds and fields of a particular domain, such as corporate filings, belong to the stores that use them.
 - **Not a secret store.** A record never contains sensitive personal data, such as a government ID number or a birthdate.
 
 ## Format
@@ -187,8 +187,8 @@ A body link is `[[<target>]]`, `[[<target>|<label>]]`, `[[<target>#<heading>]]`,
 ### Dates
 
 - `created-at` and `verified-at` are UTC timestamps, `YYYY-MM-DDTHH:MM:SSZ`, because they record when something was done to a file. Each also accepts a calendar date, for a record whose time of day is not known: A converter does not invent one.
-- `date` and `end` of an event, `date` of a document, and `from` and `to` of a relation each accept a UTC timestamp, a calendar date, `YYYY-MM-DD`, a month, `YYYY-MM`, or a year, `YYYY`, so that a record states what its source states: the moment of a meeting or an email, the day of a filing, or only the month or the year. A converter neither invents a precision that its source lacks nor discards one that its source has.
-- memex reads every date in UTC. A calendar date, a month, or a year stands for its whole span in UTC, so `2026-03-14` covers the moments from `2026-03-14T00:00:00Z` up to `2026-03-15T00:00:00Z`, and an `end` or a `to` of `2026-03` includes March. A span sorts by its start.
+- `date` and `end` of an event, `due` of a deadline, `date` of a document, and `from` and `to` of a relation each accept a UTC timestamp, a calendar date, `YYYY-MM-DD`, a month, `YYYY-MM`, or a year, `YYYY`, so that a record states what its source states: the moment of a meeting or an email, the day of a filing, or only the month or the year. A converter neither invents a precision that its source lacks nor discards one that its source has.
+- memex reads every date in UTC. A calendar date, a month, or a year stands for its whole span in UTC, so `2026-03-14` covers the moments from `2026-03-14T00:00:00Z` up to `2026-03-15T00:00:00Z`, and an `end`, a `due`, or a `to` of `2026-03` includes March. A span sorts by its start.
 
 ## Core record types
 
@@ -217,6 +217,24 @@ Something that happens at a time or on a date, whether it has happened yet or no
 | `participants` | list of `{entity, role?}` | no       | The entities involved, each with the part that it played in the event |
 
 The documents that record or prove an event are its `sources`, and its entry in the books is one of its `external-refs`.
+
+### `deadline`
+
+An obligation due by a time or a date, with whether it was met and what met it.
+
+| Field          | Type                      | Required | Meaning                                                                     |
+| -------------- | ------------------------- | -------- | --------------------------------------------------------------------------- |
+| `kind`         | string                    | yes      | What is due, such as `tax-filing` or `payment`                              |
+| `due`          | date                      | yes      | When it is due. A day, a month, or a year includes its whole span           |
+| `status`       | string                    | yes      | `open`, `met`, `missed`, or `waived`                                        |
+| `met-by`       | list of references        | no       | The records that met it, normally events or documents                       |
+| `participants` | list of `{entity, role?}` | no       | The entities involved, such as the obligor and the authority, as on `event` |
+
+- `met-by` is required when `status` is `met`. With `missed`, it records a late fulfilment.
+- `status` is the state of the obligation, not of the record, and it is stored rather than derived: Whether a deadline was met is a judgment that the dates do not settle, because a filing can arrive on time and be rejected, and a waiver cannot be derived at all.
+- An `open` deadline whose `due` has passed is overdue. A reader derives that, and `check` never compares `due` with the current time, so that its result does not depend on when it runs.
+- What imposes the deadline, such as a law or a contract, is among its `sources`, and so is the document that waives it.
+- A recurring obligation is one deadline per occurrence.
 
 ### `document`
 
@@ -451,13 +469,13 @@ interface Finding {
 - A `MemexRecord`, a `RecordLink`, and a `Finding` are plain data that serialize to JSON without loss, so an app can send them to a browser.
 - Parsing, validation, and resolution read files only through a `FileSource`, so they work over any source that a caller supplies.
 - A store check that compares two revisions, such as one that forbids a change to a committed record, opens the other revision itself with `readGitTree`.
-- The package exports a typed interface for each core type's fields, generated from the schemas, for use as `TFields`: `EntityFields`, `EventFields`, `DocumentFields`, and `AssertionFields`. The interfaces keep the kebab-case names of the file, so a field has one name in the file, in the schema, and in code.
+- The package exports a typed interface for each core type's fields, generated from the schemas, for use as `TFields`: `EntityFields`, `EventFields`, `DocumentFields`, `AssertionFields`, and `DeadlineFields`. The interfaces keep the kebab-case names of the file, so a field has one name in the file, in the schema, and in code.
 - `list` does not take a predicate: A caller filters the array that it returns.
 - The core finding codes are `schema`, `unresolved-reference`, `unresolved-slug`, `reference-type-mismatch`, `stale-reference-label`, `reference-to-less-shared-store`, `missing-file`, `duplicate-id`, `duplicate-identifier`, `duplicate-slug`, `id-filename-mismatch`, `not-a-record`, `conflict`, `unknown-record-type`, `unknown-kind`, and `unsupported-spec-version`. A store check names its codes `<store-id>/<name>`, which keeps them apart from the core codes and from another store's.
 
 ## CLI
 
-- `memex init [<path>]` creates a store by writing its `store.yaml`, as "`store.yaml`" defines it, in the directory, by default the working directory, and prints the file's path. `--title` and `--scope` are required; `id` defaults to the directory's name, `visibility` to `private`, `spec-version` to the one that the package supports, and `record-types` to the four core types, and `--id`, `--visibility`, and `--types`, a comma-separated list, override them. The manifest is validated as `check` validates it and is not written when a finding is an error: The command prints the findings on stderr and exits 1. A directory that does not exist or already contains `store.yaml` is a usage error, as is a directory whose name is not a valid id when `--id` is not given. It writes nothing else: It does not run `git init`, create folders, or register the store, because finding stores is the caller's job, as "References" states.
+- `memex init [<path>]` creates a store by writing its `store.yaml`, as "`store.yaml`" defines it, in the directory, by default the working directory, and prints the file's path. `--title` and `--scope` are required; `id` defaults to the directory's name, `visibility` to `private`, `spec-version` to the one that the package supports, and `record-types` to the five core types, and `--id`, `--visibility`, and `--types`, a comma-separated list, override them. The manifest is validated as `check` validates it and is not written when a finding is an error: The command prints the findings on stderr and exits 1. A directory that does not exist or already contains `store.yaml` is a usage error, as is a directory whose name is not a valid id when `--id` is not given. It writes nothing else: It does not run `git init`, create folders, or register the store, because finding stores is the caller's job, as "References" states.
 - `memex check [<path>...]` validates the stores at the paths together, by default the store that contains the working directory, prints each finding, and exits 1 when one is an error. `--staged` validates the git index rather than the working tree, which is what a pre-commit hook needs, and `--tree <rev>` validates a commit.
 - `memex new <record-type>` creates a record through `createRecord` in the store that contains the working directory, and prints its path. The record type must be one that the store declares. `--from <file>` reads the record's fields and body from a Markdown file with frontmatter, and `--from -` from stdin, so that an agent writes a complete record with one command. `--title` and `--kind` set those fields, overriding the input's; `--dir <path>` names the record's folder under `records/`, and `--slug <slug>` its slug. A record that fails validation is not written: The command prints the findings on stderr and exits 1.
 - `memex get <id>` prints a record of the store that contains the working directory: its file exactly as stored, or under `--json` its `MemexRecord`, with `path` relative to the working directory. `<id>` is the record's ULID or its stem, `<slug>--<ulid>`, whose slug is ignored; a bare slug is a usage error, because several records may share it. An id that the store does not contain fails the run with a message on stderr and nothing on stdout.
@@ -489,7 +507,10 @@ Each of these can be added later without changing an existing method or a record
 | `created-at` and `verified-at`, not `created` and `last-verified` | A name that ends in `-at` states that the value is a time; `created` alone reads as a boolean                                                                                                                                                                      |
 | ULIDs as identity                                                 | Globally unique without coordination, sortable by time, and independent of the path                                                                                                                                                                                |
 | `record-type`, not `type`                                         | `type` is overloaded; the prefix keeps it unambiguous, and kebab-case matches every other field                                                                                                                                                                    |
-| Four core types                                                   | People and organizations, dated events, documents, and knowledge cover both kinds of store; everything else is a `kind` or a store-local type                                                                                                                      |
+| Five core types                                                   | People and organizations, dated events, obligations with a due date, documents, and knowledge cover both kinds of store; everything else is a `kind` or a store-local type                                                                                         |
+| `deadline` as a core type, not an `event` kind                    | Kinds belong to stores, so the core cannot define fields for one kind, and an event is something that happens, which a missed deadline never does                                                                                                                  |
+| `met-by` on the deadline                                          | The status and its evidence stay in one record, so closing a deadline is one edit, and a reader sees both without a lookup of referrers                                                                                                                            |
+| A deadline's `status` stored, not derived                         | Whether a deadline was met is a judgment that its dates do not settle, and a waiver cannot be derived; a stored value also keeps `check` independent of the current time                                                                                           |
 | Relations stored on one side                                      | Storing both sides states the same fact twice, and the two copies drift                                                                                                                                                                                            |
 | Edits in place, with git as history                               | Immutable records and correction chains cost more than a small store gains from them, and a rule against edits blocks the correction of a plain defect. A store that needs such a rule for a type enforces it with a check of its own                              |
 | Free folders under `records/`                                     | A type folder restates `record-type`, and it prevents a store from grouping the records of one account, which is how its agents read them                                                                                                                          |
@@ -524,7 +545,7 @@ Each of these can be added later without changing an existing method or a record
 | `store.yaml` is closed                                            | An open file would accept a mistyped key, and a tool's configuration has files of its own                                                                                                                                                                          |
 | `check` covers `records/` only                                    | A store's root contains a README and tool configuration, so a rule against undefined entries there would fail on correct stores. A tool that migrates a store adds a store check against its old layout                                                            |
 
-Dropped after review, each because a small store does not need it and because it can be added later without changing records already written: domain payload standards, versioned profiles, content hashes, lifecycle states, valid-time axes, encrypted fields, stored projections, and a JSON-LD context.
+Dropped after review, each because a small store does not need it and because it can be added later without changing records already written: domain payload standards, versioned profiles, content hashes, lifecycle states, valid-time axes, encrypted fields, stored projections, and a JSON-LD context. The lifecycle states are those of a record, such as draft or archived; a deadline's `status` is the state of the obligation that the record describes.
 
 ## Migration from `kb`
 

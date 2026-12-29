@@ -2,7 +2,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 import type { Ajv2020, ValidateFunction } from 'ajv/dist/2020.js';
 
 import type { Finding, StoreManifest } from '../model/types.ts';
-import { getCoreSchemaId, isCoreRecordType, type JsonSchema } from '../schemas/coreSchemas.ts';
+import { CORE_RECORD_TYPES, getCoreSchemaId, isCoreRecordType, type JsonSchema } from '../schemas/coreSchemas.ts';
 import { createSchemaValidator } from '../schemas/createSchemaValidator.ts';
 
 /** The record type and kind that an `x-memex-ref` annotation requires of a reference's target. */
@@ -35,7 +35,7 @@ export class StoreSchemas {
     this.manifest = manifest;
     this.ajv = createSchemaValidator();
     const findings: Finding[] = [];
-    for (const name of ['common', 'assertion', 'document', 'entity', 'event'] as const) {
+    for (const name of ['common', ...CORE_RECORD_TYPES] as const) {
       const id = getCoreSchemaId(name);
       const schema = this.ajv.getSchema(id)?.schema;
       if (isJsonSchema(schema)) this.documents.set(id, schema);

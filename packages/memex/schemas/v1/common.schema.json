@@ -203,6 +203,29 @@
           "format": "uri"
         }
       }
+    },
+    "participant": {
+      "title": "Participant",
+      "description": "An entity involved in a record, with the part that it plays.",
+      "type": "object",
+      "required": ["entity"],
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "title": "Entity",
+          "description": "The entity involved.",
+          "$ref": "#/$defs/reference",
+          "x-memex-ref": {
+            "record-type": "entity"
+          }
+        },
+        "role": {
+          "title": "Role",
+          "description": "The part that the entity plays, such as filer or obligor.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }

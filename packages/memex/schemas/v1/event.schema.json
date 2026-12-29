@@ -27,25 +27,7 @@
       "description": "The entities involved, each with the part that it played in the event.",
       "type": "array",
       "items": {
-        "type": "object",
-        "required": ["entity"],
-        "additionalProperties": false,
-        "properties": {
-          "entity": {
-            "title": "Entity",
-            "description": "The entity involved.",
-            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/reference",
-            "x-memex-ref": {
-              "record-type": "entity"
-            }
-          },
-          "role": {
-            "title": "Role",
-            "description": "The part that the entity played, such as filer.",
-            "type": "string",
-            "minLength": 1
-          }
-        }
+        "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/participant"
       }
     }
   },

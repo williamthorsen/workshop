@@ -22,7 +22,7 @@ describe(initStore, () => {
       title: 'Family records',
       scope: 'What the family keeps.',
       visibility: 'private',
-      'record-types': { entity: {}, event: {}, document: {}, assertion: {} },
+      'record-types': { entity: {}, event: {}, document: {}, assertion: {}, deadline: {} },
     });
     const checked = await checkStores({ paths: ['family-records'], cwd: tree.dir, staged: false, tree: undefined });
     expect(checked).toMatchObject({ kind: 'checked', errors: 0, warnings: 0 });
