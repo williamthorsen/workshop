@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.1 — 2026-12-29
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `createRecord` and a store's `create`, `supersede`, and `update` appended a trailing newline to the body of a record whose type or kind `store.yaml` declares `verbatim`, so that a digest computed over the body that the caller passed no longer matched the stored body. (#1193)
+
 ## 0.2.0 — 2026-12-29
 
 ### 🎉 Features
