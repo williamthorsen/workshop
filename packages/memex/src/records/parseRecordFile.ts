@@ -38,10 +38,19 @@ export function parseRecordFile(content: string): ParsedRecordFile | UnreadableR
   return { ok: true, document, fields, body: rest.startsWith('\n') ? rest.slice(1) : rest };
 }
 
-/** Writes a record file from a frontmatter document and a body, separating a non-empty body by one blank line. */
-export function serializeRecordFile(document: Document, body: string): string {
+export interface SerializeOptions {
+  /** Writes the body as passed, without the trailing newline that is otherwise added to a body that lacks one. */
+  readonly verbatim?: boolean;
+}
+
+/**
+ * Writes a record file from a frontmatter document and a body, separating a non-empty body by one blank line and ending
+ * it with a newline unless the options declare it verbatim.
+ */
+export function serializeRecordFile(document: Document, body: string, options: SerializeOptions = {}): string {
   const frontmatter = document.toString({ lineWidth: 0 });
-  const separated = body === '' ? '' : `\n${body.endsWith('\n') ? body : `${body}\n`}`;
+  const ended = options.verbatim === true || body.endsWith('\n') ? body : `${body}\n`;
+  const separated = body === '' ? '' : `\n${ended}`;
   return `${DELIMITER}\n${frontmatter}${DELIMITER}\n${separated}`;
 }
 

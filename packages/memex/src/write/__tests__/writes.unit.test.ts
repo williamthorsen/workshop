@@ -13,6 +13,7 @@ import { writeNewRecord } from '../writeNewRecord.ts';
 
 const MANIFEST = renderManifest({
   'record-types': {
+    deadline: { verbatim: true },
     entity: { kinds: { person: { directory: 'people' }, account: { directory: 'accounts' } } },
     event: {},
     assertion: { directory: 'assertions' },
@@ -198,6 +199,31 @@ describe('update', () => {
     expect(tree.read(`records/a--${IDS.a}.md`)).toMatch(/---\n\nNew body\.\n$/);
   });
 
+  it.each([
+    ['a field change', { fields: { title: 'Revised' } }, 'Some text'],
+    ['a body change', { body: 'Other text' }, 'Other text'],
+  ])('keeps a verbatim body without a trailing newline through %s', async (_case, changes, body) => {
+    const verbatim = [
+      '---',
+      `id: ${IDS.a}`,
+      'record-type: document',
+      'kind: source',
+      'title: An email',
+      'created-at: 2026-01-01',
+      '---',
+      '',
+      'Some text',
+    ].join('\n');
+    using tree = createStoreTree({ [`records/a--${IDS.a}.md`]: verbatim });
+    const store = await openStore(tree);
+
+    const result = await store.update(IDS.a, changes);
+
+    expect(result.ok).toBe(true);
+    expect(tree.read(`records/a--${IDS.a}.md`)).toMatch(new RegExp(`---\\n\\n${body}$`));
+    expect((await openStore(tree)).get(IDS.a)?.body).toBe(body);
+  });
+
   it('reports a conflict when the file changed after the given version was read', async () => {
     using tree = createStoreTree({ [`records/a--${IDS.a}.md`]: original });
     const store = await openStore(tree);
@@ -291,6 +317,20 @@ describe(createRecord, () => {
     });
 
     expect(result).toMatchObject({ ok: true, warnings: [] });
+  });
+
+  it.each([
+    ['kind', { 'record-type': 'document', kind: 'source', title: 'An email' }],
+    ['type', { 'record-type': 'deadline', kind: 'filing', title: 'File it', due: '2027-01-31', status: 'open' }],
+  ])('writes the body of a record of a verbatim %s unchanged', async (_case, fields) => {
+    using tree = createStoreTree({});
+
+    const result = await createRecord(tree.dir, { fields, body: 'Hello,\n\nRegards' });
+
+    expect(result).toMatchObject({ ok: true });
+    const record = result.ok ? result.record : undefined;
+    expect(tree.read(record?.path ?? '')).toMatch(/---\n\nHello,\n\nRegards$/);
+    expect((await openStore(tree)).get(record?.id ?? '')?.body).toBe('Hello,\n\nRegards');
   });
 
   it('writes a record whose reference is outside the store, with a warning', async () => {

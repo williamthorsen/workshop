@@ -46,6 +46,19 @@ describe(serializeRecordFile, () => {
 
     expect(serializeRecordFile(parsed.document, '')).toBe('---\nid: x\n---\n');
   });
+
+  it('ends a body with a newline unless the body is verbatim', () => {
+    const parsed = parseOrThrow('---\nid: x\n---\n');
+
+    expect(serializeRecordFile(parsed.document, 'Text')).toBe('---\nid: x\n---\n\nText\n');
+    expect(serializeRecordFile(parsed.document, 'Text', { verbatim: true })).toBe('---\nid: x\n---\n\nText');
+  });
+
+  it.each(['Text', 'Text\n', 'Text\n\n', '\nText'])('round-trips the verbatim body %j unchanged', (body) => {
+    const parsed = parseOrThrow('---\nid: x\n---\n');
+
+    expect(parseOrThrow(serializeRecordFile(parsed.document, body, { verbatim: true })).body).toBe(body);
+  });
 });
 
 // region | Helpers
