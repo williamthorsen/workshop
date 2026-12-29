@@ -54,7 +54,7 @@ describe('validate', () => {
     ]);
   });
 
-  it('reads no body links of a verbatim kind, and still checks its frontmatter references', async () => {
+  it('does not read the body links of a verbatim kind, and still checks its frontmatter references', async () => {
     const findings = await validateTree(
       {
         [`records/a--${IDS.a}.md`]: renderRecord(

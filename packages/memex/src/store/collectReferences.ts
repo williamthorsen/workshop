@@ -20,7 +20,7 @@ export interface ReferenceOccurrence {
 
 /**
  * Returns the references that a record states, given its fields, its body, and its store's schemas. The body of a
- * record whose type or kind the store declares verbatim states none.
+ * record whose type or kind the store declares verbatim does not state any.
  */
 export function collectReferences(
   fields: Readonly<Record<string, unknown>>,

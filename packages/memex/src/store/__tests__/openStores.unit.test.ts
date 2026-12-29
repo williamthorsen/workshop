@@ -65,7 +65,7 @@ describe(openStores, () => {
     expect(stores.referrers(DEADLINE).map((record) => record.id)).toStrictEqual([FILING]);
   });
 
-  it('returns no body link of a verbatim kind from links or referrers', async () => {
+  it('does not return a body link of a verbatim kind from links or referrers', async () => {
     using tree = createTempTree(
       {
         'store.yaml': renderManifest({

@@ -115,7 +115,7 @@
         },
         "verbatim": {
           "title": "Verbatim",
-          "description": "Whether a record's body is stored as received, so that memex reads no body links in it.",
+          "description": "Whether a record's body is stored as received, so that memex does not read any body link in it.",
           "type": "boolean",
           "default": false
         }
@@ -139,7 +139,7 @@
         },
         "verbatim": {
           "title": "Verbatim",
-          "description": "Whether a record's body is stored as received, so that memex reads no body links in it.",
+          "description": "Whether a record's body is stored as received, so that memex does not read any body link in it.",
           "type": "boolean",
           "default": false
         }
