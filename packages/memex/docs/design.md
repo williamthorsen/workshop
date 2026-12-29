@@ -86,12 +86,13 @@ record-types:
 
 Each entry of `record-types` takes these settings, all optional for a core type:
 
-| Setting     | Type    | Meaning                                                                                                                                                                                                                                                |
-| ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `schema`    | path    | A JSON Schema, relative to the store root. For a store-local type, it is required and defines the type. For a core type, it is an overlay that constrains the type, as "Schemas" states                                                                |
-| `directory` | path    | The folder under `records/` into which `create` writes a record of the type when the caller does not name one. Default: the type's name                                                                                                                |
-| `kinds`     | map     | The kinds of the type that the store declares, each with an optional `schema` and `directory` of its own, which take the place of the type's `directory` and add to its `schema`. When a type declares `kinds`, a record of any other kind is an error |
-| `slug`      | boolean | Whether a record of the type has a slug in its filename. Default: `true`. With `false`, the file is `<ulid>.md` and a reference to it is the bare ULID, which suits a log of records that other records rarely reference                               |
+| Setting     | Type    | Meaning                                                                                                                                                                                                                                                                            |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`    | path    | A JSON Schema, relative to the store root. For a store-local type, it is required and defines the type. For a core type, it is an overlay that constrains the type, as "Schemas" states                                                                                            |
+| `directory` | path    | The folder under `records/` into which `create` writes a record of the type when the caller does not name one. Default: the type's name                                                                                                                                            |
+| `kinds`     | map     | The kinds of the type that the store declares, each with an optional `schema`, `directory`, and `verbatim` of its own, which take the place of the type's `directory` and `verbatim` and add to its `schema`. When a type declares `kinds`, a record of any other kind is an error |
+| `slug`      | boolean | Whether a record of the type has a slug in its filename. Default: `true`. With `false`, the file is `<ulid>.md` and a reference to it is the bare ULID, which suits a log of records that other records rarely reference                                                           |
+| `verbatim`  | boolean | Whether a record's body is stored as received, such as an email whose bytes a digest covers. Default: `false`. With `true`, memex does not read any body link in the body, as "Body links" states                                                                                  |
 
 `store.yaml` is closed: `check` reports a key that the format does not define, which catches a mistyped one. The configuration of a tool that works on the store stays in files of the tool's own.
 
@@ -183,6 +184,7 @@ A body link is `[[<target>]]`, `[[<target>|<label>]]`, `[[<target>#<heading>]]`,
 - An embed, `![[<target>]]`, is a body link when its target is a reference. memex does not read any other embed, such as the name of an image.
 - A label is free text, and `check` does not compare it with anything. `memex fix` writes the target's `title` as the label of a link that lacks one, and it leaves an existing label unchanged.
 - A body link contains the slug as well as the ULID, although the label already serves the reader, because a note tool resolves a link by the name of the target's file.
+- memex does not read any body link in the body of a record whose type or kind `store.yaml` declares `verbatim`: `check` and `create` do not report text in double brackets there, `memex fix` does not rewrite it, and `links()` and `referrers()` do not count it. The record's frontmatter references are read and checked as in any other record.
 
 ### Dates
 
@@ -517,6 +519,7 @@ Each of these can be added later without changing an existing method or a record
 | References as `<slug>--<ulid>`                                    | A list of bare ULIDs cannot be reviewed in a diff, and a wrong but valid ULID passes every check                                                                                                                                                                   |
 | The filename is not the title                                     | A link by title breaks on a rename and collides by name, and identity in the filename prevents both. The cost is real: A note tool shows `<slug>--<ulid>` in its file list, its switcher, and its graph, and a person who creates a note by hand needs `memex new` |
 | A type may omit the slug                                          | In a log of thousands of records that other records rarely reference, a slug is a truncated sentence that does not serve any reader, and `<ulid>.md` sorts by time                                                                                                 |
+| `verbatim` in `store.yaml`, not a schema annotation               | It governs how memex reads a record rather than which fields the record has, and a stored external text, such as an email, cannot escape text in double brackets because a digest covers its bytes                                                                 |
 | A stated slug rule with a length cap                              | `create`, `memex fix`, and a migration must derive the same slug, and a title can be longer than a filename may be                                                                                                                                                 |
 | `x-memex-ref`, not a `format`                                     | Validators treat `format` as a check on one string; an annotation keyword can name the target's type and kind, and other validators ignore it                                                                                                                      |
 | Open core schemas, closed by a store's overlay                    | A store knows its own kinds and added fields; the format does not                                                                                                                                                                                                  |
@@ -553,6 +556,7 @@ Dropped after review, each because a small store does not need it and because it
 
 - `create` accepts an existing `id` and `created-at`, and `mintId(at)` gives each assertion an id that sorts by its creation time.
 - `kb`'s `event` becomes the store-local type `observation`, declared with `slug: false`.
+- `kb`'s `source` documents, which store emails verbatim with a `digest` of the body, take a kind declared with `verbatim: true`.
 - `diataxis`, a required `tags`, and `updated-at` are fields of a store overlay.
 - A link by title becomes `[[<slug>--<ulid>|<title>]]`.
 - The rules of `kb` that memex does not have, such as the immutability of events, become store checks.
