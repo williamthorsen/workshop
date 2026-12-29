@@ -30,7 +30,7 @@
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.vitest": "catalog:",
     "@williamthorsen/tsconfig": "0.14.1",
-    "codeassembly": "0.29.0",
+    "codeassembly": "0.30.0",
     "esbuild": "catalog:",
     "eslint": "10.17.0",
     "lefthook": "2.2.1",
