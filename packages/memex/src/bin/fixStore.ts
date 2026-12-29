@@ -6,12 +6,12 @@ import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 import type { Finding } from '../model/types.ts';
 import { formatReference } from '../references/parseReference.ts';
 import type { ReferenceOccurrence } from '../store/collectReferences.ts';
+import { compareCodePoints } from '../store/compareCodePoints.ts';
 import type { RecordEntry } from '../store/store-files.ts';
 import { type BodyEdit, editRecord } from '../write/editRecord.ts';
 import { type FrontmatterEdit, resolveBareSlugEdits } from '../write/rewriteBareSlugs.ts';
 import { createSnapshotContext, type WriteContext } from '../write/write-context.ts';
 import type { CheckedFinding } from './checkStores.ts';
-import { compareCodePoints } from './compareCodePoints.ts';
 import { displayPath, openContainingStore, type OpenedStore, type UnopenableStore } from './openContainingStore.ts';
 
 /** What `memex fix` repairs: the records at or under a path, by default the store around the working directory. */

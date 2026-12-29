@@ -23,6 +23,12 @@ export interface RecordLink {
   label?: string;
 }
 
+/** An open task as `openTasks` lists it, with whether its due date has passed. */
+export interface OpenTask {
+  readonly record: MemexRecord;
+  readonly overdue: boolean;
+}
+
 /** A problem that validation or a failed write reports. */
 export interface Finding {
   code: string;

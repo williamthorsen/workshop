@@ -1,7 +1,7 @@
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
 import type { MemexRecord, RecordQuery } from '../model/types.ts';
-import { compareCodePoints } from './compareCodePoints.ts';
+import { compareCodePoints } from '../store/compareCodePoints.ts';
 import type { NotFoundResult } from './getRecord.ts';
 import { displayPath, openContainingStore, type OpenedStore, type UnopenableStore } from './openContainingStore.ts';
 import { readRecordId } from './readRecordId.ts';

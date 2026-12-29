@@ -16,6 +16,7 @@ process.exitCode = await run(
   process.argv.slice(2),
   {
     cwd: () => process.cwd(),
+    now: () => new Date(),
     readStdin: () => readStreamText(process.stdin),
     resolveVersion: () => resolveSelfVersion(import.meta.url),
   },
