@@ -220,7 +220,7 @@ describe('update', () => {
     const result = await store.update(IDS.a, changes);
 
     expect(result.ok).toBe(true);
-    expect(tree.read(`records/a--${IDS.a}.md`)).toMatch(new RegExp(`---\\n\\n${body}$`));
+    expect(tree.read(`records/a--${IDS.a}.md`)).toMatch(new RegExp(String.raw`---\n\n${body}$`));
     expect((await openStore(tree)).get(IDS.a)?.body).toBe(body);
   });
 
