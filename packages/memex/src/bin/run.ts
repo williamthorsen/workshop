@@ -3,11 +3,13 @@ import { createCli, runCli, type Writer } from '@williamthorsen/toolbelt.cli/can
 import { checkStores } from './checkStores.ts';
 import { fixStore } from './fixStore.ts';
 import { getRecord } from './getRecord.ts';
+import { initStore } from './initStore.ts';
 import { newRecord, type NewRecordSource } from './newRecord.ts';
 import { findRecords, listRecords, listReferrers } from './queryRecords.ts';
 import { renderCheck, type RenderedOutput } from './renderCheck.ts';
 import { renderFix } from './renderFix.ts';
 import { renderGet } from './renderGet.ts';
+import { renderInit } from './renderInit.ts';
 import { renderNew } from './renderNew.ts';
 import { renderRecords } from './renderRecords.ts';
 
@@ -60,6 +62,22 @@ const GET_EPILOG = `Examples:
   memex get 01JF8Z6Q4M9W1T3Y5B7C2D0E8G
   memex get jane-doe--01JF8Z6Q4M9W1T3Y5B7C2D0E8G
   memex get 01JF8Z6Q4M9W1T3Y5B7C2D0E8G --json | jq .fields`;
+
+const INIT_DESCRIPTION = `Create a store in the given directory, by default the working directory, by writing its store.yaml, and
+print the file's path, relative to the working directory. The directory must exist and must not contain store.yaml.
+
+--title and --scope are required. The id defaults to the directory's name, the visibility to private, the
+spec-version to the one that this package supports, and the record types to the four core types: entity, event,
+document, and assertion. --types replaces them with a comma-separated list.
+
+The manifest is validated as memex check would validate it and written only when no finding is an error; otherwise
+each finding prints on stderr and nothing is written. memex init writes nothing else: It does not run git init,
+create folders, or register the store with a tool that finds stores.`;
+
+const INIT_EPILOG = `Examples:
+  memex init --title 'Family records' --scope "The family's parties, events, and documents."
+  memex init ./notes --id notes --title Notes --scope 'What I know.' --types assertion,document
+  memex init --title Shared --scope 'Shared records.' --visibility shared --json | jq .manifest`;
 
 const LISTING_OUTPUT = `Each record prints on a line of its own, ordered by path: its file, relative to the working directory, then a
 tab, then its title. --json prints {"records": [...]}, each with its id, path, store id, and fields, without its
@@ -120,12 +138,13 @@ const FIX_EPILOG = `Examples:
   memex fix --json | jq '.repairs | length'`;
 
 const ROOT = defineGroup({
-  summary: 'Check, read, write, and repair stores of linked records.',
+  summary: 'Create, check, read, write, and repair stores of linked records.',
   epilog: `Exit codes:
   0  No finding is an error, or help or version was printed
   1  A finding is an error, a record was not written, a record that a command names is not in the store, a store
      cannot be read, or memex hit an internal error
-  2  Usage error, such as a directory that does not contain store.yaml`,
+  2  Usage error, such as a directory that does not contain store.yaml, or one that already contains it for
+     memex init`,
   commands: {
     check: defineCommand({
       summary: 'Validate stores against the memex format',
@@ -206,6 +225,46 @@ const ROOT = defineGroup({
       run: async ({ context, flags, operands, stderr, stdout }) => {
         const result = await getRecord({ cwd: context.cwd(), id: operands.id });
         return writeOutput(renderGet(result, { json: flags.json }), { stderr, stdout });
+      },
+    }),
+    init: defineCommand({
+      summary: 'Create a store by writing its store.yaml',
+      description: INIT_DESCRIPTION,
+      epilog: INIT_EPILOG,
+      flags: {
+        id: { type: 'string', description: "The store's id (default: the directory's name)" },
+        json: { type: 'boolean', description: 'Print the path and the manifest, or the findings, as JSON' },
+        scope: { type: 'string', description: 'What belongs in the store, in one sentence (required)' },
+        title: { type: 'string', description: "The store's human-readable name (required)" },
+        types: {
+          type: 'string',
+          description: 'The record types, comma-separated (default: entity,event,document,assertion)',
+          valueHint: 'list',
+        },
+        visibility: {
+          type: 'string',
+          description: 'private, shared, or public (default: private)',
+          valueHint: 'visibility',
+        },
+      },
+      operands: [
+        {
+          name: 'path',
+          description: "The store's directory (default: the working directory)",
+          optional: true,
+        },
+      ],
+      run: ({ context, flags, operands, stderr, stdout }) => {
+        const result = initStore({
+          cwd: context.cwd(),
+          path: operands.path,
+          id: flags.id,
+          title: flags.title,
+          scope: flags.scope,
+          visibility: flags.visibility,
+          types: flags.types,
+        });
+        return writeOutput(renderInit(result, { json: flags.json }), { stderr, stdout });
       },
     }),
     list: defineCommand({
