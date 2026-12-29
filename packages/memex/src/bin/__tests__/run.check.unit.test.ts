@@ -30,6 +30,19 @@ describe('memex check', () => {
     expect(stderr).toBe('memex check: store: 1 error, 0 warnings\n');
   });
 
+  it('names a key of store.yaml that the format does not define', async () => {
+    using tree = createTempTree({
+      'store.yaml': renderManifest({ 'record-types': { assertion: { slug: false } } }),
+    });
+
+    const { exitCode, stdout } = await check(tree, []);
+
+    expect(exitCode).toBe(1);
+    expect(stdout).toBe(
+      'store.yaml: error schema: /record-types/assertion must NOT have additional properties: slug\n',
+    );
+  });
+
   it('prints a warning without failing the run', async () => {
     using tree = createTempTree({
       'store.yaml': renderManifest(),
