@@ -8,7 +8,7 @@ export const CORE_SCHEMA_BASE =
   'https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/';
 
 /** The record types that the format defines. */
-export const CORE_RECORD_TYPES = ['assertion', 'deadline', 'document', 'entity', 'event'] as const;
+export const CORE_RECORD_TYPES = ['assertion', 'document', 'entity', 'event', 'task'] as const;
 
 /** The `spec-version` values that this package can validate. */
 export const SUPPORTED_SPEC_VERSIONS: readonly number[] = [1];

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/task.schema.json",
+  "title": "Task",
+  "description": "Something to be done, when it is due if a date applies, its state, and what settled it.",
+  "type": "object",
+  "required": ["kind", "status"],
+  "properties": {
+    "kind": {
+      "title": "Kind",
+      "description": "What is to be done, such as tax-filing, payment, or customer-request.",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "title": "Status",
+      "description": "The state of the task. open: not yet settled. done: the intended outcome was reached or the decision was made, including a decision against; a partly done task closes as done, with a new task for the remainder. cancelled: closed without being done, for any reason, such as withdrawn, waived, failed, or no longer relevant.",
+      "type": "string",
+      "enum": ["open", "done", "cancelled"]
+    },
+    "progress": {
+      "title": "Progress",
+      "description": "Where an open task stands; absent means not started, including a task postponed before it starts. in-progress: the owner is working on it. waiting: the next step belongs to someone or something else. paused: the owner set aside work that had started. Allowed only while the status is open.",
+      "type": "string",
+      "enum": ["in-progress", "waiting", "paused"]
+    },
+    "due-at": {
+      "title": "Due at",
+      "description": "When it is due, if a date applies. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
+    },
+    "closed-at": {
+      "title": "Closed at",
+      "description": "When the task stopped being open. A UTC timestamp or a calendar date. Not allowed while the status is open.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/timestamp"
+    },
+    "closed-by": {
+      "title": "Closed by",
+      "description": "The records that settled the task, normally events or documents. Required when the status is done; on a cancelled task, what ended it, such as a waiver or a withdrawal, when a record of it exists. Not allowed while the status is open.",
+      "type": "array",
+      "items": {
+        "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/reference",
+        "x-memex-ref": {}
+      }
+    },
+    "participants": {
+      "title": "Participants",
+      "description": "The entities involved, each with its part, such as owner, requester, or authority.",
+      "type": "array",
+      "items": {
+        "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/participant"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["status"],
+        "properties": { "status": { "const": "done" } }
+      },
+      "then": {
+        "required": ["closed-by"],
+        "properties": { "closed-by": { "minItems": 1 } }
+      }
+    },
+    {
+      "if": {
+        "required": ["status"],
+        "properties": { "status": { "const": "open" } }
+      },
+      "then": {
+        "properties": { "closed-at": false, "closed-by": false }
+      }
+    },
+    {
+      "if": {
+        "required": ["status"],
+        "properties": { "status": { "not": { "const": "open" } } }
+      },
+      "then": {
+        "properties": { "progress": false }
+      }
+    }
+  ],
+  "x-memex-order": ["kind", "status", "progress", "due-at", "closed-at", "closed-by", "participants"]
+}

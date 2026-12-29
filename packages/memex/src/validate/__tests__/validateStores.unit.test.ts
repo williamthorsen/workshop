@@ -311,6 +311,37 @@ describe('validate', () => {
     expect(summarize(findings)).toStrictEqual([{ code: 'schema', field: 'fiel' }]);
   });
 
+  it('applies an overlay that closes the task type, accepting progress only on an open task', async () => {
+    const overlay = {
+      allOf: [{ $ref: getCoreSchemaId('common') }, { $ref: getCoreSchemaId('task') }],
+      unevaluatedProperties: false,
+    };
+    const findings = await validateTree(
+      {
+        'schemas/task.overlay.json': JSON.stringify(overlay),
+        [`records/a--${IDS.a}.md`]: renderRecord({
+          id: IDS.a,
+          'record-type': 'task',
+          kind: 'request',
+          status: 'open',
+          progress: 'waiting',
+        }),
+        [`records/b--${IDS.b}.md`]: renderRecord({
+          id: IDS.b,
+          'record-type': 'task',
+          kind: 'request',
+          status: 'done',
+          progress: 'waiting',
+          'closed-by': [`a--${IDS.a}`],
+        }),
+      },
+      { 'record-types': { task: { schema: 'schemas/task.overlay.json' } } },
+    );
+
+    expect(findings.every((finding) => finding.path === `records/b--${IDS.b}.md`)).toBe(true);
+    expect(summarize(findings)).toContainEqual({ code: 'schema', field: 'progress' });
+  });
+
   it('opens a store whose local type has a recursive schema, and collects the references above the cycle', async () => {
     const schema = {
       $defs: {
