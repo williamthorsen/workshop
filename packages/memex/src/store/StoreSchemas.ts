@@ -82,6 +82,16 @@ export class StoreSchemas {
     return sites;
   }
 
+  /**
+   * Reports whether the store declares the body of a record of the type and kind verbatim: the kind's `verbatim`, else
+   * the type's, else `false`.
+   */
+  isVerbatim(recordType: string | undefined, kind?: string): boolean {
+    const settings = recordType === undefined ? undefined : this.manifest['record-types'][recordType];
+    const kindSettings = kind === undefined ? undefined : settings?.kinds?.[kind];
+    return kindSettings?.verbatim ?? settings?.verbatim ?? false;
+  }
+
   /** Returns the compiled validator of the common schema alone, for a record whose type is not declared. */
   commonValidator(): ValidateFunction {
     return this.validatorFor(undefined);

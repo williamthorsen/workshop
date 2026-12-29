@@ -67,7 +67,12 @@ function readKindSettings(value: unknown): KindSettings {
   if (!isObject(value)) return {};
   const schema = readString(value['schema']);
   const directory = readString(value['directory']);
-  return { ...(schema !== undefined && { schema }), ...(directory !== undefined && { directory }) };
+  const verbatim = typeof value['verbatim'] === 'boolean' ? value['verbatim'] : undefined;
+  return {
+    ...(schema !== undefined && { schema }),
+    ...(directory !== undefined && { directory }),
+    ...(verbatim !== undefined && { verbatim }),
+  };
 }
 
 function readRecordTypes(value: unknown): Record<string, RecordTypeSettings> {

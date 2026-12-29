@@ -183,6 +183,21 @@ describe('the store schema', () => {
     expect(validateStore(manifest)).toBe(false);
   });
 
+  it('accepts verbatim on a type and on a kind', () => {
+    const manifest = {
+      ...validManifest,
+      'record-types': { document: { verbatim: true, kinds: { source: { verbatim: false } } } },
+    };
+
+    expect(validateStore(manifest)).toBe(true);
+  });
+
+  it('rejects a verbatim that is not a boolean', () => {
+    const manifest = { ...validManifest, 'record-types': { document: { kinds: { source: { verbatim: 'yes' } } } } };
+
+    expect(validateStore(manifest)).toBe(false);
+  });
+
   it('rejects an unknown visibility', () => {
     expect(validateStore({ ...validManifest, visibility: 'internal' })).toBe(false);
   });

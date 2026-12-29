@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
+import { IDS, renderManifest, renderRecord } from '../../test-utils/store-files.ts';
 import { openStores } from '../openStores.ts';
 
 const RECORDS = path.join(import.meta.dirname, 'fixtures', 'records-store');
@@ -62,6 +63,28 @@ describe(openStores, () => {
     expect(stores.referrers(OLD_DEADLINE).map((record) => record.id)).toStrictEqual([DEADLINE]);
     expect(stores.referrers(COMPANY).map((record) => record.id)).toStrictEqual([FILING, JANE]);
     expect(stores.referrers(DEADLINE).map((record) => record.id)).toStrictEqual([FILING]);
+  });
+
+  it('does not return a body link of a verbatim kind from links or referrers', async () => {
+    using tree = createTempTree(
+      {
+        'store.yaml': renderManifest({
+          'record-types': { assertion: {}, document: { kinds: { source: { verbatim: true } } } },
+        }),
+        [`records/a--${IDS.a}.md`]: renderRecord({ id: IDS.a }),
+        [`records/b--${IDS.b}.md`]: renderRecord({ id: IDS.b }),
+        [`records/c--${IDS.c}.md`]: renderRecord(
+          { id: IDS.c, 'record-type': 'document', kind: 'source', supersedes: `a--${IDS.a}` },
+          `Quoted: [[b--${IDS.b}]].`,
+        ),
+      },
+      { prefix: 'memex-verbatim-' },
+    );
+    const stores = await openStores([tree.dir]);
+
+    expect(stores.links(IDS.c)).toStrictEqual([{ field: 'supersedes', targetId: IDS.a }]);
+    expect(stores.referrers(IDS.a).map((record) => record.id)).toStrictEqual([IDS.c]);
+    expect(stores.referrers(IDS.b)).toStrictEqual([]);
   });
 
   it('finds entities by identifier and records by external ref', async () => {

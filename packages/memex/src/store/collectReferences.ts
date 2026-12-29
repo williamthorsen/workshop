@@ -18,7 +18,10 @@ export interface ReferenceOccurrence {
   readonly link?: BodyLink;
 }
 
-/** Returns the references that a record states, given its fields, its body, and its store's schemas. */
+/**
+ * Returns the references that a record states, given its fields, its body, and its store's schemas. The body of a
+ * record whose type or kind the store declares verbatim does not state any.
+ */
 export function collectReferences(
   fields: Readonly<Record<string, unknown>>,
   body: string,
@@ -35,6 +38,7 @@ export function collectReferences(
       occurrences.push({ field, raw, pointer, target: site.target, ...(parsed !== undefined && { parsed }) });
     }
   }
+  if (schemas.isVerbatim(recordType, kind)) return occurrences;
   for (const link of parseBodyLinks(body)) {
     occurrences.push({
       raw: link.target,

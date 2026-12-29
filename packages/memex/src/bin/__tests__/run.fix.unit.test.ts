@@ -84,6 +84,27 @@ describe('memex fix', () => {
     expect(after).toStrictEqual({ exitCode: 0, stderr: 'memex check: .: 0 errors, 0 warnings\n', stdout: '' });
   });
 
+  it('repairs the frontmatter of a verbatim record and leaves its body byte-identical', async () => {
+    const source = `records/sources/an-email--${IDS.d}.md`;
+    const body = `Quoted: [[old-name--${IDS.a}]] and [[Some title]].`;
+    using tree = createTempTree({
+      ...storeFiles(),
+      'store.yaml': renderManifest({
+        'record-types': { entity: {}, event: {}, assertion: {}, document: { kinds: { source: { verbatim: true } } } },
+      }),
+      [source]: renderRecord(
+        { id: IDS.d, 'record-type': 'document', kind: 'source', title: 'An email', supersedes: `old-name--${IDS.c}` },
+        body,
+      ),
+    });
+
+    await fix(tree, []);
+
+    const fixed = tree.read(source);
+    expect(fixed).toContain(`supersedes: a-fact--${IDS.c}\n`);
+    expect(fixed.endsWith(`---\n\n${body}\n`)).toBe(true);
+  });
+
   it('reports the same repairs on a dry run and writes nothing', async () => {
     using tree = createTempTree(storeFiles());
 
