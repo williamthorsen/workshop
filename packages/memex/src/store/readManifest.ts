@@ -1,3 +1,4 @@
+import type { ErrorObject } from 'ajv';
 import { parseDocument } from 'yaml';
 
 import type { Finding, KindSettings, RecordTypeSettings, StoreManifest, StoreVisibility } from '../model/types.ts';
@@ -34,7 +35,7 @@ export function readManifest(content: string, fallbackId: string): ReadManifestR
         code: 'schema',
         severity: 'error',
         path: MANIFEST_PATH,
-        message: `${error.instancePath || '/'} ${error.message ?? 'is invalid'}`,
+        message: describeSchemaError(error),
       });
     }
   }
@@ -54,6 +55,14 @@ export function readManifest(content: string, fallbackId: string): ReadManifestR
 }
 
 // region | Helpers
+
+/** Describes a schema error at its location, naming the key when the error is an unknown one. */
+function describeSchemaError(error: ErrorObject): string {
+  const params: Record<string, unknown> = error.params;
+  const key = params['additionalProperty'];
+  const suffix = typeof key === 'string' ? `: ${key}` : '';
+  return `${error.instancePath || '/'} ${error.message ?? 'is invalid'}${suffix}`;
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -83,10 +92,14 @@ function readRecordTypes(value: unknown): Record<string, RecordTypeSettings> {
       const kinds = isObject(settings['kinds'])
         ? Object.fromEntries(Object.entries(settings['kinds']).map(([kind, entry]) => [kind, readKindSettings(entry)]))
         : undefined;
-      const slug = typeof settings['slug'] === 'boolean' ? settings['slug'] : undefined;
+      const hasSlug = typeof settings['has-slug'] === 'boolean' ? settings['has-slug'] : undefined;
       return [
         recordType,
-        { ...readKindSettings(settings), ...(kinds !== undefined && { kinds }), ...(slug !== undefined && { slug }) },
+        {
+          ...readKindSettings(settings),
+          ...(kinds !== undefined && { kinds }),
+          ...(hasSlug !== undefined && { 'has-slug': hasSlug }),
+        },
       ];
     }),
   );

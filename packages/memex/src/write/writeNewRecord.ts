@@ -74,7 +74,7 @@ function chooseSlug(
   fields: Record<string, unknown>,
   settings: RecordTypeSettings,
 ): Failure | { slug?: string } {
-  if (settings.slug === false) return {};
+  if (settings['has-slug'] === false) return {};
   const title = typeof fields['title'] === 'string' ? fields['title'] : '';
   const slug = input.slug ?? deriveSlug(title);
   if (isSlug(slug)) return { slug };

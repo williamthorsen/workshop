@@ -17,7 +17,7 @@ const MANIFEST = renderManifest({
     event: {},
     assertion: { directory: 'assertions' },
     document: { kinds: { source: { verbatim: true } } },
-    observation: { schema: 'schemas/observation.json', slug: false },
+    observation: { schema: 'schemas/observation.json', 'has-slug': false },
   },
 });
 const OBSERVATION_SCHEMA = JSON.stringify({ required: ['summary'], properties: { summary: { type: 'string' } } });

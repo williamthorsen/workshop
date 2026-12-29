@@ -48,7 +48,7 @@ export interface RecordTypeSettings {
   readonly schema?: string;
   readonly directory?: string;
   readonly kinds?: Readonly<Record<string, KindSettings>>;
-  readonly slug?: boolean;
+  readonly 'has-slug'?: boolean;
   readonly verbatim?: boolean;
 }
 
