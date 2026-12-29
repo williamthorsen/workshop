@@ -28,7 +28,7 @@ export function readWhenSpan(value: unknown): WhenSpan | undefined {
 
 /** A year, a month, a date, or a UTC timestamp, each form extending the one before it. */
 const WHEN =
-  /^(?<year>\d{4})(?:-(?<month>\d{2})(?:-(?<day>\d{2})(?:T(?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2})(?<fraction>\.\d+)?Z)?)?)?$/;
+  /^(?<year>\d{4})(?:-(?<month>\d{2})(?:-(?<day>\d{2})(?:[Tt ](?<hour>\d{2}):(?<minute>\d{2}):(?<second>\d{2})(?<fraction>\.\d+)?Z)?)?)?$/;
 
 /** Returns whether the components name a real day, which `Date.UTC` would otherwise roll into the next month. */
 function isRealDay(year: number, month: number, day: number): boolean {
@@ -46,7 +46,7 @@ function readInstant(
   const hour = readNumber(groups['hour'], NaN);
   const minute = readNumber(groups['minute'], NaN);
   const second = readNumber(groups['second'], NaN);
-  if (!(hour <= 23 && minute <= 59 && second <= 59)) return undefined;
+  if (!(hour <= 23 && minute <= 59 && second <= 60)) return undefined;
   const fraction = readNumber(groups['fraction'], 0);
   const instant = Date.UTC(year, month - 1, day, hour, minute, second) + Math.round(fraction * 1000);
   return { start: instant, end: instant };
