@@ -89,6 +89,7 @@ describe('memex new', () => {
 function runNew(tree: TempTree, args: readonly string[], stdin?: string): Promise<BufferedRun> {
   const effects: RunEffects = {
     cwd: () => tree.dir,
+    now: () => new Date('2026-01-01T00:00:00Z'),
     readStdin: () =>
       stdin === undefined ? Promise.reject(new Error('Unexpected stdin read')) : Promise.resolve(stdin),
     resolveVersion: () => '0.0.0',

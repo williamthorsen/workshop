@@ -9,6 +9,7 @@ const EFFECTS: RunEffects = {
   cwd: () => {
     throw new Error('Unexpected cwd call');
   },
+  now: () => new Date('2026-01-01T00:00:00Z'),
   readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
   resolveVersion: () => VERSION,
 };

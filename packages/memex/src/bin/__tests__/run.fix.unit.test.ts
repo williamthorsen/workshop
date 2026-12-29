@@ -221,6 +221,7 @@ function check(tree: TempTree): Promise<BufferedRun> {
 function createEffects(tree: TempTree): RunEffects {
   return {
     cwd: () => tree.dir,
+    now: () => new Date('2026-01-01T00:00:00Z'),
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };

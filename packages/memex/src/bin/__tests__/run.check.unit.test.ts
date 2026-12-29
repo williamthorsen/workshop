@@ -151,6 +151,7 @@ describe('memex check', () => {
 function check(tree: TempTree, args: readonly string[], cwd = '.'): Promise<BufferedRun> {
   const effects: RunEffects = {
     cwd: () => tree.resolve(cwd),
+    now: () => new Date('2026-01-01T00:00:00Z'),
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
