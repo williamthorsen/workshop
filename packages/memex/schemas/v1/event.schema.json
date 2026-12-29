@@ -14,12 +14,12 @@
     },
     "date": {
       "title": "Date",
-      "description": "When it happens or begins.",
+      "description": "When it happens or begins. A UTC timestamp, a calendar date, a month, or a year.",
       "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
     },
     "end": {
       "title": "End",
-      "description": "When it ends. A date, a month, or a year includes its whole span.",
+      "description": "When it ends. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.",
       "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
     },
     "participants": {

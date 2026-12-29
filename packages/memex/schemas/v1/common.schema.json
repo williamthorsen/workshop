@@ -107,7 +107,7 @@
     },
     "when": {
       "title": "When",
-      "description": "A UTC timestamp, YYYY-MM-DDTHH:MM:SSZ, or a calendar date, YYYY-MM-DD, month, YYYY-MM, or year, YYYY. A date, a month, or a year is read in UTC and stands for its whole span.",
+      "description": "A UTC timestamp, YYYY-MM-DDTHH:MM:SSZ, a calendar date, YYYY-MM-DD, a month, YYYY-MM, or a year, YYYY. A date, a month, or a year is read in UTC and stands for its whole span.",
       "anyOf": [
         {
           "type": "string",

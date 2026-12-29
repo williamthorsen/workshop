@@ -85,12 +85,12 @@
           },
           "from": {
             "title": "From",
-            "description": "When the relation began.",
+            "description": "When the relation began. A UTC timestamp, a calendar date, a month, or a year.",
             "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
           },
           "to": {
             "title": "To",
-            "description": "When the relation ended. A date, a month, or a year includes its whole span.",
+            "description": "When the relation ended. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.",
             "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
           }
         }

@@ -192,7 +192,7 @@ export interface DocumentFields {
    */
   file?: string;
   /**
-   * The document's date: signed, issued, sent, or filed.
+   * The document's date: signed, issued, sent, or filed. A UTC timestamp, a calendar date, a month, or a year.
    */
   date?: string;
   [k: string]: unknown;
@@ -327,11 +327,11 @@ export interface EntityFields {
      */
     entity: string;
     /**
-     * When the relation began.
+     * When the relation began. A UTC timestamp, a calendar date, a month, or a year.
      */
     from?: string;
     /**
-     * When the relation ended. A date, a month, or a year includes its whole span.
+     * When the relation ended. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.
      */
     to?: string;
   }[];
@@ -429,11 +429,11 @@ export interface EventFields {
    */
   kind: string;
   /**
-   * When it happens or begins.
+   * When it happens or begins. A UTC timestamp, a calendar date, a month, or a year.
    */
   date: string;
   /**
-   * When it ends. A date, a month, or a year includes its whole span.
+   * When it ends. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.
    */
   end?: string;
   /**

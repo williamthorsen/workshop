@@ -20,7 +20,7 @@
     },
     "date": {
       "title": "Date",
-      "description": "The document's date: signed, issued, sent, or filed.",
+      "description": "The document's date: signed, issued, sent, or filed. A UTC timestamp, a calendar date, a month, or a year.",
       "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
     }
   },
