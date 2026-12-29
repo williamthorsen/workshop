@@ -105,14 +105,17 @@ const REFERRERS_EPILOG = `Examples:
   memex referrers jane-doe--01JF8Z6Q4M9W1T3Y5B7C2D0E8G --json`;
 
 const FIND_DESCRIPTION = `Find records of the store that contains the working directory by a key that another system gives them: the
-entities with an identifier, given --scheme and --value, or the records with an external ref, given --system and
---ref. Pass exactly one of the two pairs.
+entities with an identifier, given --scheme and --value; the entities with a contact, given --contact and --value;
+or the records with an external ref, given --system and --ref, and narrowed to the ref's kind by --ref-kind. Pass
+exactly one lookup. A value matches exactly, so normalize it first, such as by lowercasing an email address.
 
 ${LISTING_OUTPUT}`;
 
 const FIND_EPILOG = `Examples:
   memex find --scheme email-domain --value example.com
+  memex find --contact email --value jane@example.com
   memex find --system registry --ref AR-2026-004417
+  memex find --system gmail --ref 18c2f0a --ref-kind thread
   memex find --system jira --ref MAC-42 --json`;
 
 const FIX_DESCRIPTION = `Repair the references of the records at or under the given path, by default every record of the store that
@@ -178,19 +181,21 @@ const ROOT = defineGroup({
       },
     }),
     find: defineCommand({
-      summary: 'Find records by an identifier or an external ref',
+      summary: 'Find records by an identifier, a contact, or an external ref',
       description: FIND_DESCRIPTION,
       epilog: FIND_EPILOG,
       flags: {
+        contact: { type: 'string', description: "The contact's kind, such as email, with --value" },
         json: { type: 'boolean', description: 'Print the records as JSON' },
         ref: { type: 'string', description: "The external ref's ref, with --system" },
+        refKind: { type: 'string', description: "The external ref's kind, with --system and --ref" },
         scheme: { type: 'string', description: "The identifier's scheme, with --value" },
         system: { type: 'string', description: "The external ref's system, with --ref" },
-        value: { type: 'string', description: "The identifier's value, with --scheme" },
+        value: { type: 'string', description: "The identifier's or the contact's value, with --scheme or --contact" },
       },
       run: async ({ context, flags, stderr, stdout }) => {
-        const { scheme, value, system, ref } = flags;
-        const result = await findRecords({ cwd: context.cwd(), scheme, value, system, ref });
+        const { scheme, contact, value, system, ref, refKind } = flags;
+        const result = await findRecords({ cwd: context.cwd(), scheme, contact, value, system, ref, refKind });
         return writeOutput(renderRecords('find', result, { json: flags.json }), { stderr, stdout });
       },
     }),

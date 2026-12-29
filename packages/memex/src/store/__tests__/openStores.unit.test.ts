@@ -95,6 +95,60 @@ describe(openStores, () => {
     expect(stores.findByExternalRef('registry', 'AR-2026-004417').map((record) => record.id)).toStrictEqual([FILING]);
   });
 
+  it('finds entities by contact kind and value', async () => {
+    using tree = createTempTree(
+      {
+        'store.yaml': renderManifest(),
+        [`records/a--${IDS.a}.md`]: renderRecord({
+          id: IDS.a,
+          'record-type': 'entity',
+          kind: 'person',
+          contacts: [{ kind: 'email', value: 'jane@example.com' }],
+        }),
+        [`records/b--${IDS.b}.md`]: renderRecord({
+          id: IDS.b,
+          'record-type': 'entity',
+          kind: 'person',
+          contacts: [{ kind: 'phone', value: 'jane@example.com' }],
+        }),
+        // An assertion is not an entity, so its contacts field is not a contact.
+        [`records/c--${IDS.c}.md`]: renderRecord({
+          id: IDS.c,
+          contacts: [{ kind: 'email', value: 'jane@example.com' }],
+        }),
+      },
+      { prefix: 'memex-contacts-' },
+    );
+    const stores = await openStores([tree.dir]);
+
+    expect(stores.findByContact('email', 'jane@example.com').map((record) => record.id)).toStrictEqual([IDS.a]);
+    expect(stores.findByContact('email', 'Jane@example.com')).toStrictEqual([]);
+    expect(stores.findByContact('website', 'jane@example.com')).toStrictEqual([]);
+  });
+
+  it('narrows an external-ref lookup by kind when one is given', async () => {
+    using tree = createTempTree(
+      {
+        'store.yaml': renderManifest(),
+        [`records/a--${IDS.a}.md`]: renderRecord({
+          id: IDS.a,
+          'external-refs': [{ system: 'gmail', kind: 'thread', ref: '18c2f' }],
+        }),
+        [`records/b--${IDS.b}.md`]: renderRecord({
+          id: IDS.b,
+          'external-refs': [{ system: 'gmail', kind: 'message', ref: '18c2f' }],
+        }),
+        [`records/c--${IDS.c}.md`]: renderRecord({ id: IDS.c, 'external-refs': [{ system: 'gmail', ref: '18c2f' }] }),
+      },
+      { prefix: 'memex-external-refs-' },
+    );
+    const stores = await openStores([tree.dir]);
+
+    expect(stores.findByExternalRef('gmail', '18c2f', 'thread').map((record) => record.id)).toStrictEqual([IDS.a]);
+    expect(stores.findByExternalRef('gmail', '18c2f', 'draft')).toStrictEqual([]);
+    expect(stores.findByExternalRef('gmail', '18c2f').map((record) => record.id)).toStrictEqual([IDS.a, IDS.b, IDS.c]);
+  });
+
   it('returns records and links that survive a JSON round trip', async () => {
     const stores = await openStores([RECORDS, KNOWLEDGE]);
     const data = { records: stores.list(), links: stores.links(FILING) };

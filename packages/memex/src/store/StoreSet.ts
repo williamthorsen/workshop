@@ -36,12 +36,23 @@ export class StoreSet {
     return this.loaded.flatMap((store) => store.entries);
   }
 
-  findByExternalRef(system: string, ref: string): MemexRecord[] {
-    return this.list().filter((record) =>
-      readObjects(record.fields['external-refs']).some((item) => item['system'] === system && item['ref'] === ref),
+  /** Returns the entities with a contact of the given kind and value. */
+  findByContact(kind: string, value: string): MemexRecord[] {
+    return this.list({ recordType: 'entity' }).filter((record) =>
+      readObjects(record.fields['contacts']).some((item) => item['kind'] === kind && item['value'] === value),
     );
   }
 
+  /** Returns the records with an external ref of the given system and ref, narrowed to the kind when one is given. */
+  findByExternalRef(system: string, ref: string, kind?: string): MemexRecord[] {
+    return this.list().filter((record) =>
+      readObjects(record.fields['external-refs']).some(
+        (item) => item['system'] === system && item['ref'] === ref && (kind === undefined || item['kind'] === kind),
+      ),
+    );
+  }
+
+  /** Returns the entities with an identifier of the given scheme and value. */
   findByIdentifier(scheme: string, value: string): MemexRecord[] {
     return this.list({ recordType: 'entity' }).filter((record) =>
       readObjects(record.fields['identifiers']).some((item) => item['scheme'] === scheme && item['value'] === value),
