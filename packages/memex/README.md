@@ -41,9 +41,10 @@ if (!result.ok) console.error(result.findings);
 
 ## Using a store from the command line
 
-The package installs a `memex` command, through which an agent or a person reads, writes, and checks a store without writing any code. By default, each command works on the store that contains the working directory:
+The package installs a `memex` command, through which an agent or a person reads, writes, and checks a store without writing any code. `memex init` creates a store by writing its `store.yaml`; by default, each other command works on the store that contains the working directory:
 
 ```bash
+memex init --title Notes --scope 'What I know.'   # create a store in the working directory
 memex check --staged                              # validate the files in the git index, as a pre-commit hook needs
 memex new entity --kind person --title 'Jane Doe' # create a record and print its path
 memex fix --dry-run                               # report the references that memex fix would repair
