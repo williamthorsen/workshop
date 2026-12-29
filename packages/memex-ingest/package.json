@@ -1,0 +1,51 @@
+{
+  "name": "@williamthorsen/memex-ingest",
+  "version": "0.0.0",
+  "private": false,
+  "description": "Turn new items from an external source into records of a memex store",
+  "keywords": [
+    "email",
+    "gmail",
+    "ingest",
+    "llm",
+    "memex",
+    "records"
+  ],
+  "homepage": "https://github.com/williamthorsen/workshop/tree/main/packages/memex-ingest#readme",
+  "bugs": {
+    "url": "https://github.com/williamthorsen/workshop/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/williamthorsen/workshop.git",
+    "directory": "packages/memex-ingest"
+  },
+  "license": "ISC",
+  "author": "William Thorsen <william@thorsen.dev> (https://github.com/williamthorsen)",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.js",
+      "types": "./dist/esm/index.d.ts"
+    }
+  },
+  "files": [
+    ".meta/changelog.json",
+    "CHANGELOG.md",
+    "dist"
+  ],
+  "scripts": {
+    "prepare": "nmr-compile"
+  },
+  "devDependencies": {
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

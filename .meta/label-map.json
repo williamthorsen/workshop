@@ -27,6 +27,7 @@
     "image-tools": "scope:image-tools",
     "launchd-agent": "scope:launchd-agent",
     "memex": "scope:memex",
+    "memex-ingest": "scope:memex-ingest",
     "nodejs-tools": "scope:nodejs-tools",
     "npm-tools": "scope:npm-tools",
     "overlay": "scope:overlay",

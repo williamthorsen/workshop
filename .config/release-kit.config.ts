@@ -17,6 +17,7 @@ const config = defineConfig({
       'scope:image-tools': { color: '00ff96', description: '' },
       'scope:launchd-agent': { color: '00ff96', description: '' },
       'scope:memex': { color: '00ff96', description: '' },
+      'scope:memex-ingest': { color: '00ff96', description: '' },
       'scope:nodejs-tools': { color: '00ff96', description: '' },
       'scope:npm-tools': { color: '00ff96', description: '' },
       'scope:overlay': { color: '00ff96', description: '' },
