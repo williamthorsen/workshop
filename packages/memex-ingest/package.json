@@ -38,7 +38,14 @@
   "scripts": {
     "prepare": "nmr-compile"
   },
+  "dependencies": {
+    "@williamthorsen/toolbelt.errors": "catalog:",
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "yaml": "catalog:"
+  },
   "devDependencies": {
+    "@williamthorsen/toolbelt.testing": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
