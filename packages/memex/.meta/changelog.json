@@ -1,5 +1,73 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-29",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Replaces the `deadline` core record type with `task`, whose optional `due-at` lets a store record something to be done without a due date, and whose `status` is `open`, `done`, or `cancelled`, with an optional `progress` (`in-progress`, `waiting`, or `paused`) while the task is open. (#1194)",
+            "breaking": true,
+            "migration": "Change each `deadline` record and manifest entry to `task`, rename `due` to `due-at` and `met-by` to `closed-by`, map `met` to `done` and `waived` to `cancelled`, and set each `missed` record to `open` or `cancelled`, because `task` does not define a `missed` status; an open task fails validation if it sets `closed-at` or `closed-by`.",
+            "hash": "69506a26cb108b9d35c227d754794cdd8f317bab",
+            "entry": 1
+          },
+          {
+            "description": "Exports the `TaskFields` type from `@williamthorsen/memex` in place of `DeadlineFields`. (#1194)",
+            "breaking": true,
+            "migration": "Replace each import of `DeadlineFields` with `TaskFields`, whose fields are `due-at` and `closed-by` rather than `due` and `met-by`.",
+            "hash": "69506a26cb108b9d35c227d754794cdd8f317bab",
+            "entry": 2
+          },
+          {
+            "description": "Makes `memex init` declare `task` rather than `deadline` among the default record types of a new store. (#1194)",
+            "hash": "69506a26cb108b9d35c227d754794cdd8f317bab",
+            "entry": 3
+          },
+          {
+            "description": "Adds `StoreSet.findByContact(kind, value)` and the `memex find --contact <kind> --value <value>` lookup, which return the entities that have a contact of that kind with exactly that value. (#1195)",
+            "hash": "b7fcd4c5da1902a5a9e04b0b91219760b7e4843a",
+            "entry": 1
+          },
+          {
+            "description": "Adds an optional `kind` argument to `StoreSet.findByExternalRef` and a `--ref-kind` option to `memex find`, which narrow an external-ref lookup to refs of that kind and so tell apart two items that share a `ref`, such as a Gmail thread and its first message. (#1195)",
+            "hash": "b7fcd4c5da1902a5a9e04b0b91219760b7e4843a",
+            "entry": 2
+          },
+          {
+            "description": "Adds the `memex task list` command, which prints the open tasks of the store that contains the working directory ordered by their `due-at`, marks a task overdue once its timestamp, date, month, or year has passed in full in UTC, and lists the tasks without a readable `due-at` last. (#1198)",
+            "hash": "8bff9e5c271b0bf035e0903ffb351e4aeabdd1e5",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `StoreSet.openTasks(at?)` method, which returns the open tasks of the opened stores ordered by due date, each as an exported `OpenTask` that states whether the task is overdue at the given moment, by default the current time. (#1198)",
+            "hash": "8bff9e5c271b0bf035e0903ffb351e4aeabdd1e5",
+            "entry": 2
+          },
+          {
+            "description": "Groups the `memex` commands noun-first, with `init`, `check`, and `fix` under `memex store` and `create`, `view`, `list`, `referrers`, and `find` under `memex record`, and uses these forms in the help text and in the messages that `memex` prints. (#1201)",
+            "hash": "9d5dd452c48098d9327da4c9a393a9cf00eafb0f",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "🗑️ Deprecated",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Deprecates the flat commands `memex check`, `find`, `fix`, `get`, `init`, `list`, `new`, and `referrers`, which still run as their grouped commands but print a warning on stderr and are left out of help until a later release removes them. (#1201)",
+            "migration": "Replace each flat command with its grouped form, for example `memex check` with `memex store check`, `memex new` with `memex record create`, and `memex get` with `memex record view`.",
+            "hash": "9d5dd452c48098d9327da4c9a393a9cf00eafb0f",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.2.1",
     "date": "2026-12-29",
     "sections": [

@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 — 2026-12-29
+
+### 🎉 Features
+
+- 🚨 **Breaking:** Replaces the `deadline` core record type with `task`, whose optional `due-at` lets a store record something to be done without a due date, and whose `status` is `open`, `done`, or `cancelled`, with an optional `progress` (`in-progress`, `waiting`, or `paused`) while the task is open. (#1194)
+- 🚨 **Breaking:** Exports the `TaskFields` type from `@williamthorsen/memex` in place of `DeadlineFields`. (#1194)
+- Makes `memex init` declare `task` rather than `deadline` among the default record types of a new store. (#1194)
+- Adds `StoreSet.findByContact(kind, value)` and the `memex find --contact <kind> --value <value>` lookup, which return the entities that have a contact of that kind with exactly that value. (#1195)
+- Adds an optional `kind` argument to `StoreSet.findByExternalRef` and a `--ref-kind` option to `memex find`, which narrow an external-ref lookup to refs of that kind and so tell apart two items that share a `ref`, such as a Gmail thread and its first message. (#1195)
+- Adds the `memex task list` command, which prints the open tasks of the store that contains the working directory ordered by their `due-at`, marks a task overdue once its timestamp, date, month, or year has passed in full in UTC, and lists the tasks without a readable `due-at` last. (#1198)
+- Adds the `StoreSet.openTasks(at?)` method, which returns the open tasks of the opened stores ordered by due date, each as an exported `OpenTask` that states whether the task is overdue at the given moment, by default the current time. (#1198)
+- Groups the `memex` commands noun-first, with `init`, `check`, and `fix` under `memex store` and `create`, `view`, `list`, `referrers`, and `find` under `memex record`, and uses these forms in the help text and in the messages that `memex` prints. (#1201)
+
+### 🗑️ Deprecated
+
+- Deprecates the flat commands `memex check`, `find`, `fix`, `get`, `init`, `list`, `new`, and `referrers`, which still run as their grouped commands but print a warning on stderr and are left out of help until a later release removes them. (#1201)
+
 ## 0.2.1 — 2026-12-29
 
 ### 🐛 Bug fixes

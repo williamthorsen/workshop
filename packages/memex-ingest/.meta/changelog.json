@@ -1,0 +1,30 @@
+[
+  {
+    "version": "0.0.1",
+    "date": "2026-12-29",
+    "sections": [
+      {
+        "title": "🏗️ Internal features",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Adds the empty `@williamthorsen/memex-ingest` package, whose `src/index.ts` exports nothing because `nmr-compile` rejects a package without inputs, and registers its `scope:memex-ingest` label and its listing in the README and `AGENTS.md`. (#1196)",
+            "hash": "544c693e917edb31bc66f2043b0de01c47499dd8",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "📚 Documentation",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Adds `packages/memex-ingest/docs/design.md`, which states the package's purpose, non-goals, loop, store files, the `Source`, `Judge`, and `StoreSet` seams, its CLI, its decisions with their reasons, and two open questions about credentials and judgment provenance. (#1196)",
+            "hash": "544c693e917edb31bc66f2043b0de01c47499dd8",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  }
+]
