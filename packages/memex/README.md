@@ -41,13 +41,13 @@ if (!result.ok) console.error(result.findings);
 
 ## Using a store from the command line
 
-The package installs a `memex` command, through which an agent or a person reads, writes, and checks a store without writing any code. `memex init` creates a store by writing its `store.yaml`; by default, each other command works on the store that contains the working directory:
+The package installs a `memex` command, through which an agent or a person reads, writes, and checks a store without writing any code. `memex store init` creates a store by writing its `store.yaml`; by default, each other command works on the store that contains the working directory:
 
 ```bash
-memex init --title Notes --scope 'What I know.'   # create a store in the working directory
-memex check --staged                              # validate the files in the git index, as a pre-commit hook needs
-memex new entity --kind person --title 'Jane Doe' # create a record and print its path
-memex fix --dry-run                               # report the references that memex fix would repair
+memex store init --title Notes --scope 'What I know.'         # create a store in the working directory
+memex store check --staged                                    # validate the files in the git index, as a pre-commit hook needs
+memex record create entity --kind person --title 'Jane Doe'   # create a record and print its path
+memex store fix --dry-run                                     # report the references that memex store fix would repair
 ```
 
-`memex new --from -` reads a whole record, frontmatter and body, from stdin, so that an agent writes a record with one command. `memex get`, `list`, and `referrers` read records, `find` looks them up by an identifier, a contact, or an external ref, `task list` lists the open tasks by due date and marks the overdue ones, and every command prints JSON under `--json`. `memex <command> --help` describes each command's flags and exit codes, and the [design](docs/design.md#cli) states what each command does.
+`memex record create --from -` reads a whole record, frontmatter and body, from stdin, so that an agent writes a record with one command. `memex record view`, `list`, and `referrers` read records, `find` looks them up by an identifier, a contact, or an external ref, `task list` lists the open tasks by due date and marks the overdue ones, and every command prints JSON under `--json`. `memex <group> <command> --help` describes each command's flags and exit codes, and the [design](docs/design.md#cli) states what each command does.
