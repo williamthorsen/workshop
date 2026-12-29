@@ -187,7 +187,8 @@ A body link is `[[<target>]]`, `[[<target>|<label>]]`, `[[<target>#<heading>]]`,
 ### Dates
 
 - `created-at` and `verified-at` are UTC timestamps, `YYYY-MM-DDTHH:MM:SSZ`, because they record when something was done to a file. Each also accepts a calendar date, for a record whose time of day is not known: A converter does not invent one.
-- `date`, and the `from` and `to` of a relation, are calendar dates, `YYYY-MM-DD`, because a legal or business date is a day in a place, not an instant.
+- `date` and `end` of an event, `date` of a document, and `from` and `to` of a relation each accept a UTC timestamp, a calendar date, `YYYY-MM-DD`, a month, `YYYY-MM`, or a year, `YYYY`, so that a record states what its source states: the moment of a meeting or an email, the day of a filing, or only the month or the year. A converter neither invents a precision that its source lacks nor discards one that its source has.
+- memex reads every date in UTC. A calendar date, a month, or a year stands for its whole span in UTC, so `2026-03-14` covers the moments from `2026-03-14T00:00:00Z` up to `2026-03-15T00:00:00Z`, and an `end` or a `to` of `2026-03` includes March. A span sorts by its start.
 
 ## Core record types
 
@@ -206,25 +207,26 @@ A person or an organization.
 
 ### `event`
 
-Something that happened on a date.
+Something that happens at a time or on a date, whether it has happened yet or not.
 
 | Field          | Type                      | Required | Meaning                                                               |
 | -------------- | ------------------------- | -------- | --------------------------------------------------------------------- |
-| `kind`         | string                    | yes      | What happened, such as `tax-filing` or `dividend`                     |
-| `date`         | calendar date             | yes      | When it happened                                                      |
+| `kind`         | string                    | yes      | What happens, such as `meeting`, `tax-filing`, or `dividend`          |
+| `date`         | date                      | yes      | When it happens or begins                                             |
+| `end`          | date                      | no       | When it ends                                                          |
 | `participants` | list of `{entity, role?}` | no       | The entities involved, each with the part that it played in the event |
 
 The documents that record or prove an event are its `sources`, and its entry in the books is one of its `external-refs`.
 
 ### `document`
 
-A file, such as a contract, a filed return, or a resolution.
+A file, such as a contract, an email, a filed return, or a resolution.
 
-| Field  | Type          | Required | Meaning                                                    |
-| ------ | ------------- | -------- | ---------------------------------------------------------- |
-| `kind` | string        | yes      | Such as `contract`, `tax-return`, or `resolution`          |
-| `file` | path          | no       | The attachment, relative to the store root, under `files/` |
-| `date` | calendar date | no       | The document's date: signed, issued, or filed              |
+| Field  | Type   | Required | Meaning                                                    |
+| ------ | ------ | -------- | ---------------------------------------------------------- |
+| `kind` | string | yes      | Such as `contract`, `email`, `tax-return`, or `resolution` |
+| `file` | path   | no       | The attachment, relative to the store root, under `files/` |
+| `date` | date   | no       | The document's date: signed, issued, sent, or filed        |
 
 A document without a `file` records a document held elsewhere, such as a paper original. Verbatim evidence, such as a transcript, is a document of a kind that the store names, and other records cite it through `sources`.
 
@@ -517,6 +519,7 @@ Each of these can be added later without changing an existing method or a record
 | `create` accepts an existing `id` and `created-at`                | An import keeps the ids that other systems already cite and the times at which the records were written                                                                                                                                                            |
 | `create` does not parse the store                                 | A capture command appends many times a day to a store of thousands of records                                                                                                                                                                                      |
 | A timestamp field accepts a calendar date                         | Many existing records state only a day, and a time of day added by a converter would be invented                                                                                                                                                                   |
+| A date field accepts a timestamp, a day, a month, or a year       | A meeting or an email is a moment, a filing is a day, and an old record may state only a month or a year; one form for all of them would invent or discard what a source states                                                                                    |
 | Shared schemas are copied into each store                         | A store without a `package.json` cannot resolve a schema from a package, and a hosted app renders a store from the store alone                                                                                                                                     |
 | `store.yaml` is closed                                            | An open file would accept a mistyped key, and a tool's configuration has files of its own                                                                                                                                                                          |
 | `check` covers `records/` only                                    | A store's root contains a README and tool configuration, so a rule against undefined entries there would fail on correct stores. A tool that migrates a store adds a store check against its old layout                                                            |

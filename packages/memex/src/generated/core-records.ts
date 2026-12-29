@@ -98,7 +98,7 @@ export interface AssertionFields {
 }
 
 /**
- * A file, such as a contract, a filed return, or a resolution.
+ * A file, such as a contract, an email, a filed return, or a resolution.
  */
 export interface DocumentFields {
   /**
@@ -184,7 +184,7 @@ export interface DocumentFields {
     url?: string;
   })[];
   /**
-   * Such as contract, tax-return, or resolution.
+   * Such as contract, email, tax-return, or resolution.
    */
   kind: string;
   /**
@@ -192,7 +192,7 @@ export interface DocumentFields {
    */
   file?: string;
   /**
-   * The document's date: signed, issued, or filed.
+   * The document's date: signed, issued, sent, or filed. A UTC timestamp, a calendar date, a month, or a year.
    */
   date?: string;
   [k: string]: unknown;
@@ -327,11 +327,11 @@ export interface EntityFields {
      */
     entity: string;
     /**
-     * The first day of the relation.
+     * When the relation began. A UTC timestamp, a calendar date, a month, or a year.
      */
     from?: string;
     /**
-     * The last day of the relation.
+     * When the relation ended. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.
      */
     to?: string;
   }[];
@@ -339,7 +339,7 @@ export interface EntityFields {
 }
 
 /**
- * Something that happened on a date.
+ * Something that happens at a time or on a date.
  */
 export interface EventFields {
   /**
@@ -425,13 +425,17 @@ export interface EventFields {
     url?: string;
   })[];
   /**
-   * What happened, such as tax-filing or dividend.
+   * What happens, such as meeting, tax-filing, or dividend.
    */
   kind: string;
   /**
-   * When it happened.
+   * When it happens or begins. A UTC timestamp, a calendar date, a month, or a year.
    */
   date: string;
+  /**
+   * When it ends. A UTC timestamp, a calendar date, a month, or a year. A date, a month, or a year includes its whole span.
+   */
+  end?: string;
   /**
    * The entities involved, each with the part that it played in the event.
    */

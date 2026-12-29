@@ -105,6 +105,29 @@
       "type": "string",
       "format": "date"
     },
+    "when": {
+      "title": "When",
+      "description": "A UTC timestamp, YYYY-MM-DDTHH:MM:SSZ, a calendar date, YYYY-MM-DD, a month, YYYY-MM, or a year, YYYY. A date, a month, or a year is read in UTC and stands for its whole span.",
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}$"
+        }
+      ]
+    },
     "source": {
       "title": "Source",
       "description": "A reference to a record, or material outside every store, named by at least one of kind, ref, and url.",
