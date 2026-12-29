@@ -104,11 +104,10 @@ const REFERRERS_EPILOG = `Examples:
   memex referrers 01JF8Z6Q4M9W1T3Y5B7C2D0E8G
   memex referrers jane-doe--01JF8Z6Q4M9W1T3Y5B7C2D0E8G --json`;
 
-const FIND_DESCRIPTION = `Find records of the store that contains the working directory by a key that another
-system gives them: the entities with an identifier, given --scheme and --value; the entities with a contact, given
---contact and --value; or the records with an external ref, given --system and --ref, and narrowed to the ref's
-kind by --ref-kind. Pass exactly one lookup. A value matches exactly, so normalize it first, such as by
-lowercasing an email address.
+const FIND_DESCRIPTION = `Find records of the store that contains the working directory by a key that another system gives them: the
+entities with an identifier, given --scheme and --value; the entities with a contact, given --contact and --value;
+or the records with an external ref, given --system and --ref, and narrowed to the ref's kind by --ref-kind. Pass
+exactly one lookup. A value matches exactly, so normalize it first, such as by lowercasing an email address.
 
 ${LISTING_OUTPUT}`;
 
