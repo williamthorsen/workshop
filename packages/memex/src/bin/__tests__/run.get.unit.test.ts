@@ -77,7 +77,7 @@ function get(tree: TempTree, args: readonly string[], cwd = '.'): Promise<Buffer
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['get', ...args], effects);
+  return runWithBuffers(['record', 'view', ...args], effects);
 }
 
 // endregion | Helpers

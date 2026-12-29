@@ -57,7 +57,7 @@ function referrers(tree: TempTree, args: readonly string[]): Promise<BufferedRun
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['referrers', ...args], effects);
+  return runWithBuffers(['record', 'referrers', ...args], effects);
 }
 
 // endregion | Helpers

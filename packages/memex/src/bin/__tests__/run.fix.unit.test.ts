@@ -215,7 +215,7 @@ describe('memex fix', () => {
 // region | Helpers
 
 function check(tree: TempTree): Promise<BufferedRun> {
-  return runWithBuffers(['check'], createEffects(tree));
+  return runWithBuffers(['store', 'check'], createEffects(tree));
 }
 
 function createEffects(tree: TempTree): RunEffects {
@@ -228,7 +228,7 @@ function createEffects(tree: TempTree): RunEffects {
 }
 
 function fix(tree: TempTree, args: readonly string[]): Promise<BufferedRun> {
-  return runWithBuffers(['fix', ...args], createEffects(tree));
+  return runWithBuffers(['store', 'fix', ...args], createEffects(tree));
 }
 
 function person(id: string, title: string): string {

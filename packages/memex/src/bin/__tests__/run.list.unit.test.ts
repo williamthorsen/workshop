@@ -79,7 +79,7 @@ function list(tree: TempTree, args: readonly string[], cwd = '.'): Promise<Buffe
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['list', ...args], effects);
+  return runWithBuffers(['record', 'list', ...args], effects);
 }
 
 // endregion | Helpers

@@ -60,7 +60,7 @@ function check(tree: TempTree, args: readonly string[], cwd = 'store'): Promise<
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['check', ...args], effects);
+  return runWithBuffers(['store', 'check', ...args], effects);
 }
 
 /** Creates a repository whose one commit holds a valid store under `store/`, and an empty `other/` directory. */

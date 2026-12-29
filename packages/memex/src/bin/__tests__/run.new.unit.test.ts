@@ -94,7 +94,7 @@ function runNew(tree: TempTree, args: readonly string[], stdin?: string): Promis
       stdin === undefined ? Promise.reject(new Error('Unexpected stdin read')) : Promise.resolve(stdin),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['new', ...args], effects);
+  return runWithBuffers(['record', 'create', ...args], effects);
 }
 
 // endregion | Helpers

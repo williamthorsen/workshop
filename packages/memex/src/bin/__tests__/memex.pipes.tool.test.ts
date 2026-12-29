@@ -24,7 +24,9 @@ describe('memex over a pipe', () => {
       [`records/y/same--${IDS.b}.md`]: renderRecord({ id: IDS.b }),
     });
 
-    const { status, stdout } = runPipeline(`cd ${quoteForShell(tree.dir)} && ${buildCommand(['check'])} | cat`);
+    const { status, stdout } = runPipeline(
+      `cd ${quoteForShell(tree.dir)} && ${buildCommand(['store', 'check'])} | cat`,
+    );
 
     expect(status).toBe(0);
     expect(stdout.match(/warning duplicate-slug/g)).toHaveLength(2);
@@ -35,7 +37,7 @@ describe('memex over a pipe', () => {
     const input = quoteForShell('---\ntitle: Piped in\n---\nThe body.\n');
 
     const { status, stderr, stdout } = runPipeline(
-      `cd ${quoteForShell(tree.dir)} && printf '%s' ${input} | ${buildCommand(['new', 'assertion', '--from', '-'])} && ${buildCommand(['check'])}`,
+      `cd ${quoteForShell(tree.dir)} && printf '%s' ${input} | ${buildCommand(['record', 'create', 'assertion', '--from', '-'])} && ${buildCommand(['store', 'check'])}`,
     );
 
     expect(status).toBe(0);
