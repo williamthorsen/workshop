@@ -118,6 +118,9 @@
 - name: scope:memex
   color: 00ff96
   description: ''
+- name: scope:memex-ingest
+  color: 00ff96
+  description: ''
 - name: scope:nodejs-tools
   color: 00ff96
   description: ''
