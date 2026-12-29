@@ -64,6 +64,19 @@ export async function listReferrers(options: { readonly cwd: string; readonly id
 
 // region | Helpers
 
+const LOOKUP_FORMS = 'pass --scheme or --contact with --value, or --system with --ref';
+
+/** Returns what is missing from flags that do not combine, but do not complete, a lookup. */
+function describeIncompleteLookup(options: FindOptions): string {
+  const { scheme, contact, value, system, ref, refKind } = options;
+  if (scheme !== undefined) return '--scheme and --value go together';
+  if (contact !== undefined) return '--contact and --value go together';
+  if (value !== undefined) return '--value goes with --scheme or --contact';
+  if (system !== undefined || ref !== undefined) return '--system and --ref go together';
+  if (refKind !== undefined) return '--ref-kind narrows --system with --ref';
+  return 'nothing to find';
+}
+
 type Lookup =
   | { readonly kind: 'contact'; readonly contactKind: string; readonly value: string }
   | {
@@ -79,20 +92,14 @@ function readLookup(options: FindOptions): Lookup {
   const { scheme, contact, value, system, ref, refKind } = options;
   const usesValue = scheme !== undefined || contact !== undefined || value !== undefined;
   const usesExternalRef = system !== undefined || ref !== undefined || refKind !== undefined;
-  const forms = 'pass --scheme or --contact with --value, or --system with --ref';
   if (usesValue && usesExternalRef)
-    throw new UsageError(`an identifier or a contact and an external ref cannot be combined; ${forms}`);
+    throw new UsageError(`an identifier or a contact and an external ref cannot be combined; ${LOOKUP_FORMS}`);
   if (scheme !== undefined && contact !== undefined)
-    throw new UsageError(`an identifier and a contact cannot be combined; ${forms}`);
+    throw new UsageError(`an identifier and a contact cannot be combined; ${LOOKUP_FORMS}`);
   if (scheme !== undefined && value !== undefined) return { kind: 'identifier', scheme, value };
   if (contact !== undefined && value !== undefined) return { kind: 'contact', contactKind: contact, value };
   if (system !== undefined && ref !== undefined) return { kind: 'external-ref', system, ref, refKind };
-  if (scheme !== undefined) throw new UsageError(`--scheme and --value go together; ${forms}`);
-  if (contact !== undefined) throw new UsageError(`--contact and --value go together; ${forms}`);
-  if (value !== undefined) throw new UsageError(`--value goes with --scheme or --contact; ${forms}`);
-  if (system !== undefined || ref !== undefined) throw new UsageError(`--system and --ref go together; ${forms}`);
-  if (usesExternalRef) throw new UsageError(`--ref-kind narrows --system with --ref; ${forms}`);
-  throw new UsageError(`nothing to find; ${forms}`);
+  throw new UsageError(`${describeIncompleteLookup(options)}; ${LOOKUP_FORMS}`);
 }
 
 /** Returns the records of the opened store that the lookup finds. */
