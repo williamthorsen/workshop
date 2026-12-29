@@ -4,10 +4,10 @@ import { type CoreRecordType, getCoreSchemaId } from '../coreSchemas.ts';
 import { createSchemaValidator } from '../createSchemaValidator.ts';
 
 const ajv = createSchemaValidator();
-const validateDeadline = compileRecordValidator('deadline');
 const validateDocument = compileRecordValidator('document');
 const validateEntity = compileRecordValidator('entity');
 const validateEvent = compileRecordValidator('event');
+const validateTask = compileRecordValidator('task');
 const validateStore = ajv.compile({ $ref: getCoreSchemaId('store') });
 
 const designExample = {
@@ -25,16 +25,13 @@ const designExample = {
   'external-refs': [{ system: 'registry', ref: 'AR-2026-004417' }],
 };
 
-const deadlineRecord = {
+const taskRecord = {
   id: '01JF8ZC1D3F5H7K9M1P3R5T7V9',
-  'record-type': 'deadline',
+  'record-type': 'task',
   kind: 'annual-filing',
-  title: 'Annual report for 2026 due',
+  title: 'File the annual report for 2026',
   'created-at': '2026-12-28T15:04:06Z',
-  due: '2027-03-31',
   status: 'open',
-  participants: [{ entity: 'example-co--01JF8ZA3H5K7M9P1R3T5V7X9Z1', role: 'obligor' }],
-  sources: ['companies-act--01JF8ZD2E4G6J8K0N2Q4S6T8W0'],
 };
 
 const validManifest = {
@@ -91,38 +88,69 @@ describe('the common and event schemas', () => {
   });
 });
 
-describe('the deadline schema', () => {
-  const metBy = ['annual-filing--01JF8Z9K2P4R6S8T0V2X4Z6B8D'];
+describe('the task schema', () => {
+  const closedBy = ['annual-filing--01JF8Z9K2P4R6S8T0V2X4Z6B8D'];
+  const fullTask = {
+    ...taskRecord,
+    'due-at': '2027-03-31',
+    participants: [{ entity: 'example-co--01JF8ZA3H5K7M9P1R3T5V7X9Z1', role: 'owner' }],
+    sources: ['companies-act--01JF8ZD2E4G6J8K0N2Q4S6T8W0'],
+  };
 
-  it('accepts an open deadline', () => {
-    expect(validateDeadline(deadlineRecord)).toBe(true);
+  it('accepts an open task with only kind and status among its own fields', () => {
+    expect(validateTask(taskRecord)).toBe(true);
   });
 
-  it.each(['kind', 'due', 'status'])('rejects a deadline without %s', (field) => {
-    expect(validateDeadline(omit(deadlineRecord, field))).toBe(false);
+  it('accepts an open task with a due date and participants', () => {
+    expect(validateTask(fullTask)).toBe(true);
+  });
+
+  it.each(['kind', 'status'])('rejects a task without %s', (field) => {
+    expect(validateTask(omit(taskRecord, field))).toBe(false);
+  });
+
+  it.each(['in-progress', 'waiting', 'paused'])('accepts an open task with progress %s', (progress) => {
+    expect(validateTask({ ...taskRecord, progress })).toBe(true);
+  });
+
+  it('accepts a done task with closed-by and closed-at', () => {
+    expect(validateTask({ ...fullTask, status: 'done', 'closed-at': '2027-03-14', 'closed-by': closedBy })).toBe(true);
   });
 
   it.each([
-    ['status', 'overdue'],
-    ['met-by', ['not a reference']],
-    ['participants', [{ role: 'obligor' }]],
+    ['without closed-by or closed-at', {}],
+    ['with closed-by and closed-at', { 'closed-at': '2027-03-14T15:04:06Z', 'closed-by': closedBy }],
+  ])('accepts a cancelled task %s', (_label, fields) => {
+    expect(validateTask({ ...taskRecord, status: 'cancelled', ...fields })).toBe(true);
+  });
+
+  it.each([
+    ['without closed-by', {}],
+    ['with an empty closed-by', { 'closed-by': [] }],
+  ])('rejects a done task %s', (_label, fields) => {
+    expect(validateTask({ ...taskRecord, status: 'done', ...fields })).toBe(false);
+  });
+
+  it.each(['done', 'cancelled'])('rejects progress on a %s task', (status) => {
+    expect(validateTask({ ...taskRecord, status, progress: 'paused', 'closed-by': closedBy })).toBe(false);
+  });
+
+  it.each([
+    ['closed-at', '2027-03-14'],
+    ['closed-by', closedBy],
+  ])('rejects %s on an open task', (field, value) => {
+    expect(validateTask({ ...taskRecord, [field]: value })).toBe(false);
+  });
+
+  it.each([
+    ['status', 'missed'],
+    ['progress', 'blocked'],
+    ['closed-at', '2027-03'],
+    ['closed-by', ['not a reference']],
+    ['participants', [{ role: 'owner' }]],
   ])('rejects %s set to %j', (field, value) => {
-    expect(validateDeadline({ ...deadlineRecord, [field]: value })).toBe(false);
-  });
-
-  it('accepts a met deadline with the records that met it', () => {
-    expect(validateDeadline({ ...deadlineRecord, status: 'met', 'met-by': metBy })).toBe(true);
-  });
-
-  it.each([
-    ['without met-by', {}],
-    ['with an empty met-by', { 'met-by': [] }],
-  ])('rejects a met deadline %s', (_label, fields) => {
-    expect(validateDeadline({ ...deadlineRecord, status: 'met', ...fields })).toBe(false);
-  });
-
-  it.each(['open', 'missed', 'waived'])('accepts met-by on a %s deadline', (status) => {
-    expect(validateDeadline({ ...deadlineRecord, status, 'met-by': metBy })).toBe(true);
+    const status = field.startsWith('closed-') ? 'cancelled' : 'open';
+    expect(validateTask({ ...taskRecord, status, [field]: value })).toBe(false);
   });
 });
 
@@ -147,7 +175,7 @@ describe('the date fields of the core types', () => {
 
   it.each(validWhens)('accept %s as each date field', (when) => {
     expect(validateEvent({ ...designExample, date: when, end: when })).toBe(true);
-    expect(validateDeadline({ ...deadlineRecord, due: when })).toBe(true);
+    expect(validateTask({ ...taskRecord, 'due-at': when })).toBe(true);
     expect(validateDocument({ ...documentRecord, date: when })).toBe(true);
     expect(validateEntity(withRelation(entityRecord, { from: when, to: when }))).toBe(true);
   });
@@ -155,7 +183,7 @@ describe('the date fields of the core types', () => {
   it.each(invalidWhens)('reject %s as each date field', (when) => {
     expect(validateEvent({ ...designExample, date: when })).toBe(false);
     expect(validateEvent({ ...designExample, end: when })).toBe(false);
-    expect(validateDeadline({ ...deadlineRecord, due: when })).toBe(false);
+    expect(validateTask({ ...taskRecord, 'due-at': when })).toBe(false);
     expect(validateDocument({ ...documentRecord, date: when })).toBe(false);
     expect(validateEntity(withRelation(entityRecord, { from: when }))).toBe(false);
     expect(validateEntity(withRelation(entityRecord, { to: when }))).toBe(false);
@@ -167,8 +195,8 @@ describe('the store schema', () => {
     expect(validateStore(validManifest)).toBe(true);
   });
 
-  it('accepts a deadline type without a schema', () => {
-    const manifest = { ...validManifest, 'record-types': { ...validManifest['record-types'], deadline: {} } };
+  it('accepts a task type without a schema', () => {
+    const manifest = { ...validManifest, 'record-types': { ...validManifest['record-types'], task: {} } };
 
     expect(validateStore(manifest)).toBe(true);
   });

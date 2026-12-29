@@ -13,12 +13,12 @@ import { writeNewRecord } from '../writeNewRecord.ts';
 
 const MANIFEST = renderManifest({
   'record-types': {
-    deadline: { verbatim: true },
     entity: { kinds: { person: { directory: 'people' }, account: { directory: 'accounts' } } },
     event: {},
     assertion: { directory: 'assertions' },
     document: { kinds: { source: { verbatim: true } } },
     observation: { schema: 'schemas/observation.json', 'has-slug': false },
+    task: { verbatim: true },
   },
 });
 const OBSERVATION_SCHEMA = JSON.stringify({ required: ['summary'], properties: { summary: { type: 'string' } } });
@@ -321,7 +321,7 @@ describe(createRecord, () => {
 
   it.each([
     ['kind', { 'record-type': 'document', kind: 'source', title: 'An email' }],
-    ['type', { 'record-type': 'deadline', kind: 'filing', title: 'File it', due: '2027-01-31', status: 'open' }],
+    ['type', { 'record-type': 'task', kind: 'filing', title: 'File it', 'due-at': '2027-01-31', status: 'open' }],
   ])('writes the body of a record of a verbatim %s unchanged', async (_case, fields) => {
     using tree = createStoreTree({});
 
