@@ -1,10 +1,10 @@
 import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 
-/** Creates a 2020-12 validator that reports every violation and knows the `date-time` format. */
+/** Creates a 2020-12 validator that reports every violation and knows the `date` and `date-time` formats. */
 export function createValidator(): Ajv2020 {
   const ajv = new Ajv2020({ allErrors: true });
-  addFormats(ajv, ['date-time']);
+  addFormats(ajv, ['date', 'date-time']);
   return ajv;
 }
 
