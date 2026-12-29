@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/document.schema.json",
   "title": "Document",
-  "description": "A file, such as a contract, a filed return, or a resolution.",
+  "description": "A file, such as a contract, an email, a filed return, or a resolution.",
   "type": "object",
   "required": ["kind"],
   "properties": {
     "kind": {
       "title": "Kind",
-      "description": "Such as contract, tax-return, or resolution.",
+      "description": "Such as contract, email, tax-return, or resolution.",
       "type": "string",
       "minLength": 1
     },
@@ -20,8 +20,8 @@
     },
     "date": {
       "title": "Date",
-      "description": "The document's date: signed, issued, or filed.",
-      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+      "description": "The document's date: signed, issued, sent, or filed.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
     }
   },
   "x-memex-order": ["kind", "date", "file"]

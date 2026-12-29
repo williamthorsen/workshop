@@ -85,13 +85,13 @@
           },
           "from": {
             "title": "From",
-            "description": "The first day of the relation.",
-            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+            "description": "When the relation began.",
+            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
           },
           "to": {
             "title": "To",
-            "description": "The last day of the relation.",
-            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+            "description": "When the relation ended. A date, a month, or a year includes its whole span.",
+            "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
           }
         }
       }

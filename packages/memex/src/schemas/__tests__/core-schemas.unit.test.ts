@@ -4,7 +4,9 @@ import { getCoreSchemaId } from '../coreSchemas.ts';
 import { createSchemaValidator } from '../createSchemaValidator.ts';
 
 const ajv = createSchemaValidator();
-const validateEvent = ajv.compile({ allOf: [{ $ref: getCoreSchemaId('common') }, { $ref: getCoreSchemaId('event') }] });
+const validateDocument = compileRecordValidator('document');
+const validateEntity = compileRecordValidator('entity');
+const validateEvent = compileRecordValidator('event');
 const validateStore = ajv.compile({ $ref: getCoreSchemaId('store') });
 
 const designExample = {
@@ -49,7 +51,6 @@ describe('the common and event schemas', () => {
   it.each([
     ['created-at', '2026-12-28T15:04:06+01:00'],
     ['created-at', '28/12/2026'],
-    ['date', '2026-03-14T00:00:00Z'],
     ['id', '01jf8z9k2p4r6s8t0v2x4z6b8d'],
     ['supersedes', 'jane-doe'],
     ['supersedes', 'Jane--01JF8Z6Q4M9W1T3Y5B7C2D0E8G'],
@@ -77,6 +78,40 @@ describe('the common and event schemas', () => {
   });
 });
 
+describe('the date fields of the core types', () => {
+  const documentRecord = {
+    id: '01JF8ZB7N9Q1S3V5W7Y9A1C3E5',
+    'record-type': 'document',
+    kind: 'email',
+    title: 'Email confirming the filing',
+    'created-at': '2026-12-28T15:04:06Z',
+  };
+  const entityRecord = {
+    id: '01JF8Z6Q4M9W1T3Y5B7C2D0E8G',
+    'record-type': 'entity',
+    kind: 'person',
+    title: 'Jane Doe',
+    'created-at': '2026-12-28T15:04:06Z',
+  };
+
+  const validWhens = ['2026-03-14T15:04:06Z', '2026-03-14T15:04:06.250Z', '2026-03-14', '2026-03', '2026'];
+  const invalidWhens = ['2026-03-14T15:04:06+13:00', '2026-03-14T15:04', '2026-13', '2026-3', '26', 'today'];
+
+  it.each(validWhens)('accept %s as each date field', (when) => {
+    expect(validateEvent({ ...designExample, date: when, end: when })).toBe(true);
+    expect(validateDocument({ ...documentRecord, date: when })).toBe(true);
+    expect(validateEntity(withRelation(entityRecord, { from: when, to: when }))).toBe(true);
+  });
+
+  it.each(invalidWhens)('reject %s as each date field', (when) => {
+    expect(validateEvent({ ...designExample, date: when })).toBe(false);
+    expect(validateEvent({ ...designExample, end: when })).toBe(false);
+    expect(validateDocument({ ...documentRecord, date: when })).toBe(false);
+    expect(validateEntity(withRelation(entityRecord, { from: when }))).toBe(false);
+    expect(validateEntity(withRelation(entityRecord, { to: when }))).toBe(false);
+  });
+});
+
 describe('the store schema', () => {
   it('accepts the manifest of the design', () => {
     expect(validateStore(validManifest)).toBe(true);
@@ -99,8 +134,22 @@ describe('the store schema', () => {
 
 // region | Helpers
 
+/** Compiles a validator of the common schema composed with a core type's schema. */
+function compileRecordValidator(recordType: 'document' | 'entity' | 'event') {
+  return ajv.compile({ allOf: [{ $ref: getCoreSchemaId('common') }, { $ref: getCoreSchemaId(recordType) }] });
+}
+
+/** Returns a copy of the record without one field. */
 function omit(record: Record<string, unknown>, field: string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(record).filter(([key]) => key !== field));
+}
+
+/** Returns an entity record with one relation that has the given dates. */
+function withRelation(record: Record<string, unknown>, dates: { from?: string; to?: string }): Record<string, unknown> {
+  return {
+    ...record,
+    relations: [{ kind: 'employee-of', entity: 'example-co--01JF8ZA3H5K7M9P1R3T5V7X9Z1', ...dates }],
+  };
 }
 
 // endregion | Helpers

@@ -2,20 +2,25 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/event.schema.json",
   "title": "Event",
-  "description": "Something that happened on a date.",
+  "description": "Something that happens at a time or on a date.",
   "type": "object",
   "required": ["kind", "date"],
   "properties": {
     "kind": {
       "title": "Kind",
-      "description": "What happened, such as tax-filing or dividend.",
+      "description": "What happens, such as meeting, tax-filing, or dividend.",
       "type": "string",
       "minLength": 1
     },
     "date": {
       "title": "Date",
-      "description": "When it happened.",
-      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/date"
+      "description": "When it happens or begins.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
+    },
+    "end": {
+      "title": "End",
+      "description": "When it ends. A date, a month, or a year includes its whole span.",
+      "$ref": "https://raw.githubusercontent.com/williamthorsen/workshop/main/packages/memex/schemas/v1/common.schema.json#/$defs/when"
     },
     "participants": {
       "title": "Participants",
@@ -44,5 +49,5 @@
       }
     }
   },
-  "x-memex-order": ["kind", "date", "participants"]
+  "x-memex-order": ["kind", "date", "end", "participants"]
 }
