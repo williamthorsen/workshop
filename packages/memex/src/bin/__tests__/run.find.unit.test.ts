@@ -31,7 +31,7 @@ const STORE = {
   }),
 };
 
-describe('memex find', () => {
+describe('memex record find', () => {
   it('prints the entities with an identifier', async () => {
     using tree = createTempTree(STORE);
 
@@ -112,7 +112,7 @@ function find(tree: TempTree, args: readonly string[]): Promise<BufferedRun> {
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['find', ...args], effects);
+  return runWithBuffers(['record', 'find', ...args], effects);
 }
 
 // endregion | Helpers

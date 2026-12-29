@@ -21,8 +21,7 @@ describe(run, () => {
     expect(exitCode).toBe(0);
     expect(stderr).toBe('');
     expect(stdout).toContain('Usage: memex [options] <command>');
-    expect(stdout).toContain('check');
-    expect(stdout).toContain('new');
+    for (const group of ['record', 'store', 'task']) expect(stdout).toMatch(new RegExp(`^  ${group} `, 'm'));
     expect(stdout).toContain('Exit codes:');
   });
 
@@ -34,20 +33,51 @@ describe(run, () => {
     await expect(runWithBuffers([flag])).resolves.toStrictEqual({ exitCode: 0, stderr: '', stdout: `${VERSION}\n` });
   });
 
-  it('prints the help of check, with its flags, without reading the working directory', async () => {
-    const { exitCode, stdout } = await runWithBuffers(['check', '--help']);
+  it.each([
+    ['record', ['create', 'find', 'list', 'referrers', 'view']],
+    ['store', ['check', 'fix', 'init']],
+  ])('lists the commands of the %s group in its help', async (group, commands) => {
+    const { exitCode, stdout } = await runWithBuffers([group, '--help']);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain('Usage: memex check');
+    expect(stdout).toContain(`Usage: memex ${group} [options] <command>`);
+    for (const command of commands) expect(stdout).toMatch(new RegExp(`^  ${command} `, 'm'));
+  });
+
+  it('prints the help of store check, with its flags, without reading the working directory', async () => {
+    const { exitCode, stdout } = await runWithBuffers(['store', 'check', '--help']);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain('Usage: memex store check');
     for (const flag of ['--json', '--staged', '--tree']) expect(stdout).toContain(flag);
   });
 
-  it('prints the help of new, with its flags, without reading the working directory or stdin', async () => {
-    const { exitCode, stdout } = await runWithBuffers(['new', '--help']);
+  it('prints the help of record create, with its flags, without reading the working directory or stdin', async () => {
+    const { exitCode, stdout } = await runWithBuffers(['record', 'create', '--help']);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain('Usage: memex new');
+    expect(stdout).toContain('Usage: memex record create');
     for (const flag of ['--dir', '--from', '--json', '--kind', '--slug', '--title']) expect(stdout).toContain(flag);
+  });
+
+  it.each([
+    ['check', 'store check'],
+    ['find', 'record find'],
+    ['fix', 'store fix'],
+    ['get', 'record view'],
+    ['init', 'store init'],
+    ['list', 'record list'],
+    ['new', 'record create'],
+    ['referrers', 'record referrers'],
+  ])('runs %s as the deprecated name of memex %s, without listing it in the root help', async (name, path) => {
+    const deprecated = await runWithBuffers([name, '--help']);
+    const current = await runWithBuffers([...path.split(' '), '--help']);
+    const root = await runWithBuffers(['--help']);
+
+    expect(deprecated.exitCode).toBe(0);
+    expect(deprecated.stdout).toBe(current.stdout);
+    expect(deprecated.stderr).toContain(`memex ${path}`);
+    expect(root.stdout).not.toMatch(new RegExp(`^  ${name} `, 'm'));
   });
 
   it('rejects an unknown command as a usage error', async () => {

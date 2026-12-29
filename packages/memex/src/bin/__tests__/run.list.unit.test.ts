@@ -18,7 +18,7 @@ const STORE = {
   [TAGGED]: renderRecord({ id: IDS.c, title: 'Another fact', tags: ['tax', '2026'] }),
 };
 
-describe('memex list', () => {
+describe('memex record list', () => {
   it('prints every record by path and title, ordered by path', async () => {
     using tree = createTempTree(STORE);
 
@@ -79,7 +79,7 @@ function list(tree: TempTree, args: readonly string[], cwd = '.'): Promise<Buffe
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['list', ...args], effects);
+  return runWithBuffers(['record', 'list', ...args], effects);
 }
 
 // endregion | Helpers

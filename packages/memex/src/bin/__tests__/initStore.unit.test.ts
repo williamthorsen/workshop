@@ -9,7 +9,7 @@ import { checkStores } from '../checkStores.ts';
 import { initStore, type InitStoreOptions } from '../initStore.ts';
 
 describe(initStore, () => {
-  it('writes a manifest with the defaults that memex check passes', async () => {
+  it('writes a manifest with the defaults that memex store check passes', async () => {
     using tree = createTempTree({});
     fs.mkdirSync(tree.resolve('family-records'));
 
@@ -42,7 +42,7 @@ describe(initStore, () => {
     using tree = createTempTree({ 'store.yaml': 'id: existing\n' });
 
     expect(() => init(tree, {})).toThrow(
-      new UsageError('store.yaml already exists; memex init does not change a store'),
+      new UsageError('store.yaml already exists; memex store init does not change a store'),
     );
     expect(fs.readFileSync(tree.resolve('store.yaml'), 'utf8')).toBe('id: existing\n');
   });

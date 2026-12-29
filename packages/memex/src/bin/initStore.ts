@@ -9,10 +9,13 @@ import { SUPPORTED_SPEC_VERSIONS } from '../schemas/coreSchemas.ts';
 import { MANIFEST_PATH, readManifest } from '../store/readManifest.ts';
 import type { CheckedFinding } from './checkStores.ts';
 
-/** The record types that a new store declares unless `--types` names others, in the order in which the format added them. */
+/**
+ * The record types that a new store declares unless `--types` names others, in the order in which the format added
+ * them.
+ */
 const DEFAULT_RECORD_TYPES: readonly string[] = ['entity', 'event', 'document', 'assertion', 'task'];
 
-/** What `memex init` writes: the store's directory and the flags that set or override the manifest's fields. */
+/** What `memex store init` writes: the store's directory and the flags that set or override the manifest's fields. */
 export interface InitStoreOptions {
   readonly cwd: string;
   /** The store's directory, relative to `cwd`; the working directory when undefined. */
@@ -26,8 +29,8 @@ export interface InitStoreOptions {
 }
 
 /**
- * The outcome of `memex init`: the written manifest and its file, relative to the working directory, or the findings
- * that prevented the write, each attributed to the store's directory as `memex check` displays findings.
+ * The outcome of `memex store init`: the written manifest and its file, relative to the working directory, or the
+ * findings that prevented the write, each attributed to the store's directory as `memex store check` displays findings.
  */
 export type InitStoreResult =
   | { readonly kind: 'created'; readonly path: string; readonly manifest: Record<string, unknown> }
@@ -44,7 +47,7 @@ export function initStore(options: InitStoreOptions): InitStoreResult {
   const store = path.relative(cwd, root) || '.';
   const file = path.join(root, MANIFEST_PATH);
   const shown = path.relative(cwd, file);
-  if (fs.existsSync(file)) throw new UsageError(`${shown} already exists; memex init does not change a store`);
+  if (fs.existsSync(file)) throw new UsageError(`${shown} already exists; memex store init does not change a store`);
   if (options.title === undefined) throw new UsageError("pass --title, the store's human-readable name");
   if (options.scope === undefined) throw new UsageError('pass --scope, what belongs in the store in one sentence');
 
@@ -62,7 +65,7 @@ export function initStore(options: InitStoreOptions): InitStoreResult {
     fs.writeFileSync(file, text, { flag: 'wx' });
   } catch (error) {
     if (isErrnoCode(error, 'EEXIST'))
-      throw new UsageError(`${shown} already exists; memex init does not change a store`);
+      throw new UsageError(`${shown} already exists; memex store init does not change a store`);
     throw error;
   }
   return { kind: 'created', path: shown, manifest };
@@ -103,7 +106,7 @@ function resolveDirectory(cwd: string, operand: string | undefined): string {
     stats = fs.statSync(directory);
   } catch (error) {
     if (isErrnoCode(error, 'ENOENT'))
-      throw new UsageError(`${operand ?? '.'}: no such directory; memex init does not create one`);
+      throw new UsageError(`${operand ?? '.'}: no such directory; memex store init does not create one`);
     throw error;
   }
   if (!stats.isDirectory()) throw new UsageError(`${operand ?? '.'} is not a directory`);

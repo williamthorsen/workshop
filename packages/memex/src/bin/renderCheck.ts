@@ -4,19 +4,19 @@ import type { CheckedFinding, CheckResult } from './checkStores.ts';
 import { EXIT_FAILED, EXIT_OK } from './exitCodes.ts';
 
 /**
- * Renders the outcome of `memex check`: one line per finding and a summary that names the checked stores, or one JSON
- * document under `json`. The run fails when a finding is an error or when the stores could not be opened.
+ * Renders the outcome of `memex store check`: one line per finding and a summary that names the checked stores, or one
+ * JSON document under `json`. The run fails when a finding is an error or when the stores could not be opened.
  */
 export function renderCheck(result: CheckResult, options: { readonly json: boolean }): RenderedOutput {
   if (result.kind === 'unopenable') {
-    return { exitCode: EXIT_FAILED, stderr: `memex check: ${result.message}\n`, stdout: '' };
+    return { exitCode: EXIT_FAILED, stderr: `memex store check: ${result.message}\n`, stdout: '' };
   }
   const exitCode = result.errors > 0 ? EXIT_FAILED : EXIT_OK;
   if (options.json) {
     const data = { findings: result.findings, errors: result.errors, warnings: result.warnings };
     return { exitCode, stderr: '', stdout: `${serializeReadout({ data, sensitive: [] })}\n` };
   }
-  const summary = `memex check: ${result.stores.join(', ')}: ${count(result.errors, 'error')}, ${count(result.warnings, 'warning')}\n`;
+  const summary = `memex store check: ${result.stores.join(', ')}: ${count(result.errors, 'error')}, ${count(result.warnings, 'warning')}\n`;
   return {
     exitCode,
     stderr: summary,

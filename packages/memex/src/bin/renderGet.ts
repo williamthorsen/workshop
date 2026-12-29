@@ -6,11 +6,11 @@ import type { UnopenableStore } from './openContainingStore.ts';
 import type { RenderedOutput } from './renderCheck.ts';
 
 /**
- * Renders the outcome of `memex get`: the record's file as stored, or under `json` the record as one JSON document.
- * An id that the store does not contain fails the run with a message on stderr and nothing on stdout.
+ * Renders the outcome of `memex record view`: the record's file as stored, or under `json` the record as one JSON
+ * document. An id that the store does not contain fails the run with a message on stderr and nothing on stdout.
  */
 export function renderGet(result: GetRecordResult, options: { readonly json: boolean }): RenderedOutput {
-  if (result.kind !== 'found') return renderFailure('get', result);
+  if (result.kind !== 'found') return renderFailure('record view', result);
   if (options.json) {
     return { exitCode: EXIT_OK, stderr: '', stdout: `${serializeReadout({ data: result.record, sensitive: [] })}\n` };
   }

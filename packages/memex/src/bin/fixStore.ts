@@ -14,14 +14,16 @@ import { createSnapshotContext, type WriteContext } from '../write/write-context
 import type { CheckedFinding } from './checkStores.ts';
 import { displayPath, openContainingStore, type OpenedStore, type UnopenableStore } from './openContainingStore.ts';
 
-/** What `memex fix` repairs: the records at or under a path, by default the store around the working directory. */
+/**
+ * What `memex store fix` repairs: the records at or under a path, by default the store around the working directory.
+ */
 export interface FixOptions {
   readonly cwd: string;
   readonly path: string | undefined;
   readonly dryRun: boolean;
 }
 
-/** One reference or link that `memex fix` rewrote, or would rewrite on a dry run. */
+/** One reference or link that `memex store fix` rewrote, or would rewrite on a dry run. */
 export interface Repair {
   /** The record's file, relative to the working directory. */
   readonly path: string;
@@ -33,7 +35,9 @@ export interface Repair {
   readonly to: string;
 }
 
-/** The outcome of `memex fix`: its repairs, the findings that it could not repair, and whether it wrote any file. */
+/**
+ * The outcome of `memex store fix`: its repairs, the findings that it could not repair, and whether it wrote any file.
+ */
 export type FixResult =
   | UnopenableStore
   | {
@@ -60,7 +64,9 @@ export async function fixStore(options: FixOptions): Promise<FixResult> {
   const scope = options.path === undefined ? undefined : resolveScope(cwd, options.path);
   const opened = await openContainingStore(
     cwd,
-    scope === undefined ? 'run memex fix inside a store, or pass a path inside one' : `pass a path inside a store`,
+    scope === undefined
+      ? 'run memex store fix inside a store, or pass a path inside one'
+      : `pass a path inside a store`,
     scope?.folder,
   );
   if (opened.kind === 'unopenable') return opened;

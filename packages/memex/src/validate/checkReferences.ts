@@ -58,7 +58,7 @@ function checkOccurrence(
     return [{ ...base, code: 'unresolved-reference', severity: 'error', message }];
   }
   if (parsed.form === 'bare-slug') {
-    const message = `The bare slug ${parsed.slug} ${where} must be resolved to <slug>--<ulid>, as memex fix does.`;
+    const message = `The bare slug ${parsed.slug} ${where} must be resolved to <slug>--<ulid>, as memex store fix does.`;
     return [{ ...base, code: 'unresolved-slug', severity: 'error', message }];
   }
   const resolved = resolve(parsed.ulid);

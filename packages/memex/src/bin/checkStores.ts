@@ -12,12 +12,12 @@ import { MANIFEST_PATH } from '../store/readManifest.ts';
 import type { StoreSet, StoreSource } from '../store/StoreSet.ts';
 import { findContainingStore } from './findStore.ts';
 
-/** A finding, with the root of its store as `memex check` displays it: relative to the working directory. */
+/** A finding, with the root of its store as `memex store check` displays it: relative to the working directory. */
 export interface CheckedFinding extends Finding {
   readonly store?: string;
 }
 
-/** What `memex check` validates: the stores' directories, and the files of each that it reads. */
+/** What `memex store check` validates: the stores' directories, and the files of each that it reads. */
 export interface CheckOptions {
   /** The directories of the stores, relative to `cwd`; empty for the store that contains `cwd`. */
   readonly paths: readonly string[];
@@ -28,7 +28,7 @@ export interface CheckOptions {
   readonly tree: string | undefined;
 }
 
-/** The outcome of `memex check`: the stores' findings, or the reason that the stores could not be opened. */
+/** The outcome of `memex store check`: the stores' findings, or the reason that the stores could not be opened. */
 export type CheckResult =
   | {
       readonly kind: 'checked';
@@ -89,7 +89,7 @@ function resolveRoot(operand: string, cwd: string): string {
 /** Returns the distinct real paths of the stores to check, in the order in which the operands name them. */
 function resolveRoots(operands: readonly string[], cwd: string): string[] {
   if (operands.length === 0)
-    return [findContainingStore(cwd, "run memex check inside a store, or pass a store's directory")];
+    return [findContainingStore(cwd, "run memex store check inside a store, or pass a store's directory")];
   return [...new Set(operands.map((operand) => resolveRoot(operand, cwd)))];
 }
 

@@ -8,15 +8,15 @@ import { type BufferedRun, runWithBuffers } from '../test-utils/runWithBuffers.t
 
 const REQUIRED = ['--title', 'Notes', '--scope', 'What I know.'];
 
-describe('memex init', () => {
-  it('prints the path of the manifest that it writes, which memex check then passes', async () => {
+describe('memex store init', () => {
+  it('prints the path of the manifest that it writes, which memex store check then passes', async () => {
     using tree = createTempTree({});
     fs.mkdirSync(tree.resolve('notes'));
 
-    const init = await runIn(tree, ['init', 'notes', ...REQUIRED]);
+    const init = await runIn(tree, ['store', 'init', 'notes', ...REQUIRED]);
 
     expect(init).toStrictEqual({ exitCode: 0, stderr: '', stdout: 'notes/store.yaml\n' });
-    const check = await runIn(tree, ['check', 'notes']);
+    const check = await runIn(tree, ['store', 'check', 'notes']);
     expect(check.exitCode).toBe(0);
     expect(check.stdout).toBe('');
   });
@@ -24,7 +24,7 @@ describe('memex init', () => {
   it('prints the path and the manifest as JSON', async () => {
     using tree = createTempTree({});
 
-    const { exitCode, stdout } = await runIn(tree, ['init', '--id', 'notes', ...REQUIRED, '--json']);
+    const { exitCode, stdout } = await runIn(tree, ['store', 'init', '--id', 'notes', ...REQUIRED, '--json']);
 
     expect(exitCode).toBe(0);
     expect(JSON.parse(stdout)).toStrictEqual({
@@ -43,7 +43,15 @@ describe('memex init', () => {
   it('prints the findings of a refused write on stderr and fails', async () => {
     using tree = createTempTree({});
 
-    const { exitCode, stderr, stdout } = await runIn(tree, ['init', '--id', 'notes', ...REQUIRED, '--visibility', 'x']);
+    const { exitCode, stderr, stdout } = await runIn(tree, [
+      'store',
+      'init',
+      '--id',
+      'notes',
+      ...REQUIRED,
+      '--visibility',
+      'x',
+    ]);
 
     expect({ exitCode, stdout }).toStrictEqual({ exitCode: 1, stdout: '' });
     expect(stderr).toMatch(/^store\.yaml: error schema: \/visibility /);
@@ -53,7 +61,7 @@ describe('memex init', () => {
   it('prints the findings of a refused write as JSON', async () => {
     using tree = createTempTree({});
 
-    const { exitCode, stdout } = await runIn(tree, ['init', '--id', 'Notes', ...REQUIRED, '--json']);
+    const { exitCode, stdout } = await runIn(tree, ['store', 'init', '--id', 'Notes', ...REQUIRED, '--json']);
 
     expect(exitCode).toBe(1);
     expect(JSON.parse(stdout)).toStrictEqual({
@@ -64,7 +72,7 @@ describe('memex init', () => {
   it('fails with a usage error in a directory that already contains store.yaml', async () => {
     using tree = createTempTree({ 'store.yaml': 'id: existing\n' });
 
-    const { exitCode, stderr } = await runIn(tree, ['init', ...REQUIRED]);
+    const { exitCode, stderr } = await runIn(tree, ['store', 'init', ...REQUIRED]);
 
     expect(exitCode).toBe(2);
     expect(stderr).toContain('store.yaml already exists');
@@ -73,13 +81,13 @@ describe('memex init', () => {
   it('describes the defaults in its help', async () => {
     using tree = createTempTree({});
 
-    const { exitCode, stdout } = await runIn(tree, ['init', '--help']);
+    const { exitCode, stdout } = await runIn(tree, ['store', 'init', '--help']);
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain('--types');
     expect(stdout).toContain('entity,event,document,assertion,task');
     expect(stdout).not.toContain('deadline');
-    expect(stdout).toContain('memex init --title');
+    expect(stdout).toContain('memex store init --title');
   });
 });
 

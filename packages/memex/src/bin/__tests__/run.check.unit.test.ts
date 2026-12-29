@@ -9,13 +9,23 @@ const VALID = `records/a--${IDS.a}.md`;
 
 const INVALID = `records/b--${IDS.b}.md`;
 
-describe('memex check', () => {
+describe('memex store check', () => {
   it('passes a valid store and names it in the summary', async () => {
     using tree = createTempTree(storeFiles('valid'));
 
     await expect(check(tree, ['.'], 'valid')).resolves.toStrictEqual({
       exitCode: 0,
-      stderr: 'memex check: .: 0 errors, 0 warnings\n',
+      stderr: 'memex store check: .: 0 errors, 0 warnings\n',
+      stdout: '',
+    });
+  });
+
+  it('runs under its deprecated name, memex check, with a warning on stderr', async () => {
+    using tree = createTempTree(storeFiles('valid'));
+
+    await expect(check(tree, ['.'], 'valid', ['check'])).resolves.toStrictEqual({
+      exitCode: 0,
+      stderr: 'memex check is deprecated; use memex store check\nmemex store check: .: 0 errors, 0 warnings\n',
       stdout: '',
     });
   });
@@ -27,7 +37,7 @@ describe('memex check', () => {
 
     expect(exitCode).toBe(1);
     expect(stdout).toMatch(new RegExp(String.raw`^store/${INVALID}: error schema: .+\n$`));
-    expect(stderr).toBe('memex check: store: 1 error, 0 warnings\n');
+    expect(stderr).toBe('memex store check: store: 1 error, 0 warnings\n');
   });
 
   it('names a key of store.yaml that the format does not define', async () => {
@@ -54,7 +64,7 @@ describe('memex check', () => {
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain(`records/x/same--${IDS.a}.md: warning duplicate-slug: `);
-    expect(stderr).toBe('memex check: .: 0 errors, 2 warnings\n');
+    expect(stderr).toBe('memex store check: .: 0 errors, 2 warnings\n');
   });
 
   it('checks the store that contains the working directory when given no path', async () => {
@@ -83,7 +93,7 @@ describe('memex check', () => {
     const { exitCode, stderr } = await check(tree, ['store', 'store/', tree.resolve('store')]);
 
     expect(exitCode).toBe(0);
-    expect(stderr).toBe('memex check: store: 0 errors, 0 warnings\n');
+    expect(stderr).toBe('memex store check: store: 0 errors, 0 warnings\n');
   });
 
   it('prints the findings and their counts as one JSON document under --json', async () => {
@@ -115,7 +125,7 @@ describe('memex check', () => {
 
     expect(exitCode).toBe(1);
     expect(stdout).toBe('');
-    expect(stderr).toMatch(/^memex check: store\.yaml is not valid YAML/);
+    expect(stderr).toMatch(/^memex store check: store\.yaml is not valid YAML/);
   });
 
   it.each([
@@ -140,22 +150,30 @@ describe('memex check', () => {
 
     expect(exitCode).toBe(2);
     expect(stderr).toMatch(
-      /nor any directory above it contains store\.yaml; run memex check inside a store, or pass a store's directory/,
+      /nor any directory above it contains store\.yaml; run memex store check inside a store, or pass a store's directory/,
     );
   });
 });
 
 // region | Helpers
 
-/** Runs `memex check` with the given arguments from a directory of the tree, by default its root. */
-function check(tree: TempTree, args: readonly string[], cwd = '.'): Promise<BufferedRun> {
+/**
+ * Runs `memex store check`, or the command that names it, with the given arguments from a directory of the tree, by
+ * default its root.
+ */
+function check(
+  tree: TempTree,
+  args: readonly string[],
+  cwd = '.',
+  command: readonly string[] = ['store', 'check'],
+): Promise<BufferedRun> {
   const effects: RunEffects = {
     cwd: () => tree.resolve(cwd),
     now: () => new Date('2026-01-01T00:00:00Z'),
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers(['check', ...args], effects);
+  return runWithBuffers([...command, ...args], effects);
 }
 
 /** Returns the files of a valid store at the given directory of a tree, with any extra records. */

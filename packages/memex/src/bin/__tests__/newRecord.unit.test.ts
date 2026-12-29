@@ -117,7 +117,7 @@ describe(newRecord, () => {
     const created = create(tree, { recordType: 'assertion', title: 'X' }, 'empty');
 
     await expect(created).rejects.toThrow(UsageError);
-    await expect(created).rejects.toThrow(/contains store\.yaml; run memex new inside a store$/);
+    await expect(created).rejects.toThrow(/contains store\.yaml; run memex record create inside a store$/);
   });
 });
 

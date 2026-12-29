@@ -8,7 +8,7 @@ export interface StemReference {
   readonly ulid: string;
 }
 
-/** A bare slug, the input form of a frontmatter reference that `create` and `memex fix` resolve to a stem. */
+/** A bare slug, the input form of a frontmatter reference that `create` and `memex store fix` resolve to a stem. */
 export interface BareSlugReference {
   readonly form: 'bare-slug';
   readonly slug: string;
