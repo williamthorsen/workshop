@@ -10,7 +10,7 @@ import { MANIFEST_PATH, readManifest } from '../store/readManifest.ts';
 import type { CheckedFinding } from './checkStores.ts';
 
 /** The record types that a new store declares unless `--types` names others, in the order of the design. */
-const DEFAULT_RECORD_TYPES: readonly string[] = ['entity', 'event', 'document', 'assertion'];
+const DEFAULT_RECORD_TYPES: readonly string[] = ['entity', 'event', 'document', 'assertion', 'deadline'];
 
 /** What `memex init` writes: the store's directory and the flags that set or override the manifest's fields. */
 export interface InitStoreOptions {

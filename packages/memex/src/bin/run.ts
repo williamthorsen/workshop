@@ -67,8 +67,8 @@ const INIT_DESCRIPTION = `Create a store in the given directory, by default the 
 print the file's path, relative to the working directory. The directory must exist and must not contain store.yaml.
 
 --title and --scope are required. The id defaults to the directory's name, the visibility to private, the
-spec-version to the one that this package supports, and the record types to the four core types: entity, event,
-document, and assertion. --types replaces them with a comma-separated list.
+spec-version to the one that this package supports, and the record types to the five core types: entity, event,
+document, assertion, and deadline. --types replaces them with a comma-separated list.
 
 The manifest is validated as memex check would validate it and written only when no finding is an error; otherwise
 each finding prints on stderr and nothing is written. memex init writes nothing else: It does not run git init,
@@ -238,7 +238,7 @@ const ROOT = defineGroup({
         title: { type: 'string', description: "The store's human-readable name (required)" },
         types: {
           type: 'string',
-          description: 'The record types, comma-separated (default: entity,event,document,assertion)',
+          description: 'The record types, comma-separated (default: entity,event,document,assertion,deadline)',
           valueHint: 'list',
         },
         visibility: {
