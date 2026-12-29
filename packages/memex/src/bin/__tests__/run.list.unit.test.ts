@@ -18,7 +18,7 @@ const STORE = {
   [TAGGED]: renderRecord({ id: IDS.c, title: 'Another fact', tags: ['tax', '2026'] }),
 };
 
-describe('memex list', () => {
+describe('memex record list', () => {
   it('prints every record by path and title, ordered by path', async () => {
     using tree = createTempTree(STORE);
 

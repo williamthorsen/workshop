@@ -20,7 +20,7 @@ const EVENT_CONTENT = [
   'date: 2026-01-01',
   'tags: [b, a]',
   'participants:',
-  '  - entity: jane-doe # Resolved by memex fix.',
+  '  - entity: jane-doe # Resolved by memex store fix.',
   '    role: host',
   "  - entity: 'jane'",
   '---',

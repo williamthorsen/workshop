@@ -8,8 +8,8 @@ import { type BufferedRun, runWithBuffers } from '../test-utils/runWithBuffers.t
 
 const REQUIRED = ['--title', 'Notes', '--scope', 'What I know.'];
 
-describe('memex init', () => {
-  it('prints the path of the manifest that it writes, which memex check then passes', async () => {
+describe('memex store init', () => {
+  it('prints the path of the manifest that it writes, which memex store check then passes', async () => {
     using tree = createTempTree({});
     fs.mkdirSync(tree.resolve('notes'));
 

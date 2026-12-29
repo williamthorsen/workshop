@@ -31,7 +31,7 @@ const STORE = {
   }),
 };
 
-describe('memex find', () => {
+describe('memex record find', () => {
   it('prints the entities with an identifier', async () => {
     using tree = createTempTree(STORE);
 

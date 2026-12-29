@@ -9,11 +9,14 @@ import { createRecord } from '../write/createRecord.ts';
 import type { CheckedFinding } from './checkStores.ts';
 import { findContainingStore } from './findStore.ts';
 
-/** The input from which `memex new` reads the record's fields and body: a file, or text already read from stdin. */
+/**
+ * The input from which `memex record create` reads the record's fields and body: a file, or text already read from
+ * stdin.
+ */
 export type NewRecordSource =
   { readonly kind: 'file'; readonly path: string } | { readonly kind: 'stdin'; readonly text: string };
 
-/** What `memex new` creates: the record type, the input, and the flags that override or place the record. */
+/** What `memex record create` creates: the record type, the input, and the flags that override or place the record. */
 export interface NewRecordOptions {
   readonly recordType: string;
   readonly cwd: string;
@@ -26,8 +29,9 @@ export interface NewRecordOptions {
 }
 
 /**
- * The outcome of `memex new`: the new record's file and id, or the findings that prevented the write. `store` is the
- * store's root relative to the working directory, and each finding names it, as `memex check` displays findings.
+ * The outcome of `memex record create`: the new record's file and id, or the findings that prevented the write. `store`
+ * is the store's root relative to the working directory, and each finding names it, as `memex store check` displays
+ * findings.
  */
 export type NewRecordResult =
   | {
@@ -46,7 +50,7 @@ export type NewRecordResult =
  */
 export async function newRecord(options: NewRecordOptions): Promise<NewRecordResult> {
   const cwd = fs.realpathSync(options.cwd);
-  const root = findContainingStore(cwd, 'run memex new inside a store');
+  const root = findContainingStore(cwd, 'run memex record create inside a store');
   const store = path.relative(cwd, root) || '.';
   const result = await createRecord(root, buildInput(options, cwd));
   if (!result.ok)

@@ -9,7 +9,7 @@ import { type BufferedRun, runWithBuffers } from '../test-utils/runWithBuffers.t
 
 const RECORD_PATH = /^records\/assertion\/a-fact--[0-9A-HJKMNP-TV-Z]{26}\.md$/;
 
-describe('memex new', () => {
+describe('memex record create', () => {
   it('prints the path of the record that it writes', async () => {
     using tree = createTempTree({ 'store.yaml': renderManifest() });
 
@@ -85,7 +85,10 @@ describe('memex new', () => {
 
 // region | Helpers
 
-/** Runs `memex new` from the tree's root, with stdin supplied by the test, or refused when it supplies none. */
+/**
+ * Runs `memex record create` from the tree's root, with stdin supplied by the test, or refused when it supplies
+ * none.
+ */
 function runNew(tree: TempTree, args: readonly string[], stdin?: string): Promise<BufferedRun> {
   const effects: RunEffects = {
     cwd: () => tree.dir,

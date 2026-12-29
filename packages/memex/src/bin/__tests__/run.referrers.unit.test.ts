@@ -18,7 +18,7 @@ const STORE = {
   [LINKER]: renderRecord({ id: IDS.c, title: 'Linking fact' }, `See [[old-fact--${IDS.a}]].`),
 };
 
-describe('memex referrers', () => {
+describe('memex record referrers', () => {
   it('prints the records that reference the given one in a field or in a body link', async () => {
     using tree = createTempTree(STORE);
 
@@ -42,7 +42,7 @@ describe('memex referrers', () => {
 
     await expect(referrers(tree, [IDS.a])).resolves.toStrictEqual({
       exitCode: 1,
-      stderr: `memex referrers: the store . does not contain the record ${IDS.a}\n`,
+      stderr: `memex record referrers: the store . does not contain the record ${IDS.a}\n`,
       stdout: '',
     });
   });

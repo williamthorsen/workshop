@@ -9,7 +9,7 @@ const FILE = `records/a-fact--${IDS.a}.md`;
 
 const CONTENT = renderRecord({ id: IDS.a, title: 'A fact' }, 'Stated plainly.');
 
-describe('memex get', () => {
+describe('memex record view', () => {
   it('prints the file of the record that a ULID names', async () => {
     using tree = createTempTree({ 'store.yaml': renderManifest(), [FILE]: CONTENT });
 
@@ -44,7 +44,7 @@ describe('memex get', () => {
 
     await expect(get(tree, [IDS.b, '--json'])).resolves.toStrictEqual({
       exitCode: 1,
-      stderr: `memex get: the store . does not contain the record ${IDS.b}\n`,
+      stderr: `memex record view: the store . does not contain the record ${IDS.b}\n`,
       stdout: '',
     });
   });
@@ -64,7 +64,7 @@ describe('memex get', () => {
     const { exitCode, stderr } = await get(tree, [IDS.a]);
 
     expect(exitCode).toBe(2);
-    expect(stderr).toContain('run memex get inside a store');
+    expect(stderr).toContain('run memex record view inside a store');
   });
 });
 

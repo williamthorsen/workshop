@@ -12,7 +12,7 @@ const INVALID = renderRecord({ id: IDS.a, 'created-at': 'soon' });
 
 const RECORD = `store/records/a--${IDS.a}.md`;
 
-describe('memex check over git', () => {
+describe('memex store check over git', () => {
   it('checks the git index under --staged, for a store in a subdirectory of its repository', async () => {
     using tree = createRepository();
     fs.writeFileSync(tree.resolve(RECORD), INVALID);
@@ -41,18 +41,18 @@ describe('memex check over git', () => {
     const unknown = await check(tree, ['--tree', 'no-such-rev']);
     expect(unknown.exitCode).toBe(1);
     expect(unknown.stdout).toBe('');
-    expect(unknown.stderr).toMatch(/^memex check: git .+ failed/);
+    expect(unknown.stderr).toMatch(/^memex store check: git .+ failed/);
 
     fs.writeFileSync(tree.resolve('other/store.yaml'), renderManifest({ id: 'other' }));
     const unstaged = await check(tree, ['--staged'], 'other');
     expect(unstaged.exitCode).toBe(1);
-    expect(unstaged.stderr).toMatch(/^memex check: .+other is not a memex store: store\.yaml is missing/);
+    expect(unstaged.stderr).toMatch(/^memex store check: .+other is not a memex store: store\.yaml is missing/);
   });
 });
 
 // region | Helpers
 
-/** Runs `memex check` from a directory of the tree, by default the store's. */
+/** Runs `memex store check` from a directory of the tree, by default the store's. */
 function check(tree: TempTree, args: readonly string[], cwd = 'store'): Promise<BufferedRun> {
   const effects: RunEffects = {
     cwd: () => tree.resolve(cwd),

@@ -6,8 +6,9 @@ import type { NewRecordResult } from './newRecord.ts';
 import { type RenderedOutput, renderFinding } from './renderCheck.ts';
 
 /**
- * Renders the outcome of `memex new`: the new file's path on stdout and each warning on stderr, or each finding of a
- * refused write on stderr; under `json`, one JSON document on stdout. The run fails when the write was refused.
+ * Renders the outcome of `memex record create`: the new file's path on stdout and each warning on stderr, or each
+ * finding of a refused write on stderr; under `json`, one JSON document on stdout. The run fails when the write was
+ * refused.
  */
 export function renderNew(result: NewRecordResult, options: { readonly json: boolean }): RenderedOutput {
   if (options.json) {

@@ -61,18 +61,21 @@ const REPAIRS = [
   `${EVENT}: line 1: [[a-fact--${IDS.c}]] -> [[a-fact--${IDS.c}|A fact]]`,
 ].map((line) => `${line}\n`);
 
-describe('memex fix', () => {
+describe('memex store fix', () => {
   it('repairs every reference and link in place, and prints each repair', async () => {
     using tree = createTempTree(storeFiles());
 
     const { exitCode, stderr, stdout } = await fix(tree, []);
 
-    expect({ exitCode, stderr }).toStrictEqual({ exitCode: 0, stderr: 'memex fix: made 5 repairs in 1 record\n' });
+    expect({ exitCode, stderr }).toStrictEqual({
+      exitCode: 0,
+      stderr: 'memex store fix: made 5 repairs in 1 record\n',
+    });
     expect(stdout.split(/(?<=\n)/)).toStrictEqual(REPAIRS);
     expect(tree.read(EVENT)).toBe(FIXED_CONTENT);
   });
 
-  it('leaves a store that memex check finds free of the findings that it covers', async () => {
+  it('leaves a store that memex store check finds free of the findings that it covers', async () => {
     using tree = createTempTree(storeFiles());
     const before = await check(tree);
 
@@ -81,7 +84,7 @@ describe('memex fix', () => {
 
     expect(before.stdout).toMatch(/unresolved-slug/);
     expect(before.stdout).toMatch(/stale-reference-label/);
-    expect(after).toStrictEqual({ exitCode: 0, stderr: 'memex check: .: 0 errors, 0 warnings\n', stdout: '' });
+    expect(after).toStrictEqual({ exitCode: 0, stderr: 'memex store check: .: 0 errors, 0 warnings\n', stdout: '' });
   });
 
   it('repairs the frontmatter of a verbatim record and leaves its body byte-identical', async () => {
@@ -112,7 +115,7 @@ describe('memex fix', () => {
 
     expect(exitCode).toBe(0);
     expect(stdout.split(/(?<=\n)/)).toStrictEqual(REPAIRS);
-    expect(stderr).toBe('memex fix: would make 5 repairs in 1 record; run without --dry-run to write them\n');
+    expect(stderr).toBe('memex store fix: would make 5 repairs in 1 record; run without --dry-run to write them\n');
     expect(tree.read(EVENT)).toBe(EVENT_CONTENT);
   });
 
@@ -122,7 +125,7 @@ describe('memex fix', () => {
 
     await expect(fix(tree, [])).resolves.toStrictEqual({
       exitCode: 0,
-      stderr: 'memex fix: nothing to fix\n',
+      stderr: 'memex store fix: nothing to fix\n',
       stdout: '',
     });
   });

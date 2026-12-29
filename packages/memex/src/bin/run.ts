@@ -217,7 +217,7 @@ const ROOT = defineGroup({
           run: async ({ context, flags, stderr, stdout }) => {
             const { scheme, contact, value, system, ref, refKind } = flags;
             const result = await findRecords({ cwd: context.cwd(), scheme, contact, value, system, ref, refKind });
-            return writeOutput(renderRecords('find', result, { json: flags.json }), { stderr, stdout });
+            return writeOutput(renderRecords('record find', result, { json: flags.json }), { stderr, stdout });
           },
         }),
         list: defineCommand({
@@ -237,7 +237,7 @@ const ROOT = defineGroup({
               ...(flags.tag.length > 0 && { tags: flags.tag }),
             };
             const result = await listRecords({ cwd: context.cwd(), query });
-            return writeOutput(renderRecords('list', result, { json: flags.json }), { stderr, stdout });
+            return writeOutput(renderRecords('record list', result, { json: flags.json }), { stderr, stdout });
           },
         }),
         referrers: defineCommand({
@@ -250,7 +250,7 @@ const ROOT = defineGroup({
           operands: [{ name: 'id', description: "The record's ULID, or its filename stem <slug>--<ulid>" }],
           run: async ({ context, flags, operands, stderr, stdout }) => {
             const result = await listReferrers({ cwd: context.cwd(), id: operands.id });
-            return writeOutput(renderRecords('referrers', result, { json: flags.json }), { stderr, stdout });
+            return writeOutput(renderRecords('record referrers', result, { json: flags.json }), { stderr, stdout });
           },
         }),
         view: defineCommand({

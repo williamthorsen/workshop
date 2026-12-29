@@ -6,8 +6,8 @@ import type { RenderedOutput } from './renderCheck.ts';
 import { renderFailure } from './renderGet.ts';
 
 /**
- * Renders the records that `memex list`, `referrers`, or `find` found: one line per record, its path and its title
- * separated by a tab, or under `json` one JSON document. An empty result prints nothing and succeeds.
+ * Renders the records that `memex record list`, `referrers`, or `find` found: one line per record, its path and its
+ * title separated by a tab, or under `json` one JSON document. An empty result prints nothing and succeeds.
  */
 export function renderRecords(
   command: string,

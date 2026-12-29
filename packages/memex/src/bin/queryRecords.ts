@@ -19,8 +19,8 @@ export type RecordsResult =
   NotFoundResult | UnopenableStore | { readonly kind: 'records'; readonly records: ListedRecord[] };
 
 /**
- * What `memex find` looks up: an identifier by its scheme and value, a contact by its kind and value, or an external
- * ref by its system and ref, optionally narrowed by its kind.
+ * What `memex record find` looks up: an identifier by its scheme and value, a contact by its kind and value, or an
+ * external ref by its system and ref, optionally narrowed by its kind.
  */
 export interface FindOptions {
   readonly cwd: string;
@@ -38,7 +38,7 @@ export interface FindOptions {
  */
 export async function findRecords(options: FindOptions): Promise<RecordsResult> {
   const lookup = readLookup(options);
-  const opened = await openContainingStore(options.cwd, 'run memex find inside a store');
+  const opened = await openContainingStore(options.cwd, 'run memex record find inside a store');
   if (opened.kind === 'unopenable') return opened;
   return toRecordsResult(opened, runLookup(opened, lookup));
 }
@@ -48,7 +48,7 @@ export async function listRecords(options: {
   readonly cwd: string;
   readonly query: RecordQuery;
 }): Promise<RecordsResult> {
-  const opened = await openContainingStore(options.cwd, 'run memex list inside a store');
+  const opened = await openContainingStore(options.cwd, 'run memex record list inside a store');
   if (opened.kind === 'unopenable') return opened;
   return toRecordsResult(opened, opened.set.list(options.query));
 }
@@ -56,7 +56,7 @@ export async function listRecords(options: {
 /** Returns the records of the store that contains the working directory that reference the given one. */
 export async function listReferrers(options: { readonly cwd: string; readonly id: string }): Promise<RecordsResult> {
   const id = readRecordId(options.id);
-  const opened = await openContainingStore(options.cwd, 'run memex referrers inside a store');
+  const opened = await openContainingStore(options.cwd, 'run memex record referrers inside a store');
   if (opened.kind === 'unopenable') return opened;
   if (opened.set.get(id) === undefined) return { kind: 'not-found', store: opened.display, id };
   return toRecordsResult(opened, opened.set.referrers(id));

@@ -42,7 +42,7 @@ describe('memex over a pipe', () => {
 
     expect(status).toBe(0);
     expect(stdout).toMatch(/^records\/assertion\/piped-in--[0-9A-Z]{26}\.md\n$/);
-    expect(stderr).toBe('memex check: .: 0 errors, 0 warnings\n');
+    expect(stderr).toBe('memex store check: .: 0 errors, 0 warnings\n');
   });
 });
 
