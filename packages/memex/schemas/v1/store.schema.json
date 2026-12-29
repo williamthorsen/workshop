@@ -54,6 +54,9 @@
         "assertion": {
           "$ref": "#/$defs/type-entry"
         },
+        "deadline": {
+          "$ref": "#/$defs/type-entry"
+        },
         "document": {
           "$ref": "#/$defs/type-entry"
         },
