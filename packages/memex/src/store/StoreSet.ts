@@ -1,7 +1,17 @@
-import type { Finding, MemexRecord, RecordLink, RecordQuery, Store, ValidateOptions } from '../model/types.ts';
+import { readWhenSpan, type WhenSpan } from '../dates/readWhenSpan.ts';
+import type {
+  Finding,
+  MemexRecord,
+  OpenTask,
+  RecordLink,
+  RecordQuery,
+  Store,
+  ValidateOptions,
+} from '../model/types.ts';
 import type { FileSource } from '../sources/file-source.ts';
 import { validateStores } from '../validate/validateStores.ts';
 import { toRecordLinks } from './collectReferences.ts';
+import { compareCodePoints } from './compareCodePoints.ts';
 import { type LoadedStore, matchesQuery } from './LoadedStore.ts';
 import type { RecordEntry } from './store-files.ts';
 
@@ -77,6 +87,19 @@ export class StoreSet {
     return this.entries.map((entry) => entry.record).filter((record) => matchesQuery(record, query));
   }
 
+  /**
+   * Returns the tasks whose status is open, ordered by when they are due, each marked overdue when its due date has
+   * passed at the given moment, by default now. A task without a readable `due-at` comes last and is never overdue.
+   */
+  openTasks(at: Date = new Date()): OpenTask[] {
+    const now = at.getTime();
+    return this.list({ recordType: 'task' })
+      .filter((record) => record.fields['status'] === 'open')
+      .map((record) => ({ record, span: readWhenSpan(record.fields['due-at']) }))
+      .toSorted(compareByDue)
+      .map(({ record, span }) => ({ record, overdue: span !== undefined && span.end <= now }));
+  }
+
   /** Returns the records that reference the given one, which is how inverse relations are derived. */
   referrers(id: string): MemexRecord[] {
     return this.entries
@@ -96,6 +119,26 @@ export class StoreSet {
 }
 
 // region | Helpers
+
+/**
+ * Orders tasks by the start of their due span, then by its end, then by path and store, with undated tasks last by
+ * path and store.
+ */
+function compareByDue(
+  left: { readonly record: MemexRecord; readonly span: WhenSpan | undefined },
+  right: { readonly record: MemexRecord; readonly span: WhenSpan | undefined },
+): number {
+  if (left.span !== undefined && right.span !== undefined) {
+    const difference = left.span.start - right.span.start || left.span.end - right.span.end;
+    if (difference !== 0) return difference;
+  } else if (left.span !== undefined || right.span !== undefined) {
+    return left.span === undefined ? 1 : -1;
+  }
+  return (
+    compareCodePoints(left.record.path, right.record.path) ||
+    compareCodePoints(left.record.storeId, right.record.storeId)
+  );
+}
 
 function readObjects(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];

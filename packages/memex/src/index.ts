@@ -12,6 +12,7 @@ export type {
   KindSettings,
   MemexRecord,
   NewRecord,
+  OpenTask,
   RecordChanges,
   RecordLink,
   RecordQuery,
