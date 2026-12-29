@@ -164,6 +164,16 @@ const ROOT = defineGroup({
      cannot be read, or memex hit an internal error
   2  Usage error, such as a directory that does not contain store.yaml, or one that already contains it for
      memex store init`,
+  deprecatedNames: {
+    check: ['store', 'check'],
+    find: ['record', 'find'],
+    fix: ['store', 'fix'],
+    get: ['record', 'view'],
+    init: ['store', 'init'],
+    list: ['record', 'list'],
+    new: ['record', 'create'],
+    referrers: ['record', 'referrers'],
+  },
   commands: {
     record: defineGroup({
       summary: 'Create, read, and find the records of a store',
