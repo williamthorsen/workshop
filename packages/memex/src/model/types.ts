@@ -49,12 +49,14 @@ export interface RecordTypeSettings {
   readonly directory?: string;
   readonly kinds?: Readonly<Record<string, KindSettings>>;
   readonly slug?: boolean;
+  readonly verbatim?: boolean;
 }
 
 /** The settings of one kind of a record type in `store.yaml`. */
 export interface KindSettings {
   readonly schema?: string;
   readonly directory?: string;
+  readonly verbatim?: boolean;
 }
 
 /** A store's `store.yaml`, with the field names of the file. */
