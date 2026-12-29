@@ -350,6 +350,8 @@ interface StoreSet {
   findByContact(kind: string, value: string): MemexRecord[];
   findByExternalRef(system: string, ref: string, kind?: string): MemexRecord[];
   findByIdentifier(scheme: string, value: string): MemexRecord[];
+  /** Returns the open tasks, ordered by when they are due, each marked overdue as of `at`, by default now. */
+  openTasks(at?: Date): OpenTask[];
   /** Reads the stores again and returns a new snapshot. */
   refresh(): Promise<StoreSet>;
   validate(options?: ValidateOptions): Promise<Finding[]>;
@@ -379,6 +381,12 @@ interface MemexRecord<TFields = Record<string, unknown>> {
   readonly storeId: string;
   /** A hash of the file's content, which changes with every edit. */
   readonly version: string;
+}
+
+/** An open task as `openTasks` lists it, with whether its due date has passed. */
+interface OpenTask {
+  record: MemexRecord;
+  overdue: boolean;
 }
 
 interface RecordLink {
@@ -479,6 +487,7 @@ interface Finding {
 - A store check that compares two revisions, such as one that forbids a change to a committed record, opens the other revision itself with `readGitTree`.
 - The package exports a typed interface for each core type's fields, generated from the schemas, for use as `TFields`: `EntityFields`, `EventFields`, `DocumentFields`, `AssertionFields`, and `TaskFields`. The interfaces keep the kebab-case names of the file, so a field has one name in the file, in the schema, and in code.
 - `list` does not take a predicate: A caller filters the array that it returns.
+- `openTasks` returns the tasks whose `status` is `open`, whatever their `progress`. A task is overdue once its `due-at` has passed, read as "Dates" states: a timestamp at that moment, and a date, a month, or a year once its whole span has passed. The tasks are ordered by the start of their `due-at`, then by its end, so that `2026-03-01` precedes `2026-03`, then by path. A task without a `due-at`, or with one that does not parse, comes last and is never overdue.
 - The core finding codes are `schema`, `unresolved-reference`, `unresolved-slug`, `reference-type-mismatch`, `stale-reference-label`, `reference-to-less-shared-store`, `missing-file`, `duplicate-id`, `duplicate-identifier`, `duplicate-slug`, `id-filename-mismatch`, `not-a-record`, `conflict`, `unknown-record-type`, `unknown-kind`, and `unsupported-spec-version`. A store check names its codes `<store-id>/<name>`, which keeps them apart from the core codes and from another store's.
 
 ## CLI
@@ -491,6 +500,7 @@ interface Finding {
 - `memex referrers <id>` prints the records that reference the given one, which `<id>` names as `memex get` takes it. An id that the store does not contain fails the run, so that a mistyped id does not read as a record without referrers.
 - `memex find` prints the entities with an identifier, given `--scheme <scheme> --value <value>`; the entities with a contact, given `--contact <kind> --value <value>`; or the records with an external ref, given `--system <system> --ref <ref>`, which `--ref-kind <kind>` narrows to the refs of that kind. Exactly one complete lookup is a valid invocation, and anything else is a usage error.
 - `list`, `referrers`, and `find` print one line per record, ordered by path: its file, relative to the working directory, a tab, and its title. Under `--json`, they print `{"records": [...]}`, each record with its `id`, `path`, `storeId`, and `fields` but without its body, which `get` prints. An empty result prints nothing and succeeds.
+- `memex task list` prints the open tasks of the store that contains the working directory, as `openTasks` lists them at the current time: one line per task with its `due-at` as stored, `overdue` or nothing, its file relative to the working directory, and its title, separated by tabs. Under `--json`, it prints `{"tasks": [...]}`, each with the fields that `list` prints and `overdue`. An empty result prints nothing, or `{"tasks": []}` under `--json`, and succeeds.
 - `memex fix [<path>]` repairs the references of the records at or under `<path>`, a record file or a folder, by default every record of the store that contains the working directory. It resolves each frontmatter bare slug as `create` does, rewrites each reference and body link whose slug differs from the target's filename or that is a bare ULID of a record with a slug, and writes the target's `title` as the label of each body link that lacks one, except an embed's. It opens only the store that contains the path, so a target in another store is left as it is. It replaces the text of each repaired value and link in the file, so every other byte stays as it was, and it does not write a record to which the repair would add an error, by code and field, or whose file changed after `fix` read it, which it reports as a `conflict`. It reports a link whose target's title contains a bracket or a line break, which would break the link as a label, as `label-not-written`, and a value that is not a plain or quoted scalar of the file, such as one reached through a YAML alias, as `edit-not-in-place`; both are warnings, and neither is a core finding code. It prints each repair on stdout, and `--json` prints `{"repairs": [...], "findings": [...], "written": <boolean>}`. `-n` or `--dry-run` reports the same repairs and writes nothing. The run fails when a bare slug does not resolve to one record or a record is not written.
 
 Every command offers `--json`. An agent in a store without a `package.json` reads and writes the store through these commands alone.
@@ -544,6 +554,7 @@ Each of these can be added later without changing an existing method or a record
 | A store declares its `visibility`                                        | A reference from a widely shared store would reveal the id and the slug of a private record                                                                                                                                                                        |
 | Field names in code are the file's own                                   | CamelCase common fields beside kebab-case type fields gave one record two conventions                                                                                                                                                                              |
 | `list` without `where`                                                   | An equality filter cannot express a range, and a caller filters an array with less machinery than a predicate option would add                                                                                                                                     |
+| `memex task list`, not `memex tasks` or `memex list-tasks`               | A command group for each kind of thing that the CLI works on gives `memex task --help` and a place for each later task command, which a flat verb does not                                                                                                         |
 | Duplicate identifiers compared within one store                          | A comparison across stores would make the result of `check` depend on which stores are open, and two stores that describe one company could not repair the duplicate                                                                                               |
 | A bare slug as an input form only                                        | Looking up a ULID for every reference makes an agent's writes heavier; a resolver that fails rather than guesses keeps the stored form exact                                                                                                                       |
 | A failed write returns findings                                          | A form marks the input that each finding concerns, which a thrown message does not allow                                                                                                                                                                           |
