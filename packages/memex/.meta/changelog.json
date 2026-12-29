@@ -1,5 +1,58 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2026-12-29",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `memex init [<path>]` command, which writes a new store's `store.yaml` with the required `--title` and `--scope`, the directory's name as `id`, `private` visibility, the supported `spec-version`, and the four core record types, unless `--id`, `--visibility`, or `--types` sets them, and which does not write the file when validation reports an error. (#1173)",
+            "hash": "f7d9886fa4ece6374842dd0b63bf060117cbfad8",
+            "entry": 1
+          },
+          {
+            "description": "Widens the `date` of an `event` or a `document`, and the `from` and `to` of an entity's relation, in the memex v1 schemas to accept a UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`), a calendar date (`YYYY-MM-DD`), a month (`YYYY-MM`), or a year (`YYYY`), and defines a day, a month, or a year as its whole span in UTC. (#1176)",
+            "hash": "f26beb97c76af4afead66fa103e23eae2903aa06",
+            "entry": 1
+          },
+          {
+            "description": "Adds an optional `end` field to the memex `event` record, which takes the same forms as `date`, so that an `end` of `2026-03` states an event that runs through March. (#1176)",
+            "hash": "f26beb97c76af4afead66fa103e23eae2903aa06",
+            "entry": 2
+          },
+          {
+            "description": "Adds the `deadline` core record type, which declares what is due as `kind`, its `due` date, a `status` of `open`, `met`, `missed`, or `waived`, the `met-by` records that a `met` status requires, and optional `participants`, together with its JSON Schema and the exported `DeadlineFields` type. (#1177)",
+            "hash": "fb3936f03f69fa50cfe205b2be673332ab667114",
+            "entry": 1
+          },
+          {
+            "description": "Adds `deadline` to the record types that `memex init` declares in a new store's `store.yaml` when `--types` is not given. (#1177)",
+            "hash": "fb3936f03f69fa50cfe205b2be673332ab667114",
+            "entry": 2
+          },
+          {
+            "description": "Adds a boolean `verbatim` setting to a record type and to a kind in `store.yaml`, with which `check`, `create`, `memex fix`, `links()`, and `referrers()` ignore the body links of a record of that type or kind, and a kind's value takes precedence over its type's. (#1179)",
+            "hash": "47a108c32be409459aa888d731dd8e1e466ab0c2",
+            "entry": 1
+          },
+          {
+            "description": "Renames the `slug` setting of a record type in `store.yaml` to `has-slug`, which keeps the same meaning and the default of `true`: With `false`, a record's file is `<ulid>.md` and a reference to it is the bare ULID. (#1180)",
+            "migration": "Replace `slug:` with `has-slug:` under each record type in `store.yaml`, because `memex check` reports the old key as an error and the setting no longer has any effect on the filenames that `create` writes.",
+            "hash": "ebe3aee959dd84313b483a07e28672c85983048d",
+            "entry": 1
+          },
+          {
+            "description": "Adds the unknown key's name to the end of a `memex check` schema finding for `store.yaml`, as in `/record-types/assertion must NOT have additional properties: slug`, which previously named only the object that contains the key. (#1180)",
+            "hash": "ebe3aee959dd84313b483a07e28672c85983048d",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.1.0",
     "date": "2026-12-28",
     "sections": [

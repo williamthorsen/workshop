@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.0 — 2026-12-29
+
+### 🎉 Features
+
+- Adds the `memex init [<path>]` command, which writes a new store's `store.yaml` with the required `--title` and `--scope`, the directory's name as `id`, `private` visibility, the supported `spec-version`, and the four core record types, unless `--id`, `--visibility`, or `--types` sets them, and which does not write the file when validation reports an error. (#1173)
+- Widens the `date` of an `event` or a `document`, and the `from` and `to` of an entity's relation, in the memex v1 schemas to accept a UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`), a calendar date (`YYYY-MM-DD`), a month (`YYYY-MM`), or a year (`YYYY`), and defines a day, a month, or a year as its whole span in UTC. (#1176)
+- Adds an optional `end` field to the memex `event` record, which takes the same forms as `date`, so that an `end` of `2026-03` states an event that runs through March. (#1176)
+- Adds the `deadline` core record type, which declares what is due as `kind`, its `due` date, a `status` of `open`, `met`, `missed`, or `waived`, the `met-by` records that a `met` status requires, and optional `participants`, together with its JSON Schema and the exported `DeadlineFields` type. (#1177)
+- Adds `deadline` to the record types that `memex init` declares in a new store's `store.yaml` when `--types` is not given. (#1177)
+- Adds a boolean `verbatim` setting to a record type and to a kind in `store.yaml`, with which `check`, `create`, `memex fix`, `links()`, and `referrers()` ignore the body links of a record of that type or kind, and a kind's value takes precedence over its type's. (#1179)
+- Renames the `slug` setting of a record type in `store.yaml` to `has-slug`, which keeps the same meaning and the default of `true`: With `false`, a record's file is `<ulid>.md` and a reference to it is the bare ULID. (#1180)
+- Adds the unknown key's name to the end of a `memex check` schema finding for `store.yaml`, as in `/record-types/assertion must NOT have additional properties: slug`, which previously named only the object that contains the key. (#1180)
+
 ## 0.1.0 — 2026-12-28
 
 ### 🎉 Features
