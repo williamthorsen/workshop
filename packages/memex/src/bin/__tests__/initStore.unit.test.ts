@@ -48,9 +48,9 @@ describe(initStore, () => {
   });
 
   it.each([
-    ['an unknown visibility', { visibility: 'secret' }, '/visibility'],
+    ['an unknown visibility', { id: 'notes', visibility: 'secret' }, '/visibility'],
     ['a malformed id', { id: 'Not An Id' }, '/id'],
-    ['a store-local type without a schema', { types: 'observation' }, '/record-types/observation'],
+    ['a store-local type without a schema', { id: 'notes', types: 'observation' }, '/record-types/observation'],
   ])('refuses %s and writes nothing', (_label, overrides, pointer) => {
     using tree = createTempTree({});
 
@@ -71,6 +71,16 @@ describe(initStore, () => {
 
     expect(() => init(tree, overrides)).toThrow(flag);
     expect(fs.existsSync(tree.resolve('store.yaml'))).toBe(false);
+  });
+
+  it('names --id when the directory name is not a valid id', () => {
+    using tree = createTempTree({});
+    fs.mkdirSync(tree.resolve('My Notes'));
+
+    expect(() => init(tree, { path: 'My Notes' })).toThrow(
+      new UsageError("the directory's name, My Notes, is not a valid store id; pass --id"),
+    );
+    expect(fs.existsSync(tree.resolve('My Notes/store.yaml'))).toBe(false);
   });
 
   it('refuses a directory that does not exist, without creating it', () => {

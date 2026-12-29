@@ -35,7 +35,8 @@ export type InitStoreResult =
 
 /**
  * Writes a new store's `store.yaml` when the manifest has no error. Throws a `UsageError` when the directory does not
- * exist, already contains a manifest, or when `--title` or `--scope` is missing.
+ * exist, already contains a manifest, or when `--title` or `--scope` is missing, and when `--id` is missing and the
+ * directory's name is not a valid id.
  */
 export function initStore(options: InitStoreOptions): InitStoreResult {
   const cwd = fs.realpathSync(options.cwd);
@@ -47,9 +48,13 @@ export function initStore(options: InitStoreOptions): InitStoreResult {
   if (options.title === undefined) throw new UsageError("pass --title, the store's human-readable name");
   if (options.scope === undefined) throw new UsageError('pass --scope, what belongs in the store in one sentence');
 
-  const manifest = buildManifest(options, path.basename(root));
+  const directoryName = path.basename(root);
+  const manifest = buildManifest(options, directoryName);
   const text = stringify(manifest);
   const { findings } = readManifest(text, String(manifest['id']));
+  if (options.id === undefined && findings.some((finding) => finding.message.startsWith('/id '))) {
+    throw new UsageError(`the directory's name, ${directoryName}, is not a valid store id; pass --id`);
+  }
   const errors = findings.filter((finding) => finding.severity === 'error');
   if (errors.length > 0) return { kind: 'refused', findings: findings.map((finding) => ({ ...finding, store })) };
 
