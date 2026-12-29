@@ -43,7 +43,10 @@ export async function writeNewRecord(context: WriteContext, input: NewRecord): P
     async (slug, target) => context.findSlugCandidates(slug, target),
   );
   if (findings.length > 0) return { ok: false, findings };
-  const content = serializeRecordFile(new Document(fields), input.body ?? '');
+  const recordType = typeof fields['record-type'] === 'string' ? fields['record-type'] : undefined;
+  const kind = typeof fields['kind'] === 'string' ? fields['kind'] : undefined;
+  const verbatim = context.schemas.isVerbatim(recordType, kind);
+  const content = serializeRecordFile(new Document(fields), input.body ?? '', { verbatim });
   const checked = await checkCandidate(context, file, filename, content);
   if (checked.findings.some((finding) => finding.severity === 'error'))
     return { ok: false, findings: checked.findings };

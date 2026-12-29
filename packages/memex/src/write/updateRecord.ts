@@ -49,7 +49,13 @@ export async function updateRecord(
       document.set(field, value);
     }
   }
-  const content = serializeRecordFile(document, changes.body ?? parsed.body);
+  const recordType = document.get('record-type');
+  const kind = document.get('kind');
+  const verbatim = context.schemas.isVerbatim(
+    typeof recordType === 'string' ? recordType : undefined,
+    typeof kind === 'string' ? kind : undefined,
+  );
+  const content = serializeRecordFile(document, changes.body ?? parsed.body, { verbatim });
   const checked = await checkCandidate(context, file, existing.filename, content);
   if (checked.findings.some((finding) => finding.severity === 'error'))
     return { ok: false, findings: checked.findings };
