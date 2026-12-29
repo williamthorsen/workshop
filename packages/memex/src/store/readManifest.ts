@@ -83,10 +83,14 @@ function readRecordTypes(value: unknown): Record<string, RecordTypeSettings> {
       const kinds = isObject(settings['kinds'])
         ? Object.fromEntries(Object.entries(settings['kinds']).map(([kind, entry]) => [kind, readKindSettings(entry)]))
         : undefined;
-      const slug = typeof settings['slug'] === 'boolean' ? settings['slug'] : undefined;
+      const hasSlug = typeof settings['has-slug'] === 'boolean' ? settings['has-slug'] : undefined;
       return [
         recordType,
-        { ...readKindSettings(settings), ...(kinds !== undefined && { kinds }), ...(slug !== undefined && { slug }) },
+        {
+          ...readKindSettings(settings),
+          ...(kinds !== undefined && { kinds }),
+          ...(hasSlug !== undefined && { 'has-slug': hasSlug }),
+        },
       ];
     }),
   );

@@ -48,7 +48,7 @@ const validManifest = {
     entity: { kinds: { person: { schema: 'schemas/person.schema.json', directory: 'people' } } },
     event: { schema: 'schemas/event.overlay.schema.json' },
     document: {},
-    observation: { schema: 'schemas/observation.schema.json', slug: false },
+    observation: { schema: 'schemas/observation.schema.json', 'has-slug': false },
   },
 };
 
@@ -178,7 +178,7 @@ describe('the store schema', () => {
   });
 
   it('rejects a store-local type without a schema', () => {
-    const manifest = { ...validManifest, 'record-types': { observation: { slug: false } } };
+    const manifest = { ...validManifest, 'record-types': { observation: { 'has-slug': false } } };
 
     expect(validateStore(manifest)).toBe(false);
   });
@@ -194,6 +194,18 @@ describe('the store schema', () => {
 
   it('rejects a verbatim that is not a boolean', () => {
     const manifest = { ...validManifest, 'record-types': { document: { kinds: { source: { verbatim: 'yes' } } } } };
+
+    expect(validateStore(manifest)).toBe(false);
+  });
+
+  it('rejects slug, the former name of has-slug, on a type', () => {
+    const manifest = { ...validManifest, 'record-types': { document: { slug: false } } };
+
+    expect(validateStore(manifest)).toBe(false);
+  });
+
+  it('rejects has-slug on a kind', () => {
+    const manifest = { ...validManifest, 'record-types': { document: { kinds: { source: { 'has-slug': false } } } } };
 
     expect(validateStore(manifest)).toBe(false);
   });

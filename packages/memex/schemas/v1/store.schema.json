@@ -107,8 +107,8 @@
             "$ref": "#/$defs/kind-entry"
           }
         },
-        "slug": {
-          "title": "Slug",
+        "has-slug": {
+          "title": "Has slug",
           "description": "Whether a record of the type has a slug in its filename.",
           "type": "boolean",
           "default": true

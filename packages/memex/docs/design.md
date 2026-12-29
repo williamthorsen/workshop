@@ -71,7 +71,7 @@ record-types:
   assertion: {}
   observation:
     schema: schemas/observation.schema.json
-    slug: false
+    has-slug: false
 ```
 
 | Field          | Type            | Required | Meaning                                                                                              |
@@ -91,7 +91,7 @@ Each entry of `record-types` takes these settings, all optional for a core type:
 | `schema`    | path    | A JSON Schema, relative to the store root. For a store-local type, it is required and defines the type. For a core type, it is an overlay that constrains the type, as "Schemas" states                                                                                            |
 | `directory` | path    | The folder under `records/` into which `create` writes a record of the type when the caller does not name one. Default: the type's name                                                                                                                                            |
 | `kinds`     | map     | The kinds of the type that the store declares, each with an optional `schema`, `directory`, and `verbatim` of its own, which take the place of the type's `directory` and `verbatim` and add to its `schema`. When a type declares `kinds`, a record of any other kind is an error |
-| `slug`      | boolean | Whether a record of the type has a slug in its filename. Default: `true`. With `false`, the file is `<ulid>.md` and a reference to it is the bare ULID, which suits a log of records that other records rarely reference                                                           |
+| `has-slug`  | boolean | Whether a record of the type has a slug in its filename. Default: `true`. With `false`, the file is `<ulid>.md` and a reference to it is the bare ULID, which suits a log of records that other records rarely reference                                                           |
 | `verbatim`  | boolean | Whether a record's body is stored as received, such as an email whose bytes a digest covers. Default: `false`. With `true`, memex does not read any body link in the body, as "Body links" states                                                                                  |
 
 `store.yaml` is closed: `check` reports a key that the format does not define, which catches a mistyped one. The configuration of a tool that works on the store stays in files of the tool's own.
@@ -437,7 +437,7 @@ interface RecordTypeSettings {
   readonly schema?: string;
   readonly directory?: string;
   readonly kinds?: Readonly<Record<string, KindSettings>>;
-  readonly slug?: boolean;
+  readonly 'has-slug'?: boolean;
 }
 
 interface KindSettings {
@@ -555,7 +555,7 @@ Dropped after review, each because a small store does not need it and because it
 `kb` stores convert through a command in `codeassembly`, and williamthorsen/codeassembly#2458 owns the conversion and the changes to the `kb` tooling. The format supports it in these ways:
 
 - `create` accepts an existing `id` and `created-at`, and `mintId(at)` gives each assertion an id that sorts by its creation time.
-- `kb`'s `event` becomes the store-local type `observation`, declared with `slug: false`.
+- `kb`'s `event` becomes the store-local type `observation`, declared with `has-slug: false`.
 - `kb`'s `source` documents, which store emails verbatim with a `digest` of the body, take a kind declared with `verbatim: true`.
 - `diataxis`, a required `tags`, and `updated-at` are fields of a store overlay.
 - A link by title becomes `[[<slug>--<ulid>|<title>]]`.
