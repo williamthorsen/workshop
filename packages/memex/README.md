@@ -23,7 +23,7 @@ Node 24.16 or later is required.
 
 ## What it is for
 
-A memex store is a directory of Markdown files with YAML frontmatter: people and organizations, events, deadlines, documents, and assertions of what is known, each with a ULID, linked to one another by reference. A person, an agent, or a web app can read and edit the files directly, and git keeps their history. The library makes such a store safe to write: It validates every record against JSON Schemas that the package ships, resolves references across several stores, and reports each record that breaks the format.
+A memex store is a directory of Markdown files with YAML frontmatter: people and organizations, events, tasks, documents, and assertions of what is known, each with a ULID, linked to one another by reference. A person, an agent, or a web app can read and edit the files directly, and git keeps their history. The library makes such a store safe to write: It validates every record against JSON Schemas that the package ships, resolves references across several stores, and reports each record that breaks the format.
 
 The [design](docs/design.md) states the format, the library's API, and the CLI.
 
