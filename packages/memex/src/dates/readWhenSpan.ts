@@ -14,9 +14,9 @@ export function readWhenSpan(value: unknown): WhenSpan | undefined {
   if (typeof value !== 'string') return undefined;
   const groups = WHEN.exec(value)?.groups;
   if (groups === undefined) return undefined;
-  const year = Number(groups['year']);
-  const month = Number(groups['month'] ?? '1');
-  const day = Number(groups['day'] ?? '1');
+  const year = readNumber(groups['year'], NaN);
+  const month = readNumber(groups['month'], 1);
+  const day = readNumber(groups['day'], 1);
   if (!isRealDay(year, month, day)) return undefined;
   if (groups['hour'] !== undefined) return readInstant(year, month, day, groups);
   if (groups['day'] !== undefined) return toSpan(year, month, day, year, month, day + 1);
@@ -43,13 +43,18 @@ function readInstant(
   day: number,
   groups: Record<string, string | undefined>,
 ): WhenSpan | undefined {
-  const hour = Number(groups['hour']);
-  const minute = Number(groups['minute']);
-  const second = Number(groups['second']);
-  if (hour > 23 || minute > 59 || second > 59) return undefined;
-  const fraction = Number(`0${groups['fraction'] ?? ''}`);
+  const hour = readNumber(groups['hour'], NaN);
+  const minute = readNumber(groups['minute'], NaN);
+  const second = readNumber(groups['second'], NaN);
+  if (!(hour <= 23 && minute <= 59 && second <= 59)) return undefined;
+  const fraction = readNumber(groups['fraction'], 0);
   const instant = Date.UTC(year, month - 1, day, hour, minute, second) + Math.round(fraction * 1000);
   return { start: instant, end: instant };
+}
+
+/** Returns the number that a captured group contains, or the fallback when the group did not match. */
+function readNumber(text: string | undefined, fallback: number): number {
+  return text === undefined ? fallback : Number(text);
 }
 
 /** Returns the span from the first day up to the second. */
