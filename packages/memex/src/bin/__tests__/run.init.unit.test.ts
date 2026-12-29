@@ -35,7 +35,7 @@ describe('memex init', () => {
         title: 'Notes',
         scope: 'What I know.',
         visibility: 'private',
-        'record-types': { entity: {}, event: {}, document: {}, assertion: {}, deadline: {} },
+        'record-types': { entity: {}, event: {}, document: {}, assertion: {}, task: {} },
       },
     });
   });
@@ -77,7 +77,8 @@ describe('memex init', () => {
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain('--types');
-    expect(stdout).toContain('entity,event,document,assertion,deadline');
+    expect(stdout).toContain('entity,event,document,assertion,task');
+    expect(stdout).not.toContain('deadline');
     expect(stdout).toContain('memex init --title');
   });
 });
