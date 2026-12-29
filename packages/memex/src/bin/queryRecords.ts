@@ -18,28 +18,29 @@ export interface ListedRecord {
 export type RecordsResult =
   NotFoundResult | UnopenableStore | { readonly kind: 'records'; readonly records: ListedRecord[] };
 
-/** What `memex find` looks up: an identifier by its scheme and value, or an external ref by its system and ref. */
+/**
+ * What `memex find` looks up: an identifier by its scheme and value, a contact by its kind and value, or an external
+ * ref by its system and ref, optionally narrowed by its kind.
+ */
 export interface FindOptions {
   readonly cwd: string;
   readonly scheme: string | undefined;
+  readonly contact: string | undefined;
   readonly value: string | undefined;
   readonly system: string | undefined;
   readonly ref: string | undefined;
+  readonly refKind: string | undefined;
 }
 
 /**
- * Returns the entities with an identifier, or the records with an external ref, of the store that contains the
- * working directory. Throws a `UsageError` unless the options contain exactly one complete pair.
+ * Returns the entities with an identifier or a contact, or the records with an external ref, of the store that
+ * contains the working directory. Throws a `UsageError` unless the options contain exactly one complete lookup.
  */
 export async function findRecords(options: FindOptions): Promise<RecordsResult> {
   const lookup = readLookup(options);
   const opened = await openContainingStore(options.cwd, 'run memex find inside a store');
   if (opened.kind === 'unopenable') return opened;
-  const found =
-    lookup.kind === 'identifier'
-      ? opened.set.findByIdentifier(lookup.scheme, lookup.value)
-      : opened.set.findByExternalRef(lookup.system, lookup.ref);
-  return toRecordsResult(opened, found);
+  return toRecordsResult(opened, runLookup(opened, lookup));
 }
 
 /** Returns the records of the store that contains the working directory that match every member of the query. */
@@ -64,22 +65,46 @@ export async function listReferrers(options: { readonly cwd: string; readonly id
 // region | Helpers
 
 type Lookup =
-  | { readonly kind: 'external-ref'; readonly system: string; readonly ref: string }
+  | { readonly kind: 'contact'; readonly contactKind: string; readonly value: string }
+  | {
+      readonly kind: 'external-ref';
+      readonly system: string;
+      readonly ref: string;
+      readonly refKind: string | undefined;
+    }
   | { readonly kind: 'identifier'; readonly scheme: string; readonly value: string };
 
-/** Returns the one complete pair of lookup flags, or throws a `UsageError` that names the two accepted pairs. */
+/** Returns the one complete lookup that the flags give, or throws a `UsageError` that names the accepted forms. */
 function readLookup(options: FindOptions): Lookup {
-  const { scheme, value, system, ref } = options;
-  const usesIdentifier = scheme !== undefined || value !== undefined;
-  const usesExternalRef = system !== undefined || ref !== undefined;
-  const pairs = 'pass --scheme with --value, or --system with --ref';
-  if (usesIdentifier && usesExternalRef)
-    throw new UsageError(`an identifier and an external ref cannot be combined; ${pairs}`);
+  const { scheme, contact, value, system, ref, refKind } = options;
+  const usesValue = scheme !== undefined || contact !== undefined || value !== undefined;
+  const usesExternalRef = system !== undefined || ref !== undefined || refKind !== undefined;
+  const forms = 'pass --scheme or --contact with --value, or --system with --ref';
+  if (usesValue && usesExternalRef)
+    throw new UsageError(`an identifier or a contact and an external ref cannot be combined; ${forms}`);
+  if (scheme !== undefined && contact !== undefined)
+    throw new UsageError(`an identifier and a contact cannot be combined; ${forms}`);
   if (scheme !== undefined && value !== undefined) return { kind: 'identifier', scheme, value };
-  if (system !== undefined && ref !== undefined) return { kind: 'external-ref', system, ref };
-  if (usesIdentifier) throw new UsageError(`--scheme and --value go together; ${pairs}`);
-  if (usesExternalRef) throw new UsageError(`--system and --ref go together; ${pairs}`);
-  throw new UsageError(`nothing to find; ${pairs}`);
+  if (contact !== undefined && value !== undefined) return { kind: 'contact', contactKind: contact, value };
+  if (system !== undefined && ref !== undefined) return { kind: 'external-ref', system, ref, refKind };
+  if (scheme !== undefined) throw new UsageError(`--scheme and --value go together; ${forms}`);
+  if (contact !== undefined) throw new UsageError(`--contact and --value go together; ${forms}`);
+  if (value !== undefined) throw new UsageError(`--value goes with --scheme or --contact; ${forms}`);
+  if (system !== undefined || ref !== undefined) throw new UsageError(`--system and --ref go together; ${forms}`);
+  if (usesExternalRef) throw new UsageError(`--ref-kind narrows --system with --ref; ${forms}`);
+  throw new UsageError(`nothing to find; ${forms}`);
+}
+
+/** Returns the records of the opened store that the lookup finds. */
+function runLookup(opened: OpenedStore, lookup: Lookup): MemexRecord[] {
+  switch (lookup.kind) {
+    case 'contact':
+      return opened.set.findByContact(lookup.contactKind, lookup.value);
+    case 'external-ref':
+      return opened.set.findByExternalRef(lookup.system, lookup.ref, lookup.refKind);
+    case 'identifier':
+      return opened.set.findByIdentifier(lookup.scheme, lookup.value);
+  }
 }
 
 /** Returns a record as a listing shows it. */
