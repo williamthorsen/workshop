@@ -1,3 +1,5 @@
+import { isRecord } from '@williamthorsen/toolbelt.objects';
+
 import type { Item } from '../model/types.ts';
 import { createValidator, formatValidationErrors } from '../schemas/createValidator.ts';
 import { FEED_ITEM_SCHEMA, FEED_SOURCE_LINE_SCHEMA, type FeedSourceLine, type RawFeedItem } from './feedSchemas.ts';
@@ -36,7 +38,7 @@ export function parseFeed(text: string): ParsedFeed {
     const number = index + 1;
     const value = parseJson(line, number);
 
-    if (isObject(value) && Object.hasOwn(value, 'status')) {
+    if (isRecord(value) && Object.hasOwn(value, 'status')) {
       if (!validateSourceLine(value)) throw new FeedError(number, formatValidationErrors(validateSourceLine.errors));
       if (sourceIds.has(value.source)) throw new FeedError(number, [`a second source line for ${value.source}`]);
       sourceIds.add(value.source);
@@ -55,11 +57,6 @@ export function parseFeed(text: string): ParsedFeed {
 }
 
 // region | Helpers
-
-/** Reports whether a value is a plain object rather than an array or a primitive. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Parses one line as JSON, reporting a failure against its line number. */
 function parseJson(line: string, number: number): unknown {
