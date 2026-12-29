@@ -54,6 +54,34 @@ describe('validate', () => {
     ]);
   });
 
+  it('reads no body links of a verbatim kind, and still checks its frontmatter references', async () => {
+    const findings = await validateTree(
+      {
+        [`records/a--${IDS.a}.md`]: renderRecord(
+          { id: IDS.a, 'record-type': 'document', kind: 'source', supersedes: `gone--${IDS.c}` },
+          `Quoted: [[Some title]] and [[gone--${IDS.c}]].`,
+        ),
+      },
+      { 'record-types': { document: { kinds: { source: { verbatim: true } } } } },
+    );
+
+    expect(summarize(findings)).toStrictEqual([{ code: 'unresolved-reference', field: 'supersedes' }]);
+  });
+
+  it('lets a kind that is not verbatim override a verbatim type', async () => {
+    const findings = await validateTree(
+      {
+        [`records/a--${IDS.a}.md`]: renderRecord(
+          { id: IDS.a, 'record-type': 'document', kind: 'note' },
+          'See [[Some title]].',
+        ),
+      },
+      { 'record-types': { document: { verbatim: true, kinds: { note: { verbatim: false } } } } },
+    );
+
+    expect(summarize(findings)).toStrictEqual([{ code: 'unresolved-reference', field: undefined }]);
+  });
+
   it('reports a bare slug in a committed reference', async () => {
     const findings = await validateTree({ [`records/a--${IDS.a}.md`]: renderRecord({ id: IDS.a, supersedes: 'b' }) });
 

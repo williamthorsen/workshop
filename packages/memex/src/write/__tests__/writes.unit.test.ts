@@ -16,6 +16,7 @@ const MANIFEST = renderManifest({
     entity: { kinds: { person: { directory: 'people' }, account: { directory: 'accounts' } } },
     event: {},
     assertion: { directory: 'assertions' },
+    document: { kinds: { source: { verbatim: true } } },
     observation: { schema: 'schemas/observation.json', slug: false },
   },
 });
@@ -279,6 +280,17 @@ describe(createRecord, () => {
 
     expect(result.ok).toBe(true);
     expect(reads).toStrictEqual(['store.yaml', 'schemas/observation.json', `records/people/jane--${IDS.a}.md`]);
+  });
+
+  it('writes a record of a verbatim kind whose body contains text in double brackets', async () => {
+    using tree = createStoreTree({});
+
+    const result = await createRecord(tree.dir, {
+      fields: { 'record-type': 'document', kind: 'source', title: 'An email' },
+      body: 'Run [[Some title]] and [[gone--01JH0000000000000000000009]].',
+    });
+
+    expect(result).toMatchObject({ ok: true, warnings: [] });
   });
 
   it('writes a record whose reference is outside the store, with a warning', async () => {
