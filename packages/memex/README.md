@@ -50,4 +50,4 @@ memex new entity --kind person --title 'Jane Doe' # create a record and print it
 memex fix --dry-run                               # report the references that memex fix would repair
 ```
 
-`memex new --from -` reads a whole record, frontmatter and body, from stdin, so that an agent writes a record with one command. `memex get`, `list`, `referrers`, and `find` read records and look them up, and every command prints JSON under `--json`. `memex <command> --help` describes each command's flags and exit codes, and the [design](docs/design.md#cli) states what each command does.
+`memex new --from -` reads a whole record, frontmatter and body, from stdin, so that an agent writes a record with one command. `memex get`, `list`, and `referrers` read records, `find` looks them up by an identifier, a contact, or an external ref, and every command prints JSON under `--json`. `memex <command> --help` describes each command's flags and exit codes, and the [design](docs/design.md#cli) states what each command does.
