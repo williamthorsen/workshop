@@ -130,6 +130,28 @@ describe(runIngest, () => {
     });
   });
 
+  it("passes a source its configured start without an entry, and its entry's watermark once it has one", async () => {
+    using tree = createStore(
+      'start: 2026-12-01T00:00:00Z\nbudget: 10\nsources:\n  mail:\n    start: 2026-12-02T08:00:00Z\n',
+    );
+    const starts: unknown[] = [];
+    const source: Source = {
+      id: 'mail',
+      read: (_entry, start) => {
+        starts.push(start);
+        return Promise.resolve({ status: 'complete', items: [buildItem('m1')] });
+      },
+    };
+
+    await runIngest({ storeDir: tree.dir, sources: [source], judge: createRecordingJudge(), effects: EFFECTS });
+    await runIngest({ storeDir: tree.dir, sources: [source], judge: createRecordingJudge(), effects: EFFECTS });
+
+    expect(starts).toStrictEqual([
+      { time: '2026-12-02T08:00:00Z', items: [] },
+      { time: '2026-12-02T10:00:00Z', items: [{ id: 'm1', time: '2026-12-02T10:00:00Z' }] },
+    ]);
+  });
+
   it('keeps the entry of a source that cannot be read, and reports it', async () => {
     using tree = createStore();
     await runIngest({

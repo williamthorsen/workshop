@@ -33,7 +33,11 @@ export interface SourceRead {
 /** A place from which a run reads items. A `read` that throws is treated as an unreadable read. */
 export interface Source {
   readonly id: string;
-  read(entry: SourceState | undefined): Promise<SourceRead>;
+  /**
+   * Reads the source's items. `start` is the watermark that the run filters the items with: the entry's, or one at
+   * the configured start when the source does not have an entry.
+   */
+  read(entry: SourceState | undefined, start: Watermark): Promise<SourceRead>;
 }
 
 /** An action that a judge returns, resting on the items that it names. */

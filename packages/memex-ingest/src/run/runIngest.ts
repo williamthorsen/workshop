@@ -128,9 +128,9 @@ function isReadTimeStale(entry: SourceState | undefined, config: IngestConfig, n
 }
 
 /** Reads one source, treating a `read` that throws as an unreadable read. */
-async function readSource(source: Source, entry: SourceState | undefined): Promise<SourceRead> {
+async function readSource(source: Source, entry: SourceState | undefined, start: Watermark): Promise<SourceRead> {
   try {
-    return await source.read(entry);
+    return await source.read(entry, start);
   } catch (error) {
     return { status: 'unreadable', items: [], error: describeError(error) };
   }
@@ -152,7 +152,7 @@ async function runLocked(
       time: config.sources[source.id]?.start ?? config.start,
       items: [],
     };
-    const read = await readSource(source, previous);
+    const read = await readSource(source, previous, start);
     const returned = read.status === 'unreadable' ? [] : read.items;
     const fresh = returned.filter((item) => !isCovered(start, item));
     const excluded = fresh.filter((item) => isExcludedSender(item.sender, config.excludeSenders));
