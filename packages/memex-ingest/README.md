@@ -2,7 +2,7 @@
 
 # @williamthorsen/memex-ingest
 
-Turns new items from an external source, such as email, into records of a [memex](../memex) store: Code runs the loop, and a model judges each group of new items. The loop reads sources, keeps only the items that a source has not yielded before, drops excluded senders and labels, and passes each group of new items to a judge within a budget of calls. Writing records and the Claude judge are not implemented yet.
+Turns new items from an external source, such as email, into records of a [memex](../memex) store: Code runs the loop, and a model judges each group of new items. The loop reads sources, keeps only the items that a source has not yielded before, drops excluded senders and labels, passes each group of new items and the related records to a judge within a budget of calls, and writes the judge's records through memex, each citing an evidence record of its items. Committing the records and the Claude judge are not implemented yet.
 
 ```ts
 import { createFeedSources, runIngest } from '@williamthorsen/memex-ingest';
@@ -10,7 +10,7 @@ import { createFeedSources, runIngest } from '@williamthorsen/memex-ingest';
 const report = await runIngest({ storeDir: '.', sources: createFeedSources(feedText), judge });
 ```
 
-`storeDir` is a store whose `ingest/config.yaml` sets at least `start` and `budget`. `feedText` is a JSON Lines feed of items. `judge` is any object with a `judge(group, context)` method that returns actions. The [design](docs/design.md#formats) states the config, feed, and state formats.
+`storeDir` is a store whose `ingest/config.yaml` sets at least `start` and `budget`. `feedText` is a JSON Lines feed of items. `judge` is any object with a `judge({ group, context, kinds })` method that returns `create`, `update`, and `propose` actions, as the [design](docs/design.md#judge) states. The config's `kinds` key lists what a run may write; the [design](docs/design.md#formats) states the config, feed, and state formats.
 
 `createGmailSource` reads a Gmail mailbox through the Gmail API. Its caller supplies an OAuth access token with the `gmail.readonly` scope, because the command line cannot yet authorize a mailbox:
 
@@ -32,7 +32,7 @@ memex-ingest state show --json | jq -r '.sources[] | select(.id == "mail") | .cu
 fetch-mail | memex-ingest run --feed - --source mail
 ```
 
-This release does not include a judge, so `run` refuses to start. `memex-ingest <command> --help` describes each command's output and exit codes, and the [design](docs/design.md#cli) states what each command does.
+`run --dry-run` reports the records that a run would write without changing the store. This release does not include a judge, so `run` refuses to start. `memex-ingest <command> --help` describes each command's output and exit codes, and the [design](docs/design.md#cli) states what each command does.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
