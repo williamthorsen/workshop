@@ -11,8 +11,9 @@ const ROOT = defineGroup({
   summary: 'Turn new items from external sources into records of a memex store.',
   epilog: `Exit codes:
   0  Every source was read, or help or version was printed
-  1  A source could not be read, the state's lock is held, a feed file cannot be read, or the ingest config,
-     the state, or a feed is invalid
+  1  A source could not be read, the state's lock is held, a feed file cannot be read, the ingest config, the
+     state, or a feed is invalid, the store is not in a git work tree, ingest/state.json has uncommitted
+     changes, or a commit failed
   2  Usage error, such as a directory without store.yaml above it, a feed path that does not exist, or a run
      without a judge`,
   commands: {

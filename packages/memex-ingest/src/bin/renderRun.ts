@@ -1,14 +1,15 @@
 import { serializeReadout } from '@williamthorsen/readout';
 
 import type { IngestReport, SourceReport } from '../run/runIngest.ts';
+import { STATE_PATH } from '../state/readIngestState.ts';
 import { EXIT_FAILED, EXIT_OK } from './exitCodes.ts';
 import type { RunFeedResult } from './runFeed.ts';
 import type { RenderedOutput } from './writeOutput.ts';
 
 /**
  * Renders what `memex-ingest run` did: one tab-separated line per source on stdout, and on stderr a line per record
- * written, proposal, and rejected action, then a summary; or under `json` the report alone on stdout. A run in which a
- * source could not be read exits 1 and names those sources on stderr in either form.
+ * written, proposal, rejected action, restored group, and commit, then a summary; or under `json` the report alone on
+ * stdout. A run in which a source could not be read exits 1 and names those sources on stderr in either form.
  */
 export function renderRun(result: RunFeedResult, options: { readonly json: boolean }): RenderedOutput {
   if (result.kind === 'failed') {
@@ -60,7 +61,10 @@ function renderLine(source: SourceReport, report: IngestReport): string {
     .concat('\n');
 }
 
-/** Renders a line per record written, proposal, and rejected action, with an indented line per memex finding. */
+/**
+ * Renders a line per record written, proposal, rejected action, restored group, and commit, with an indented line
+ * per memex finding.
+ */
 function renderOutcomes(report: IngestReport): string[] {
   const lines: string[] = [];
   for (const write of report.writes) {
@@ -75,6 +79,14 @@ function renderOutcomes(report: IngestReport): string[] {
     lines.push(`rejected ${rejection.action} for ${rejection.source}/${rejection.group}: ${rejection.reason}`);
     const findings = rejection.findings ?? [];
     for (const finding of findings) lines.push(`  ${finding}`);
+  }
+  for (const restoration of report.restorations) {
+    lines.push(`restored ${restoration.source}/${restoration.group}: its files failed validation`);
+    for (const finding of restoration.findings) lines.push(`  ${finding}`);
+  }
+  for (const commit of report.commits) {
+    const subject = commit.group === undefined ? STATE_PATH : `${commit.source}/${commit.group}`;
+    lines.push(`committed ${commit.hash.slice(0, 7)} ${subject}`);
   }
   return lines;
 }
