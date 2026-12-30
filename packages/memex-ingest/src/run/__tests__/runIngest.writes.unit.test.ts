@@ -4,6 +4,7 @@ import path from 'node:path';
 import { openStores } from '@williamthorsen/memex';
 import { describe, expect, it } from 'vitest';
 
+import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import { createFeedSources } from '../../feed/createFeedSources.ts';
 import type { Action, Judge, JudgeRequest } from '../../model/types.ts';
 import { STATE_PATH } from '../../state/readIngestState.ts';
@@ -16,6 +17,7 @@ const EFFECTS: Partial<IngestEffects> = {
   host: 'here',
   now: () => new Date('2026-12-02T12:00:00Z'),
   isProcessRunning: () => true,
+  committer: createFakeCommitter(),
 };
 const ANN = '01JH0000000000000000000003';
 const ANN_FILE = {

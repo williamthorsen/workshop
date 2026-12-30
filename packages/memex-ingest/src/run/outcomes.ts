@@ -35,3 +35,22 @@ export interface RejectionOutcome {
   /** The messages of memex's findings, when memex refused the write. */
   readonly findings?: readonly string[];
 }
+
+/** A commit that a run made: a group's records with the state, or the state alone. */
+export interface CommitOutcome {
+  readonly hash: string;
+  /** The source and group whose records the commit holds; absent for a commit of the state alone. */
+  readonly source?: string;
+  readonly group?: string;
+  /** The committed files, relative to the store's directory. */
+  readonly paths: readonly string[];
+}
+
+/** A group whose files failed validation after its writes, which the run returned to their state before it. */
+export interface RestorationOutcome {
+  readonly source: string;
+  readonly group: string;
+  readonly items: readonly string[];
+  /** The messages of memex's error findings on the group's files. */
+  readonly findings: readonly string[];
+}

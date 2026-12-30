@@ -1,7 +1,7 @@
 import { createCli, runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 
-import type { LockEffects } from '../lock/acquireStateLock.ts';
 import type { Judge } from '../model/types.ts';
+import type { IngestEffects } from '../run/runIngest.ts';
 import { runCommand } from './runCommand.ts';
 import { stateGroup } from './stateGroup.ts';
 
@@ -37,7 +37,7 @@ export async function run(args: readonly string[], effects: RunEffects, streams:
 }
 
 /** The effects deferred to the entry point, which keeps the runner free of process I/O. */
-export interface RunEffects extends LockEffects {
+export interface RunEffects extends IngestEffects {
   readonly cwd: () => string;
   /** Decides what each group of new items means; `memex-ingest run` refuses to start without one. */
   readonly judge?: Judge;

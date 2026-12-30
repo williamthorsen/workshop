@@ -6,6 +6,13 @@ import { compareCodePoints } from '../text/compareCodePoints.ts';
 import { STATE_PATH } from './readIngestState.ts';
 import type { RawIngestState } from './stateSchema.ts';
 
+/** Writes back the committed text of `ingest/state.json`, or removes the file when HEAD does not contain it. */
+export async function restoreIngestStateText(storeDir: string, text: string | undefined): Promise<void> {
+  const file = path.join(storeDir, STATE_PATH);
+  if (text === undefined) await fs.rm(file, { force: true });
+  else await fs.writeFile(file, text);
+}
+
 /** Renders a state as the text of `ingest/state.json`. */
 export function serializeIngestState(state: IngestState): string {
   const raw: RawIngestState = {

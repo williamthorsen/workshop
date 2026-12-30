@@ -50,6 +50,8 @@ describe('memex-ingest run', () => {
       writes: [],
       proposals: [],
       rejections: [],
+      commits: [{ hash: expect.any(String), paths: ['ingest/state.json'] }],
+      restorations: [],
       contextOmitted: 0,
       dryRun: false,
     });

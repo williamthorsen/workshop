@@ -1,10 +1,12 @@
 import fs from 'node:fs/promises';
 
+import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import type { RunEffects } from '../run.ts';
 
 /** Returns effects for a CLI run in `cwd` at a fixed time, holding no live lock, with the given members replaced. */
 export function createRunEffects(cwd: string, overrides: Partial<RunEffects> = {}): RunEffects {
   return {
+    committer: createFakeCommitter(),
     cwd: () => cwd,
     host: 'here',
     isProcessRunning: () => true,

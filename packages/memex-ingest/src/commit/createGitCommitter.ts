@@ -52,11 +52,10 @@ function readStatusPaths(output: string): string[] {
     const entry = entries[index] ?? '';
     paths.push(entry.slice(3));
     // A rename or a copy is followed by an entry that holds its source path alone.
-    if (/^[RC]|^.[RC]/.test(entry)) {
-      index++;
-      const source = entries[index];
-      if (source !== undefined) paths.push(source);
-    }
+    if (!/^[RC]|^.[RC]/.test(entry)) continue;
+    index++;
+    const source = entries[index];
+    if (source !== undefined) paths.push(source);
   }
   return paths;
 }
