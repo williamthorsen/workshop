@@ -629,12 +629,24 @@ importers:
 
   packages/memex-ingest:
     dependencies:
+      '@williamthorsen/memex':
+        specifier: workspace:^
+        version: link:../memex
+      '@williamthorsen/readout':
+        specifier: 'catalog:'
+        version: 0.2.0
+      '@williamthorsen/toolbelt.cli':
+        specifier: 'catalog:'
+        version: 0.15.0
       '@williamthorsen/toolbelt.errors':
         specifier: 'catalog:'
         version: 0.12.1
       '@williamthorsen/toolbelt.objects':
         specifier: 'catalog:'
         version: 5.0.1
+      '@williamthorsen/toolbelt.packaging':
+        specifier: 'catalog:'
+        version: 0.10.2
       ajv:
         specifier: 'catalog:'
         version: 8.21.0

@@ -30,17 +30,25 @@
       "types": "./dist/esm/index.d.ts"
     }
   },
+  "bin": {
+    "memex-ingest": "bin/memex-ingest.js"
+  },
   "files": [
     ".meta/changelog.json",
     "CHANGELOG.md",
+    "bin",
     "dist"
   ],
   "scripts": {
     "prepare": "nmr-compile"
   },
   "dependencies": {
+    "@williamthorsen/memex": "workspace:^",
+    "@williamthorsen/readout": "catalog:",
+    "@williamthorsen/toolbelt.cli": "catalog:",
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.objects": "catalog:",
+    "@williamthorsen/toolbelt.packaging": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "yaml": "catalog:"
