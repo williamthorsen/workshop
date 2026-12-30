@@ -3,16 +3,21 @@ import { compareCodePoints } from '../text/compareCodePoints.ts';
 
 /**
  * Returns the watermark that covers what `previous` covers and the `handled` items too. Without a `boundary`, every
- * new item of the source was handled, so the time moves to the newest handled item. With one, the run stopped before
- * the source's group whose oldest new item is at `boundary`: The time moves to the boundary, and every handled item
- * at or after it is listed, so that the next run reads none of them as new.
+ * new item of the source was handled: The time moves to the newest handled item, and every handled item is listed,
+ * so that an exact read from the new cursor, which can return an item that arrived during this read with any time,
+ * reads none of them as new. With a `boundary`, the run stopped before the source's group whose oldest new item is at
+ * it: The time moves to the boundary, and every handled item at or after it is listed. A previous item is kept only
+ * at or after the new time.
  */
 export function advanceWatermark(previous: Watermark, handled: readonly WatermarkItem[], boundary?: string): Watermark {
   const time = boundary ?? newestTime(previous.time, handled);
   const floor = Date.parse(time);
   const byId = new Map<string, WatermarkItem>();
-  for (const item of [...previous.items, ...handled]) {
+  for (const item of previous.items) {
     if (Date.parse(item.time) >= floor) byId.set(item.id, { id: item.id, time: item.time });
+  }
+  for (const item of handled) {
+    if (boundary === undefined || Date.parse(item.time) >= floor) byId.set(item.id, { id: item.id, time: item.time });
   }
   return { time, items: byId.values().toArray().toSorted(compareWatermarkItems) };
 }

@@ -106,7 +106,7 @@ Every other key is rejected.
 - `watermark`: `{ "time", "items": [{ "id", "time" }] }`. It covers an item that is earlier than `time` or whose id is listed; a run judges only items that it does not cover. For an exact read, a run judges every item whose id it does not list, whatever its time.
 - `read-at`: When the source was last read completely, or `null` before a run first finishes reading it.
 
-A complete read that judged every group takes the read's cursor, a watermark at its newest item, and the run's time. A complete read that the budget stopped keeps its cursor and read time, and its watermark covers exactly the items that the run judged or excluded; for an exact read, the watermark keeps its time and lists every handled item, so that the read that resumes from the same cursor reads none of them as new. An incomplete or unreadable read leaves its entry unchanged, so the next run judges an incomplete read's items again. The file is written through a temporary file and a rename.
+A complete read that judged every group takes the read's cursor, a watermark at its newest item that lists every item that the run handled, and the run's time; an exact read from that cursor can return an item that arrived during the read, whatever its time. A complete read that the budget stopped keeps its cursor and read time, and its watermark covers exactly the items that the run judged or excluded; for an exact read, the watermark keeps its time and lists every handled item, so that the read that resumes from the same cursor reads none of them as new. An incomplete or unreadable read leaves its entry unchanged, so the next run judges an incomplete read's items again. The file is written through a temporary file and a rename.
 
 ### Lock
 

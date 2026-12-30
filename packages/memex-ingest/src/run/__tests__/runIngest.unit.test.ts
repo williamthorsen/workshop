@@ -286,6 +286,28 @@ describe(runIngest, () => {
     expect(exact.calls.flatMap((call) => call.items)).toStrictEqual(['late']);
   });
 
+  it('judges no item of a finished read again when the next exact read returns it, whatever its time', async () => {
+    using tree = createStore();
+    const older = { ...buildItem('older'), group: 'a', time: '2026-12-02T08:00:00Z' };
+    const newer = { ...buildItem('newer'), group: 'b', time: '2026-12-02T09:00:00Z' };
+    await runIngest({
+      storeDir: tree.dir,
+      sources: [createFixedSource({ status: 'complete', items: [older, newer], cursor: 'h1' })],
+      judge: createRecordingJudge(),
+      effects: EFFECTS,
+    });
+
+    const judge = createRecordingJudge();
+    await runIngest({
+      storeDir: tree.dir,
+      sources: [createFixedSource({ status: 'complete', items: [older, newer], cursor: 'h2', exact: true })],
+      judge,
+      effects: EFFECTS,
+    });
+
+    expect(judge.calls).toStrictEqual([]);
+  });
+
   it('after a budget stop in an exact read, judges no handled item again when the read resumes', async () => {
     using tree = createStore('start: 2026-12-01T00:00:00Z\nbudget: 1\n');
     const items = [

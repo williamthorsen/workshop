@@ -23,7 +23,7 @@ describe(isCovered, () => {
 });
 
 describe(advanceWatermark, () => {
-  it('moves a finished source to its newest handled item and lists the items at that time', () => {
+  it('moves a finished source to its newest handled item and lists every handled item', () => {
     const watermark = advanceWatermark(START, [
       { id: 'b', time: '2026-12-02T10:00:00Z' },
       { id: 'a', time: '2026-12-02T09:00:00Z' },
@@ -33,10 +33,19 @@ describe(advanceWatermark, () => {
     expect(watermark).toStrictEqual({
       time: '2026-12-02T10:00:00Z',
       items: [
+        { id: 'a', time: '2026-12-02T09:00:00Z' },
         { id: 'b', time: '2026-12-02T10:00:00Z' },
         { id: 'c', time: '2026-12-02T10:00:00Z' },
       ],
     });
+  });
+
+  it('drops, for a finished source, a previous item that is earlier than the new time', () => {
+    const previous: Watermark = { time: '2026-12-02T09:00:00Z', items: [{ id: 'p', time: '2026-12-02T09:00:00Z' }] };
+
+    expect(advanceWatermark(previous, [{ id: 'a', time: '2026-12-02T10:00:00Z' }]).items).toStrictEqual([
+      { id: 'a', time: '2026-12-02T10:00:00Z' },
+    ]);
   });
 
   it('keeps the previous watermark when nothing was handled', () => {
