@@ -12,6 +12,17 @@ const report = await runIngest({ storeDir: '.', sources: createFeedSources(feedT
 
 `storeDir` is a store whose `ingest/config.yaml` sets at least `start` and `budget`. `feedText` is a JSON Lines feed of items. `judge` is any object with a `judge(group, context)` method that returns actions. The [design](docs/design.md#formats) states the config, feed, and state formats.
 
+## Running from the command line
+
+The package installs a `memex-ingest` command, which works on the store that contains the working directory. `state show` prints where each source resumes, so that a fetcher knows what to fetch; `run` runs the loop over a feed that the fetcher writes to a file or pipes in:
+
+```bash
+memex-ingest state show --json | jq -r '.sources[] | select(.id == "mail") | .cursor'
+fetch-mail | memex-ingest run --feed - --source mail
+```
+
+This release does not include a judge, so `run` refuses to start. `memex-ingest <command> --help` describes each command's output and exit codes, and the [design](docs/design.md#cli) states what each command does.
+
 <!-- section:release-notes --><!-- /section:release-notes -->
 
 ## Installation
