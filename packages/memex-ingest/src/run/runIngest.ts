@@ -90,11 +90,11 @@ export interface IngestReport {
  * that the source's watermark does not cover, drops the items of excluded senders and labels and those that already
  * have an evidence record, passes each group's new items and context to the judge in one call until the config's
  * budget is spent, applies the judge's actions through memex, commits each group that wrote records with the state
- * as advanced through it, runs the config's `after-commit` command after each commit, and reports per source. It refuses a store outside a git work tree or a state file with
- * uncommitted changes, rejects an update to a record file with uncommitted changes, and restores a group whose files
- * fail validation. A run whose config does not list writable kinds does not open the store and writes no records. A
- * judge that throws, a commit that fails, or an `after-commit` command that fails ends the run with its error, leaving
- * the groups before it committed.
+ * as advanced through it, runs the config's `after-commit` command after each commit, and reports per source. It
+ * refuses a store outside a git work tree or a state file with uncommitted changes, rejects an update to a record file
+ * with uncommitted changes, and restores a group whose files fail validation. A run whose config does not list
+ * writable kinds does not open the store and writes no records. A judge that throws, a commit that fails, or an
+ * `after-commit` command that fails ends the run with its error, leaving the groups before it committed.
  */
 export async function runIngest(options: RunIngestOptions): Promise<IngestReport> {
   const effects: IngestEffects = {
