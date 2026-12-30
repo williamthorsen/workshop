@@ -13,7 +13,7 @@ const report = await runIngest({ storeDir: '.', sources: createFeedSources(feedT
 
 `storeDir` is a store whose `ingest/config.yaml` sets at least `start` and `budget`. `feedText` is a JSON Lines feed of items. `judge` is the Claude judge, or any object with a `judge({ group, context, kinds })` method that returns `create`, `update`, and `propose` actions, as the [design](docs/design.md#judge) states. The config's `kinds` key lists what a run may write; the [design](docs/design.md#formats) states the config, feed, and state formats.
 
-`createGmailSource` reads a Gmail mailbox through the Gmail API. Its caller supplies an OAuth access token with the `gmail.readonly` scope, because the command line cannot yet authorize a mailbox:
+`createGmailSource` reads a Gmail mailbox through the Gmail API. Its caller supplies an OAuth access token with the `gmail.readonly` scope; `memex-ingest run` does not read a mailbox yet:
 
 ```ts
 import { createGmailSource, runIngest } from '@williamthorsen/memex-ingest';
@@ -41,6 +41,23 @@ judge:
 ```
 
 The judge needs an Anthropic API credential: Sign in once with `ant auth login`, or, for a scheduled run on a machine without a sign-in, set `ANTHROPIC_API_KEY`. `run --dry-run` reports the records that a run would write without changing the store, and still calls the judge. `memex-ingest <command> --help` describes each command's output and exit codes, and the [design](docs/design.md#cli) states what each command does.
+
+## Reading Gmail
+
+`memex-ingest auth gmail <account>` grants the package read-only access to a mailbox and stores the credential in the macOS keychain. It needs an OAuth client, which the mailbox's owner creates once in [Google Cloud console](https://console.cloud.google.com/):
+
+1. Create a project and enable the Gmail API for it.
+2. Configure its audience. A project created in [Personal mode](https://support.google.com/cloud/answer/15549945) serves only the account that created it and avoids both limits below, but the choice cannot be changed later. Otherwise, choose Internal for a Google Workspace account, or External for a personal account and then publish the app to In production: An External app left in Testing receives refresh tokens that expire after 7 days, and an unverified app in production shows Google's unverified-app warning at consent.
+3. Add the `https://www.googleapis.com/auth/gmail.readonly` scope to its data access.
+4. Create an OAuth client of type Desktop app and download its JSON.
+
+Then authorize the mailbox, consenting in the browser that the command opens:
+
+```bash
+memex-ingest auth gmail me@example.com --client ~/Downloads/client_secret.json
+```
+
+A later run of the command for the same address reuses the stored client, so `--client` is needed only once. `memex-ingest auth gmail --help` states what the command stores and how it fails.
 
 ## Agent skill
 

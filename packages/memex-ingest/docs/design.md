@@ -1,6 +1,6 @@
 # memex-ingest: design
 
-Status: The loop is implemented as the library export `runIngest`, with the context, the Claude judge, the validated writes, and the commits, with the feed source and the Gmail source, and the `memex-ingest` binary runs it over a feed as `run`, with `--dry-run`, and prints the state as `state show`. The `auth` command, running the Gmail source from the command line, and `run --item` are not. The open questions at the end are the ones on which a decision is still needed.
+Status: The loop is implemented as the library export `runIngest`, with the context, the Claude judge, the validated writes, and the commits, with the feed source and the Gmail source, and the `memex-ingest` binary runs it over a feed as `run`, with `--dry-run`, and prints the state as `state show`. `auth gmail` stores a mailbox's credential; running the Gmail source from the command line and `run --item` are not implemented. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -161,6 +161,10 @@ Every other key is rejected.
 
 A complete read that judged every group takes the read's cursor, a watermark at its newest item that lists every item that the run handled, and the run's time; an exact read from that cursor can return an item that arrived during the read, whatever its time. A complete read that the budget stopped keeps its cursor and read time, and its watermark covers exactly the items that the run judged or excluded; for an exact read, the watermark keeps its time and lists every handled item, so that the read that resumes from the same cursor reads none of them as new. An incomplete or unreadable read leaves its entry unchanged, so the next run judges an incomplete read's items again. The file is written through a temporary file and a rename.
 
+### Gmail credential
+
+`auth gmail` stores one macOS keychain item per mailbox: service `memex-ingest.gmail`, the lowercase address as the account, and a JSON secret `{ "client_id", "client_secret", "refresh_token" }`, so that a run needs only the address to mint access tokens.
+
 ### Lock
 
 A run creates `ingest/state.lock` before it reads the state and removes it when it ends. The lock records the run's `pid`, `host`, and `started-at`. A second run refuses to start while the lock exists, unless its holder is on the same host and not running, in which case the run replaces it and reports the holder. A run that replaces a stale lock holds `ingest/state.lock.reclaim` while it does, so that only one run replaces it; a reclaim lock left by a run that crashed refuses later runs until it is removed.
@@ -173,7 +177,7 @@ Each command works on the store that contains the working directory, which memex
 
 - `run --feed <path|-> [--source <id>] [--json] [--dry-run] [--item <id>]`: Runs the loop over the sources that a feed names, or over the one that `--source` names, leaving the others' state unchanged, and reports per source, with each record written, each proposal, each rejected action, each restored group, each judgment failure, and each commit. `--dry-run` judges and reports the writes, leaving the store and the state unchanged, and `--item` with it explains the judgment of one item; `--item` is not implemented yet. A source that cannot be read makes the run exit 1 after the other sources run, and a store outside a git work tree, a state file with uncommitted changes, a failed commit, or an error of the model's API makes it exit 1.
 - `state show [--json]`: Prints each source's cursor, watermark, and read time, without taking the lock.
-- `auth <source>`: Stores the credentials of a source.
+- `auth gmail <account> [--client <path>]`: Runs Google's OAuth flow for installed apps (a loopback redirect on `127.0.0.1`, PKCE, the `gmail.readonly` scope, and offline access with forced consent) and stores the credential in the macOS keychain, as [Gmail credential](#gmail-credential) states. `--client` reads the client JSON that Google Cloud console downloads for a desktop client; without it, the command reuses the stored client. It stores nothing unless Google grants access to `<account>`. A `--client` path that does not exist, or a missing client, makes it exit 2; an invalid client file, a failed or refused consent, or a keychain that cannot be reached makes it exit 1.
 
 ## Decisions
 
@@ -245,8 +249,10 @@ Each command works on the store that contains the working directory, which memex
 | The judge sends server-side refusal fallbacks                                                                                              | A refusal is retried on a fallback model within the same call rather than costing the group a run                                                                      |
 | The judge's effort is fixed at `medium`, not a config key                                                                                  | No store yet needs another level                                                                                                                                       |
 | The judge's credential comes from the SDK's default resolution                                                                             | An `ant auth login` profile serves an interactive machine and `ANTHROPIC_API_KEY` a scheduled one, without a credential store of the package's own                     |
+| A Gmail credential is one keychain item holding the OAuth client and the refresh token                                                     | A run then needs only the address that the config names, and the client secret stays out of the store's repository                                                     |
+| `auth gmail` uses a loopback redirect with PKCE, not a pasted code                                                                         | Google retired the out-of-band flow, and PKCE binds the code to the process that asked for it                                                                          |
+| `auth gmail` stores nothing unless the granted mailbox is the named account                                                                | A consent given with the browser's default account would otherwise store another mailbox's credential under the address                                                |
 
 ## Open questions
 
-1. **Credentials.** Where does `auth` store a source's credentials, given that `secret-tools` does not have a library export?
-2. **Judgment provenance.** Should an evidence record state the model and the version of the instructions that judged it, so that a later run can judge older items again?
+1. **Judgment provenance.** Should an evidence record state the model and the version of the instructions that judged it, so that a later run can judge older items again?
