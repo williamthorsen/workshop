@@ -22,14 +22,14 @@ copy of the store and reports them, leaving the store and its state unchanged an
 judge. The feed is JSON Lines, from a file or from stdin with --feed -; the package's docs/design.md states its format
 and the config.
 
-Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran out,
-or unreadable), the items read, the new ones, those excluded, those already recorded, those judged, the records written,
-the proposals, the rejected actions, and its error, separated by tabs. Stderr names each record written, each proposal,
-each rejected action with memex's findings, each restored group with its findings, each judgment failure, and each
-commit, then states the judge calls and whether the state was written. --json prints the report alone: {"sources":
-[...], "judgeCalls", "budgetExhausted", "stateWritten", "writes": [...], "proposals": [...], "rejections": [...],
-"commits": [...], "restorations": [...], "judgeFailures": [...], "contextOmitted", "dryRun"}, and "lockReclaimed" when
-the run replaced a stale lock.
+Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran out or
+a group could not be judged, or unreadable), the items read, the new ones, those excluded, those already recorded, those
+judged, the records written, the proposals, the rejected actions, and its error, separated by tabs. Stderr names each
+record written, each proposal, each rejected action with memex's findings, each restored group with its findings, each
+judgment failure, and each commit, then states the judge calls and whether the state was written. --json prints the
+report alone: {"sources": [...], "judgeCalls", "budgetExhausted", "stateWritten", "writes": [...], "proposals": [...],
+"rejections": [...], "commits": [...], "restorations": [...], "judgeFailures": [...], "contextOmitted", "dryRun"}, and
+"lockReclaimed" when the run replaced a stale lock.
 
 A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A store outside a git
 work tree or an ingest/state.json with uncommitted changes makes the run exit 1 before it judges anything, and a failed
