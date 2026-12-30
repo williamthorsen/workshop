@@ -7,7 +7,7 @@ import { createFakeGmail, FAKE_ACCESS_TOKEN, type FakeGmail } from '../test-util
 const START: Watermark = { time: '2026-12-01T00:00:00Z', items: [] };
 
 describe(createGmailSource, () => {
-  it('lists the messages since the start watermark without a cursor, and records the history id as the cursor', async () => {
+  it('lists the messages since the start watermark without a cursor, and records the history id as its cursor', async () => {
     const gmail = createFakeGmail({ pageSize: 2 });
     gmail.addMessage({
       id: 'm1',

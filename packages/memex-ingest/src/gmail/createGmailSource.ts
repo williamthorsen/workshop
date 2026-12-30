@@ -59,7 +59,7 @@ async function collectNewIds(client: GmailClient, cursor: string | null, start: 
   return collectIds((pageToken) => client.listMessages(`after:${after}`, pageToken));
 }
 
-/** Fetches one message and maps it to an item, or returns `undefined` for one deleted since it was listed or skipped. */
+/** Fetches one message and maps it to an item, or returns `undefined` for one that is deleted or skipped. */
 async function fetchItem(
   client: GmailClient,
   sourceId: string,

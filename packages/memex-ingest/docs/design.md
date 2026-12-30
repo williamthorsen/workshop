@@ -27,7 +27,7 @@ memex-ingest turns new items from an external source into records of a [memex](.
 ### Loop
 
 1. **Source:** Read the items that are new since the source's cursor.
-2. **Prefilter:** Drop the items of excluded senders, which are never sent to the model.
+2. **Prefilter:** Drop the items of excluded senders and labels, which are never sent to the model.
 3. **Context:** Gather the records that the config adds for each group, up to its stated bound.
 4. **Judge:** Make one model call per group, within the run's budget of calls, and receive its actions.
 5. **Validate and write:** Check each action against the writable kinds and the records that the context supplied, set the record's provenance from the items, and write it through memex.
@@ -36,7 +36,7 @@ memex-ingest turns new items from an external source into records of a [memex](.
 
 ### Files in the store
 
-- `ingest/config.yaml`: The sources, the writable kinds, the context bound, the budget, the excluded senders, the age below which a run that finds nothing new leaves a read time unwritten, and the command that runs after each commit. [Config](#config) states the keys implemented so far.
+- `ingest/config.yaml`: The sources, the writable kinds, the context bound, the budget, the excluded senders and labels, the age below which a run that finds nothing new leaves a read time unwritten, and the command that runs after each commit. [Config](#config) states the keys implemented so far.
 - `ingest/state.json`: Per source, a cursor, a watermark, and a read time, as [State](#state) states.
 - `ingest/state.lock`: Present while a run holds the state, as [Lock](#lock) states.
 
