@@ -6,6 +6,7 @@ export interface RawIngestConfig {
   readonly 'exclude-labels'?: readonly string[];
   readonly 'exclude-senders'?: readonly string[];
   readonly 'read-time-max-age'?: string;
+  readonly 'after-commit'?: readonly string[];
   readonly kinds?: readonly RawWritableKind[];
   readonly evidence?: { readonly 'record-type'?: string; readonly kind: string };
   readonly context?: {
@@ -55,6 +56,7 @@ export const CONFIG_SCHEMA = {
     'exclude-labels': { type: 'array', items: { type: 'string', minLength: 1 } },
     'exclude-senders': { type: 'array', items: { type: 'string', minLength: 1 } },
     'read-time-max-age': { type: 'string', pattern: '^[1-9][0-9]*[mhd]$' },
+    'after-commit': { type: 'array', minItems: 1, items: NAME },
     kinds: {
       type: 'array',
       items: {
