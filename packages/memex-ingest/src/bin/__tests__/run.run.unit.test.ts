@@ -104,6 +104,16 @@ describe('memex-ingest run', () => {
     expect(fs.existsSync(path.join(tree.dir, 'ingest/state.json'))).toBe(false);
   });
 
+  it('if the feed file exists but cannot be read, exits 1', async () => {
+    using tree = createStore({ files: { 'items.jsonl': FEED } });
+    const denied = Object.assign(new Error('permission denied'), { code: 'EACCES' });
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl'], { readFile: () => Promise.reject(denied) });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/^memex-ingest run: items\.jsonl: cannot be read: .*permission denied/);
+  });
+
   it('without a judge, exits 2 before reading the feed, and writes neither the state nor the lock', async () => {
     using tree = createStore();
     const effects = createRunEffects(tree.dir, { readStdin: () => Promise.reject(new Error('stdin was read')) });
