@@ -46,7 +46,7 @@ Read `store.yaml`, a sample of the store's records, and what the request says th
 - **`exclude-senders` and `exclude-labels`:** Senders and labels whose items never reach the model, such as newsletters and promotion categories. The prefilter is the privacy control, so err toward excluding.
 - **`start`**, and `context`, `after-commit`, and `judge.model` when the defaults do not fit.
 
-A config that lists `kinds` needs `store.yaml` to declare them and the evidence kind. When it does not, propose the `store.yaml` change too, and check it with `memex store check`.
+A config that lists `kinds` needs `store.yaml` to declare them and the evidence kind. When it does not, propose the `store.yaml` change too. A type that declares `kinds` makes a record of any other kind an error, per the [`store.yaml` reference](https://github.com/williamthorsen/workshop/blob/main/packages/memex/docs/design.md#storeyaml), so the change also declares every kind that the type's existing records use. Check the change with `memex store check` in a copy of the store outside it, and propose it only once the check reports no error.
 
 Show the config and any `store.yaml` change, and ask before writing either: The store is committed, and often pushed. Write them only on approval, and leave the commit to the developer.
 
