@@ -57,6 +57,28 @@ describe(readMessageText, () => {
     expect(text).not.toContain('SECRET');
   });
 
+  it('does not name an inline image that the HTML references as an attachment', async () => {
+    const related = [
+      '--r1',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<p>See the report.</p><img src="cid:logo">',
+      '--r1',
+      'Content-Type: image/png; name="image001.png"',
+      'Content-ID: <logo>',
+      'Content-Disposition: inline; filename="image001.png"',
+      '',
+      'PNG',
+      '--r1--',
+    ].join('\r\n');
+    const raw = buildMultipart([
+      ['multipart/related; boundary="r1"', related, ''],
+      ['application/pdf', 'PDF', 'attachment; filename="report.pdf"'],
+    ]);
+
+    await expect(readMessageText(raw)).resolves.toMatchObject({ text: 'See the report.\n\nAttachments: report.pdf' });
+  });
+
   it('returns only the attachment line for a message without text, and an address alone as the sender', async () => {
     const raw = buildMultipart([['application/pdf', 'BYTES', 'attachment; filename="scan.pdf"']], 'scan@example.com');
 

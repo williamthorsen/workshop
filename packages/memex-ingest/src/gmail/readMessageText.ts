@@ -12,13 +12,15 @@ export interface MessageText {
 /**
  * Parses an RFC 822 message and returns its sender and its text: the plain text, or the HTML converted to text when
  * the message has no plain text, without quoted history or a signature, followed by a line that names the message's
- * attachments without their content.
+ * attachments without their content. An inline part that the HTML references, such as a logo, is not an attachment.
  */
 export async function readMessageText(raw: Uint8Array): Promise<MessageText> {
   const email = await PostalMime.parse(raw);
   const body = email.text ?? (email.html === undefined ? '' : convert(email.html, HTML_OPTIONS));
   const visible = new EmailReplyParser().parseReply(body).trim();
-  const names = email.attachments.map((attachment) => attachment.filename ?? attachment.mimeType);
+  const names = email.attachments
+    .filter((attachment) => attachment.related !== true)
+    .map((attachment) => attachment.filename ?? attachment.mimeType);
   const attachments = names.length === 0 ? '' : `Attachments: ${names.join(', ')}`;
   return { from: formatAddress(email.from), text: [visible, attachments].filter(Boolean).join('\n\n') };
 }
