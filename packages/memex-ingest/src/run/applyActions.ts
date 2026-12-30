@@ -58,15 +58,16 @@ export async function applyActions(input: ApplyActionsInput): Promise<ApplyActio
       continue;
     }
 
-    const reject = (reason: string, findings?: readonly Finding[]): void => {
+    const written = action;
+    function reject(reason: string, findings?: readonly Finding[]): void {
       rejections.push({
-        action: action.action,
+        action: written.action,
         ...where,
-        items: action.items,
+        items: written.items,
         reason,
         ...(findings !== undefined && { findings: findings.map(describeFinding) }),
       });
-    };
+    }
 
     const fields = action.fields ?? {};
     const referenced = collectEvidenceItems(fields);
@@ -321,7 +322,7 @@ async function writeAction(
     return store.create({ fields: { ...given, 'created-at': formatTimestamp(now), sources: [...sources] }, ...body });
   }
   const existing = stores.get(action.id)?.fields['sources'];
-  const kept = Array.isArray(existing) ? existing : [];
+  const kept: readonly unknown[] = Array.isArray(existing) ? existing : [];
   const added = sources.filter((source) => !kept.includes(source));
   return store.update(action.id, { fields: { ...given, sources: [...kept, ...added] }, ...body });
 }

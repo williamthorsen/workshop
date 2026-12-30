@@ -1,4 +1,4 @@
-import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
+import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { stringify } from 'yaml';
 
 /** The `store.yaml` of a test store: people, payment and request tasks, email documents, and events. */
@@ -32,8 +32,11 @@ export const WRITING_CONFIG = stringify({
   context: { linked: [{ 'record-type': 'task', fields: { status: 'open' } }] },
 });
 
-/** Creates a temporary store with the test manifest, the given config, and any further files. */
-export function createIngestStore(config = WRITING_CONFIG, files: Record<string, string> = {}) {
+/** Creates a temporary store with the test manifest, the config (by default `WRITING_CONFIG`), and further files. */
+export function createIngestStore(
+  options: { readonly config?: string; readonly files?: Record<string, string> } = {},
+): TempTree {
+  const { config = WRITING_CONFIG, files = {} } = options;
   return createTempTree({ 'store.yaml': MANIFEST, 'ingest/config.yaml': config, ...files });
 }
 

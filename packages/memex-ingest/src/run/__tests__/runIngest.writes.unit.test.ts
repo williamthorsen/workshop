@@ -32,7 +32,7 @@ const PAYMENT = { 'record-type': 'task', kind: 'payment', title: 'Pay the invoic
 
 describe('runIngest writes', () => {
   it('updates the task that an earlier run created when a follow-up arrives in the same group', async () => {
-    using tree = createIngestStore(undefined, ANN_FILE);
+    using tree = createIngestStore({ files: ANN_FILE });
     await run(tree.dir, [buildFeedItem({ id: 'm1' })], createPaymentJudge());
 
     const judge = createJudge(({ context }) => {
@@ -51,11 +51,11 @@ describe('runIngest writes', () => {
     const stores = await openStores([tree.dir]);
     const tasks = stores.list({ recordType: 'task' });
     expect(tasks.map((task) => task.fields['status'])).toStrictEqual(['done']);
-    expect(await stores.validate()).toStrictEqual([]);
+    await expect(stores.validate()).resolves.toStrictEqual([]);
   });
 
   it("reaches an open task through the sender's entity when a follow-up arrives in another group", async () => {
-    using tree = createIngestStore(undefined, ANN_FILE);
+    using tree = createIngestStore({ files: ANN_FILE });
     await run(
       tree.dir,
       [buildFeedItem({ id: 'm1' })],
@@ -80,7 +80,7 @@ describe('runIngest writes', () => {
   });
 
   it('proposes an entity for a sender whom no entity matches, and writes none', async () => {
-    using tree = createIngestStore(undefined, ANN_FILE);
+    using tree = createIngestStore({ files: ANN_FILE });
 
     const report = await run(
       tree.dir,
@@ -109,7 +109,7 @@ describe('runIngest writes', () => {
   });
 
   it('writes nothing on a second run over the same items, also when the state was removed', async () => {
-    using tree = createIngestStore(undefined, ANN_FILE);
+    using tree = createIngestStore({ files: ANN_FILE });
     const items = [buildFeedItem({ id: 'm1' }), buildFeedItem({ id: 'm2', group: 't2' })];
     const first = await run(tree.dir, items, createPaymentJudge());
     expect(first.writes.filter((write) => !write.evidence)).toHaveLength(2);
@@ -127,8 +127,8 @@ describe('runIngest writes', () => {
   });
 
   it('reports the writes of a dry run, and leaves the store and its state unchanged', async () => {
-    using dry = createIngestStore(undefined, ANN_FILE);
-    using real = createIngestStore(undefined, ANN_FILE);
+    using dry = createIngestStore({ files: ANN_FILE });
+    using real = createIngestStore({ files: ANN_FILE });
     const items = [buildFeedItem({ id: 'm1' })];
 
     const report = await run(dry.dir, items, createPaymentJudge(), true);
@@ -147,7 +147,7 @@ describe('runIngest writes', () => {
   });
 
   it('reports the proposals and rejects the other actions of a run without writable kinds', async () => {
-    using tree = createIngestStore('start: 2026-12-01T00:00:00Z\nbudget: 5\n');
+    using tree = createIngestStore({ config: 'start: 2026-12-01T00:00:00Z\nbudget: 5\n' });
 
     const report = await run(
       tree.dir,

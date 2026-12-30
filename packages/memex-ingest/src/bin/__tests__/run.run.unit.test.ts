@@ -132,8 +132,8 @@ describe('memex-ingest run', () => {
   });
 
   it("names each record written, each proposal, and each rejected action with memex's findings", async () => {
-    using tree = createIngestStore(undefined, {
-      'items.jsonl': renderFeed([buildFeedItem({ sender: 'bo@example.com' })]),
+    using tree = createIngestStore({
+      files: { 'items.jsonl': renderFeed([buildFeedItem({ sender: 'bo@example.com' })]) },
     });
 
     const result = await runFeed(tree, ['--feed', 'items.jsonl'], { judge: createWritingJudge() });
@@ -149,12 +149,12 @@ describe('memex-ingest run', () => {
       'memex-ingest run: proposed for mail/t1: no entity has the contact bo@example.com',
       'memex-ingest run: rejected create for mail/t1: memex refused the record',
     ]);
-    expect(lines[4]).toMatch(/^memex-ingest run:   status: /);
+    expect(lines[4]).toMatch(/^memex-ingest run: {3}status: /);
     expect(lines.at(-2)).toBe('memex-ingest run: 1 judge call; wrote ingest/state.json');
   });
 
   it('under --dry-run, reports the writes and leaves the store and its state unchanged', async () => {
-    using tree = createIngestStore(undefined, { 'items.jsonl': renderFeed([buildFeedItem()]) });
+    using tree = createIngestStore({ files: { 'items.jsonl': renderFeed([buildFeedItem()]) } });
 
     const result = await runFeed(tree, ['--feed', 'items.jsonl', '--dry-run', '--json'], {
       judge: createWritingJudge(),
@@ -186,20 +186,6 @@ describe('memex-ingest run', () => {
 
 // region | Helpers
 
-/** Returns a judge that creates a payment task resting on each group's first item, and one that memex refuses. */
-function createWritingJudge(): Judge {
-  const payment = { 'record-type': 'task', kind: 'payment', title: 'Pay the invoice', status: 'open' };
-  return {
-    judge: ({ group }) => {
-      const items = [group.items[0]?.id ?? ''];
-      return Promise.resolve([
-        { action: 'create', items, fields: payment },
-        { action: 'create', items, fields: { ...payment, title: 'Late', status: 'late' } },
-      ]);
-    },
-  };
-}
-
 /** Returns a judge that records each group as `source/id` and returns no actions. */
 function createRecordingJudge(): Judge & { groups: string[] } {
   const groups: string[] = [];
@@ -223,6 +209,20 @@ function createStore(
     ...(sources !== undefined && { 'ingest/state.json': `${JSON.stringify({ version: 1, sources })}\n` }),
     ...files,
   });
+}
+
+/** Returns a judge that creates a payment task resting on each group's first item, and one that memex refuses. */
+function createWritingJudge(): Judge {
+  const payment = { 'record-type': 'task', kind: 'payment', title: 'Pay the invoice', status: 'open' };
+  return {
+    judge: ({ group }) => {
+      const items = [group.items[0]?.id ?? ''];
+      return Promise.resolve([
+        { action: 'create', items, fields: payment },
+        { action: 'create', items, fields: { ...payment, title: 'Late', status: 'late' } },
+      ]);
+    },
+  };
 }
 
 /** Reads and parses the state file of a temporary store. */

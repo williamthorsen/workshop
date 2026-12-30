@@ -193,6 +193,31 @@ async function readSource(source: Source, entry: SourceState | undefined, start:
   }
 }
 
+/**
+ * Reads a source from its watermark and sorts the items that the watermark does not cover into the excluded ones and
+ * those that already have an evidence record.
+ */
+async function readSourceRun(
+  source: Source,
+  previous: SourceState | undefined,
+  config: IngestConfig,
+  stores: StoreSet | undefined,
+): Promise<SourceRun> {
+  const start: Watermark = previous?.watermark ?? {
+    time: config.sources[source.id]?.start ?? config.start,
+    items: [],
+  };
+  const read = await readSource(source, previous, start);
+  const returned = read.status === 'unreadable' ? [] : read.items;
+  const fresh = returned.filter((item) => (read.exact === true ? !isListed(start, item) : !isCovered(start, item)));
+  const excluded = fresh.filter(
+    (item) =>
+      isExcludedSender(item.sender, config.excludeSenders) || isExcludedLabel(item.labels, config.excludeLabels),
+  );
+  const recorded = fresh.filter((item) => !excluded.includes(item) && hasEvidence(stores, item));
+  return { source, previous, start, read, fresh, excluded, recorded };
+}
+
 /** Reports a group's proposals, and rejects its other actions, for a run that does not list writable kinds. */
 function reportWithoutWrites(
   group: Group,
@@ -255,22 +280,7 @@ async function runOver(
       : resolveWritableKinds(config, requireStore(stores), path.join(options.storeDir, CONFIG_PATH));
 
   const runs: SourceRun[] = [];
-  for (const source of options.sources) {
-    const previous = state[source.id];
-    const start: Watermark = previous?.watermark ?? {
-      time: config.sources[source.id]?.start ?? config.start,
-      items: [],
-    };
-    const read = await readSource(source, previous, start);
-    const returned = read.status === 'unreadable' ? [] : read.items;
-    const fresh = returned.filter((item) => (read.exact === true ? !isListed(start, item) : !isCovered(start, item)));
-    const excluded = fresh.filter(
-      (item) =>
-        isExcludedSender(item.sender, config.excludeSenders) || isExcludedLabel(item.labels, config.excludeLabels),
-    );
-    const recorded = fresh.filter((item) => !excluded.includes(item) && hasEvidence(stores, item));
-    runs.push({ source, previous, start, read, fresh, excluded, recorded });
-  }
+  for (const source of options.sources) runs.push(await readSourceRun(source, state[source.id], config, stores));
 
   const handledItems = new Set(runs.flatMap((run) => [...run.excluded, ...run.recorded]));
   const groups = groupItems(runs.flatMap((run) => run.fresh.filter((item) => !handledItems.has(item))));

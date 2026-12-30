@@ -40,7 +40,9 @@ function prefixLines(lines: readonly string[]): string {
  * proposals, and rejected actions, and its error, separated by tabs.
  */
 function renderLine(source: SourceReport, report: IngestReport): string {
-  const own = (outcome: { readonly source: string }) => outcome.source === source.id;
+  function own(outcome: { readonly source: string }): boolean {
+    return outcome.source === source.id;
+  }
   return [
     source.id,
     source.status,
@@ -71,7 +73,8 @@ function renderOutcomes(report: IngestReport): string[] {
   }
   for (const rejection of report.rejections) {
     lines.push(`rejected ${rejection.action} for ${rejection.source}/${rejection.group}: ${rejection.reason}`);
-    for (const finding of rejection.findings ?? []) lines.push(`  ${finding}`);
+    const findings = rejection.findings ?? [];
+    for (const finding of findings) lines.push(`  ${finding}`);
   }
   return lines;
 }

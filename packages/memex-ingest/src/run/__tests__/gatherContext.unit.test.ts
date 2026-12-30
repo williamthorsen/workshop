@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { ContextConfig } from '../../config/readIngestConfig.ts';
 import type { Group } from '../../model/types.ts';
-import { createIngestStore, renderRecordFile } from '../../test-utils/createIngestStore.ts';
 import { buildItem } from '../../test-utils/buildItem.ts';
+import { createIngestStore, renderRecordFile } from '../../test-utils/createIngestStore.ts';
 import { gatherContext } from '../gatherContext.ts';
 
 const IDS = {
@@ -92,7 +92,7 @@ const CONFIG: ContextConfig = {
 
 describe(gatherContext, () => {
   it("gathers the group's evidence, the records that cite it, the sender's entity, and its linked records", async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
     const stores = await openStores([tree.dir]);
 
     const context = gatherContext(stores, buildGroup('Ann <ANN@example.com>'), CONFIG);
@@ -109,7 +109,7 @@ describe(gatherContext, () => {
   });
 
   it('lists a record once, at its first tier', async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
     const stores = await openStores([tree.dir]);
 
     const context = gatherContext(stores, buildGroup('ann@example.com'), {
@@ -121,7 +121,7 @@ describe(gatherContext, () => {
   });
 
   it('cuts the context at the bound, keeping the higher tiers, and counts what it left out', async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
     const stores = await openStores([tree.dir]);
 
     const context = gatherContext(stores, buildGroup('ann@example.com'), { ...CONFIG, maxRecords: 4 });
@@ -131,7 +131,7 @@ describe(gatherContext, () => {
   });
 
   it('reports a sender that no entity matches, and adds no entity for it', async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
     const stores = await openStores([tree.dir]);
 
     const context = gatherContext(stores, buildGroup('Bo <bo@example.com>', 't2'), CONFIG);

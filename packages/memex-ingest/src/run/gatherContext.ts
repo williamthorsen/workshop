@@ -40,7 +40,7 @@ export function gatherContext(stores: StoreSet, group: Group, config: ContextCon
   for (const record of [...evidence, ...citing, ...entities, ...linked]) {
     if (!unique.has(record.id)) unique.set(record.id, record);
   }
-  const all = [...unique.values()];
+  const all = unique.values().toArray();
   return {
     records: all.slice(0, config.maxRecords),
     senders: senders.map((sender) => ({
@@ -63,7 +63,7 @@ function matchesRule(record: MemexRecord, rule: LinkedRecords): boolean {
 /** Returns the time of a record's `created-at`, or 0 when it does not parse. */
 function readCreatedAt(record: MemexRecord): number {
   const value = record.fields['created-at'];
-  const time = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+  const time = typeof value === 'string' ? Date.parse(value) : NaN;
   return Number.isNaN(time) ? 0 : time;
 }
 

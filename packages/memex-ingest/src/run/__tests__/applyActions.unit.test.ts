@@ -44,7 +44,7 @@ const PAYMENT = { 'record-type': 'task', kind: 'payment', title: 'Pay the invoic
 
 describe(applyActions, () => {
   it('creates a record that cites the evidence record of each of its items, and writes valid records', async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
 
     const result = await apply(tree.dir, [{ action: 'create', items: ['m1', 'm2'], fields: PAYMENT }]);
 
@@ -73,11 +73,11 @@ describe(applyActions, () => {
     });
     expect(first?.body).toBe('');
     expect(second?.fields['date']).toBe('2026-11-30');
-    expect(await result.stores.validate()).toStrictEqual([]);
+    await expect(result.stores.validate()).resolves.toStrictEqual([]);
   });
 
   it('closes a task through an update whose closed-by cites the evidence record of the item', async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
 
     const result = await apply(tree.dir, [
       {
@@ -96,11 +96,11 @@ describe(applyActions, () => {
       sources: [evidence],
     });
     expect(result.writes.map((write) => write.action)).toStrictEqual(['create', 'update']);
-    expect(await result.stores.validate()).toStrictEqual([]);
+    await expect(result.stores.validate()).resolves.toStrictEqual([]);
   });
 
   it('reuses an evidence record across actions, and appends to the sources of an updated record', async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
 
     const result = await apply(tree.dir, [
       { action: 'create', items: ['m1'], fields: PAYMENT },
@@ -114,7 +114,7 @@ describe(applyActions, () => {
   });
 
   it('reports a proposal without writing anything', async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
 
     const result = await apply(tree.dir, [
       { action: 'propose', items: ['m1'], summary: 'Add Bo', fields: { 'record-type': 'entity' } },
@@ -172,7 +172,7 @@ describe(applyActions, () => {
       'memex refused',
     ],
   ])('rejects %s and writes nothing', async (_label, action, reason) => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
 
     const result = await apply(tree.dir, [action]);
 
@@ -184,16 +184,18 @@ describe(applyActions, () => {
 
   it('rejects an update of a kind that allows only create', async () => {
     const request = '01JH0000000000000000000004';
-    using tree = createIngestStore(undefined, {
-      ...FILES,
-      'records/task/ask--01JH0000000000000000000004.md': renderRecordFile({
-        id: request,
-        'record-type': 'task',
-        kind: 'request',
-        title: 'Ask',
-        'created-at': '2026-12-01',
-        status: 'open',
-      }),
+    using tree = createIngestStore({
+      files: {
+        ...FILES,
+        'records/task/ask--01JH0000000000000000000004.md': renderRecordFile({
+          id: request,
+          'record-type': 'task',
+          kind: 'request',
+          title: 'Ask',
+          'created-at': '2026-12-01',
+          status: 'open',
+        }),
+      },
     });
 
     const result = await apply(
@@ -208,7 +210,7 @@ describe(applyActions, () => {
   });
 
   it("names memex's findings in the rejection", async () => {
-    using tree = createIngestStore(undefined, FILES);
+    using tree = createIngestStore({ files: FILES });
 
     const result = await apply(tree.dir, [{ action: 'create', items: ['m1'], fields: { ...PAYMENT, status: 'late' } }]);
 

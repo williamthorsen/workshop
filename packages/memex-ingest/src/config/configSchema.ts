@@ -67,8 +67,10 @@ export const CONFIG_SCHEMA = {
           actions: { type: 'array', minItems: 1, uniqueItems: true, items: { enum: ['create', 'update'] } },
           guidance: { type: 'string' },
         },
-        if: { properties: { 'record-type': { const: 'entity' } } },
-        then: { properties: { actions: { not: { type: 'array', contains: { const: 'create' } } } } },
+        anyOf: [
+          { properties: { 'record-type': { not: { const: 'entity' } } } },
+          { properties: { actions: { not: { type: 'array', contains: { const: 'create' } } } } },
+        ],
       },
     },
     evidence: {

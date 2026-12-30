@@ -57,8 +57,11 @@ describe(resolveWritableKinds, () => {
 // region | Helpers
 
 /** Parses a config with the given kinds and evidence. */
-function buildConfig(kinds: readonly unknown[], evidence: unknown = { kind: 'email' }) {
-  return parseIngestConfig(stringify({ start: '2026-12-01T00:00:00Z', budget: 1, kinds, evidence }), FILE);
+function buildConfig(kinds: readonly unknown[], evidence?: unknown) {
+  return parseIngestConfig(
+    stringify({ start: '2026-12-01T00:00:00Z', budget: 1, kinds, evidence: evidence ?? { kind: 'email' } }),
+    FILE,
+  );
 }
 
 /** Opens the store at `dir` and returns it. */
