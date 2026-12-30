@@ -12,8 +12,9 @@ import { createGitCommitter } from '../commit/createGitCommitter.ts';
 import { IngestCommitError } from '../commit/IngestCommitError.ts';
 import { CONFIG_PATH, type IngestConfig, readIngestConfig } from '../config/readIngestConfig.ts';
 import { resolveWritableKinds } from '../config/resolveWritableKinds.ts';
+import { JudgeOutputError } from '../judge/JudgeOutputError.ts';
 import { acquireStateLock, isProcessRunning, type LockEffects, type LockHolder } from '../lock/acquireStateLock.ts';
-import type { Action, Group, Judge, Source, SourceState } from '../model/types.ts';
+import type { Action, Group, Judge, JudgeRequest, Source, SourceState } from '../model/types.ts';
 import { readIngestState, readIngestStateText, STATE_PATH } from '../state/readIngestState.ts';
 import { restoreIngestStateText, serializeIngestState, writeIngestState } from '../state/writeIngestState.ts';
 import { advanceSources, collectEntries } from './advanceSources.ts';
@@ -21,7 +22,14 @@ import { applyGroup } from './applyGroup.ts';
 import { describeAfterCommitFailure } from './describeAfterCommitFailure.ts';
 import { gatherContext } from './gatherContext.ts';
 import { groupItems } from './groupItems.ts';
-import type { CommitOutcome, ProposalOutcome, RejectionOutcome, RestorationOutcome, WriteOutcome } from './outcomes.ts';
+import type {
+  CommitOutcome,
+  JudgmentFailureOutcome,
+  ProposalOutcome,
+  RejectionOutcome,
+  RestorationOutcome,
+  WriteOutcome,
+} from './outcomes.ts';
 import { readAddress } from './readAddress.ts';
 import { readSourceRun, type SourceRun } from './readSourceRun.ts';
 
@@ -79,6 +87,8 @@ export interface IngestReport {
   readonly commits: readonly CommitOutcome[];
   /** The groups whose files failed validation and were returned to their state before the group. */
   readonly restorations: readonly RestorationOutcome[];
+  /** The groups whose judgment returned output that is not a valid list of actions, left unhandled. */
+  readonly judgeFailures: readonly JudgmentFailureOutcome[];
   /** The records, summed over the groups, that the context's bound left out. */
   readonly contextOmitted: number;
   /** Whether the run wrote its records into a copy of the store and left the store and its state unchanged. */
@@ -88,13 +98,14 @@ export interface IngestReport {
 /**
  * Runs the ingestion loop over the store at `storeDir`: Under the state's lock, it reads each source, keeps the items
  * that the source's watermark does not cover, drops the items of excluded senders and labels and those that already
- * have an evidence record, passes each group's new items and context to the judge in one call until the config's
- * budget is spent, applies the judge's actions through memex, commits each group that wrote records with the state
- * as advanced through it, runs the config's `after-commit` command after each commit, and reports per source. It
- * refuses a store outside a git work tree or a state file with uncommitted changes, rejects an update to a record file
- * with uncommitted changes, and restores a group whose files fail validation. A run whose config does not list
- * writable kinds does not open the store and writes no records. A judge that throws, a commit that fails, or an
- * `after-commit` command that fails ends the run with its error, leaving the groups before it committed.
+ * have an evidence record, passes each group's new items and context to the judge in one call until the config's budget
+ * is spent, applies the judge's actions through memex, commits each group that wrote records with the state as advanced
+ * through it, runs the config's `after-commit` command after each commit, and reports per source. It refuses a store
+ * outside a git work tree or a state file with uncommitted changes, rejects an update to a record file with uncommitted
+ * changes, restores a group whose files fail validation, and reports a group whose judge throws a `JudgeOutputError`,
+ * leaving it unhandled. A run whose config does not list writable kinds does not open the store and writes no records.
+ * Any other error from the judge, a commit that fails, or an `after-commit` command that fails ends the run with its
+ * error, leaving the groups before it committed.
  */
 export async function runIngest(options: RunIngestOptions): Promise<IngestReport> {
   const effects: IngestEffects = {
@@ -143,10 +154,31 @@ function buildSourceReports(
   return reports;
 }
 
+/** Gathers a group's context, which is empty for a run that does not open the store. */
+function gatherGroupContext(stores: StoreSet | undefined, group: Group, config: IngestConfig) {
+  return stores === undefined ? { records: [], senders: [], omitted: 0 } : gatherContext(stores, group, config.context);
+}
+
 /** Reports whether a source's entry lacks a read time, or has one older than the config's age. */
 function isReadTimeStale(entry: SourceState | undefined, config: IngestConfig, now: Date): boolean {
   if (entry?.readAt === undefined || entry.readAt === null) return true;
   return now.getTime() - Date.parse(entry.readAt) > config.readTimeMaxAgeMs;
+}
+
+/** Calls the judge for one group, returning a judgment failure in place of its actions when its output is invalid. */
+async function judgeGroup(
+  judge: Judge,
+  group: Group,
+  context: JudgeRequest['context'],
+  kinds: JudgeRequest['kinds'],
+): Promise<{ readonly actions: readonly Action[] } | { readonly failure: JudgmentFailureOutcome }> {
+  try {
+    return { actions: await judge.judge({ group, context, kinds }) };
+  } catch (error) {
+    if (!(error instanceof JudgeOutputError)) throw error;
+    const items = group.items.map((item) => item.id);
+    return { failure: { source: group.source, group: group.id, items, reason: error.message } };
+  }
 }
 
 /** Proposes an entity for each sender of a group whose address no entity's contact matches. */
@@ -264,6 +296,7 @@ async function runOver(
   const rejections: RejectionOutcome[] = [];
   const commits: CommitOutcome[] = [];
   const restorations: RestorationOutcome[] = [];
+  const judgeFailures: JudgmentFailureOutcome[] = [];
   let contextOmitted = 0;
 
   /** Writes the state, commits it with the files, and on failure restores the files and the state and throws. */
@@ -295,11 +328,15 @@ async function runOver(
 
   for (const group of groups) {
     if (judgedGroups.size >= config.budget) break;
-    const context =
-      stores === undefined ? { records: [], senders: [], omitted: 0 } : gatherContext(stores, group, config.context);
-    const actions = await options.judge.judge({ group, context: context.records, kinds });
+    const context = gatherGroupContext(stores, group, config);
+    const judgment = await judgeGroup(options.judge, group, context.records, kinds);
     judgedGroups.add(group);
     contextOmitted += context.omitted;
+    if ('failure' in judgment) {
+      judgeFailures.push(judgment.failure);
+      continue;
+    }
+    const { actions } = judgment;
     if (stores === undefined || config.evidence === undefined) {
       reportWithoutWrites(group, actions, proposals, rejections);
       settledGroups.add(group);
@@ -361,6 +398,7 @@ async function runOver(
     rejections,
     commits,
     restorations,
+    judgeFailures,
     contextOmitted,
     dryRun,
   };
