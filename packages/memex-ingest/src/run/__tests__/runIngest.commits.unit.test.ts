@@ -4,12 +4,14 @@ import path from 'node:path';
 import { type Finding, openStores, type StoreSet } from '@williamthorsen/memex';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CommandOutcome } from '../../commit/CommandRunner.ts';
 import { IngestCommitError } from '../../commit/IngestCommitError.ts';
+import { createFakeCommandRunner, type FakeCommandRunner } from '../../commit/test-utils/createFakeCommandRunner.ts';
 import { createFakeCommitter, type FakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import { createFeedSources } from '../../feed/createFeedSources.ts';
 import type { Action, Judge, JudgeRequest } from '../../model/types.ts';
 import { STATE_PATH } from '../../state/readIngestState.ts';
-import { createIngestStore, renderRecordFile } from '../../test-utils/createIngestStore.ts';
+import { createIngestStore, renderRecordFile, WRITING_CONFIG } from '../../test-utils/createIngestStore.ts';
 import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
 import { runIngest } from '../runIngest.ts';
 
@@ -26,6 +28,7 @@ const ANN_FILE = {
   }),
 };
 const PAYMENT = { 'record-type': 'task', kind: 'payment', title: 'Pay the invoice', status: 'open' };
+const AFTER_COMMIT_CONFIG = `${WRITING_CONFIG}after-commit: [git, push, --quiet]\n`;
 const TWO_GROUPS = [
   buildFeedItem({ id: 'm1', group: 't1', time: '2026-12-02T09:00:00Z' }),
   buildFeedItem({ id: 'm2', group: 't2', time: '2026-12-02T10:00:00Z' }),
@@ -157,12 +160,89 @@ describe('runIngest commits', () => {
     const committer = createFakeCommitter({ changed: [ANN_PATH] });
     const judge = createJudge(() => [{ action: 'update', items: ['m1'], id: ANN, fields: { title: 'Ann Smith' } }]);
 
-    const report = await run(tree.dir, [buildFeedItem()], judge, committer, true);
+    const report = await run(tree.dir, [buildFeedItem()], judge, committer, { dryRun: true });
 
     expect(report.rejections.map((rejection) => rejection.reason)).toStrictEqual([
       `${ANN_PATH} has uncommitted changes`,
     ]);
     expect(committer.commits).toStrictEqual([]);
+  });
+
+  describe('after-commit', () => {
+    it('runs the command in the store after each commit, the commit of the state alone included', async () => {
+      using tree = createIngestStore({ config: AFTER_COMMIT_CONFIG });
+      const runner = createFakeCommandRunner();
+      const judge = createJudge(({ group }) =>
+        group.id === 't1'
+          ? [{ action: 'create', items: ['m1'], fields: PAYMENT }]
+          : [{ action: 'propose', items: ['m2'], summary: 'nothing to record' }],
+      );
+
+      const report = await run(tree.dir, TWO_GROUPS, judge, createFakeCommitter(), { runner });
+
+      expect(report.commits.map((commit) => commit.paths.at(-1))).toStrictEqual([STATE_PATH, STATE_PATH]);
+      expect(runner.calls).toStrictEqual([
+        { argv: ['git', 'push', '--quiet'], cwd: tree.dir },
+        { argv: ['git', 'push', '--quiet'], cwd: tree.dir },
+      ]);
+    });
+
+    it('does not run the command in a dry run', async () => {
+      using tree = createIngestStore({ config: AFTER_COMMIT_CONFIG });
+      const runner = createFakeCommandRunner();
+
+      await run(tree.dir, TWO_GROUPS, createPaymentJudge(), createFakeCommitter(), { dryRun: true, runner });
+
+      expect(runner.calls).toStrictEqual([]);
+    });
+
+    it('does not run any command when the config does not set one', async () => {
+      using tree = createIngestStore();
+      const runner = createFakeCommandRunner();
+
+      await run(tree.dir, TWO_GROUPS, createPaymentJudge(), createFakeCommitter(), { runner });
+
+      expect(runner.calls).toStrictEqual([]);
+    });
+
+    it('ends the run when the command fails, keeping the commit and leaving the next group unjudged', async () => {
+      using tree = createIngestStore({ config: AFTER_COMMIT_CONFIG });
+      const judge = createPaymentJudge();
+      const committed: string[] = [];
+      const committer = createFakeCommitter({
+        onCommit: () => {
+          committed.push(fs.readFileSync(tree.resolve(STATE_PATH), 'utf8'));
+        },
+      });
+      const runner = createFakeCommandRunner([
+        { status: 'exited', code: 1, stderr: 'To origin\n ! [rejected] main -> main (fetch first)\n\n' },
+      ]);
+
+      const failure = run(tree.dir, TWO_GROUPS, judge, committer, { runner });
+
+      await expect(failure).rejects.toThrow(IngestCommitError);
+      await expect(failure).rejects.toThrow(
+        'memex-ingest: 1 record from mail group t1: after-commit command git push --quiet exited with code 1 after ' +
+          'commit 0000001\n  To origin\n   ! [rejected] main -> main (fetch first)',
+      );
+      expect(judge.requests).toHaveLength(1);
+      expect(committer.commits).toHaveLength(1);
+      expect(listRecordFiles(tree.dir)).toHaveLength(2);
+      expect(fs.readFileSync(tree.resolve(STATE_PATH), 'utf8')).toBe(committed[0]);
+    });
+
+    it.each<[string, CommandOutcome, string]>([
+      ['a signal', { status: 'signaled', signal: 'SIGKILL', stderr: '' }, 'was killed by SIGKILL'],
+      ['a timeout', { status: 'timed-out', stderr: '' }, 'timed out after commit'],
+      ['a command that cannot start', { status: 'errored', error: 'spawn git ENOENT', stderr: '' }, 'failed: spawn'],
+    ])('ends the run on %s', async (_label, outcome, ending) => {
+      using tree = createIngestStore({ config: AFTER_COMMIT_CONFIG });
+      const runner = createFakeCommandRunner([outcome]);
+
+      await expect(run(tree.dir, TWO_GROUPS, createPaymentJudge(), createFakeCommitter(), { runner })).rejects.toThrow(
+        `git push --quiet ${ending}`,
+      );
+    });
   });
 });
 
@@ -224,14 +304,15 @@ function readState(storeDir: string): unknown {
   return JSON.parse(fs.readFileSync(path.join(storeDir, STATE_PATH), 'utf8'));
 }
 
-/** Runs the loop once over a feed of the given items with the given committer. */
+/** Runs the loop once over a feed of the given items with the given committer and command runner. */
 async function run(
   storeDir: string,
   items: readonly unknown[],
   judge: Judge,
   committer: FakeCommitter,
-  dryRun = false,
+  options: { readonly dryRun?: boolean; readonly runner?: FakeCommandRunner } = {},
 ) {
+  const { dryRun = false, runner = createFakeCommandRunner() } = options;
   return runIngest({
     storeDir,
     sources: createFeedSources(renderFeed(items)),
@@ -243,6 +324,7 @@ async function run(
       now: () => new Date('2026-12-02T12:00:00Z'),
       isProcessRunning: () => true,
       committer,
+      commandRunner: runner,
     },
   });
 }
