@@ -22,7 +22,9 @@ export type JsonSchema = Record<string, unknown>;
 /** The names of the shipped schemas. */
 export const CORE_SCHEMA_NAMES: readonly CoreSchemaName[] = ['common', 'store', ...CORE_RECORD_TYPES];
 
-const schemaCache = new Map<CoreSchemaName, JsonSchema>();
+const coreSchemaMap: ReadonlyMap<CoreSchemaName, JsonSchema> = new Map(
+  CORE_SCHEMA_NAMES.map((name) => [name, CORE_SCHEMAS[name]] as const),
+);
 
 /** Returns the `$id` of the shipped schema with the given name. */
 export function getCoreSchemaId(name: CoreSchemaName): string {
@@ -36,10 +38,5 @@ export function isCoreRecordType(recordType: string): recordType is CoreRecordTy
 
 /** Returns the shipped version-1 schemas, which the package embeds so that a bundler inlines them. */
 export function readCoreSchemas(): ReadonlyMap<CoreSchemaName, JsonSchema> {
-  if (schemaCache.size === 0) {
-    for (const name of CORE_SCHEMA_NAMES) {
-      schemaCache.set(name, CORE_SCHEMAS[name]);
-    }
-  }
-  return schemaCache;
+  return coreSchemaMap;
 }

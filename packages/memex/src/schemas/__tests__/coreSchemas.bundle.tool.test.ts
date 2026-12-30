@@ -92,6 +92,7 @@ describe('a single-file bundle of a memex consumer', () => {
 
 // region | Helpers
 
+/** Returns the nearest `package.json` at or above the given directory, if any. */
 function findPackageJsonAbove(directory: string): string | undefined {
   for (let current = directory; ; current = path.dirname(current)) {
     const candidate = path.join(current, 'package.json');
@@ -100,6 +101,7 @@ function findPackageJsonAbove(directory: string): string | undefined {
   }
 }
 
+/** Creates a tmpdir with the given prefix, resolved through symlinks, and registers it for removal after the test. */
 function makeTempDirectory(prefix: string): string {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   directories.push(directory);

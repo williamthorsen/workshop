@@ -15,6 +15,7 @@ export function readSchemaFiles(): ReadonlyMap<CoreSchemaName, JsonSchema> {
 
 // region | Helpers
 
+/** Parses the schema file at the given path, and throws unless it contains a JSON object. */
 function readSchemaFile(filePath: string): JsonSchema {
   const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
