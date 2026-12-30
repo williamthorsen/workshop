@@ -2,7 +2,7 @@
 
 # @williamthorsen/memex-ingest
 
-Turns new items from an external source, such as email, into records of a [memex](../memex) store: Code runs the loop, and a model judges each group of new items. The loop reads sources, keeps only the items that a source has not yielded before, drops excluded senders and labels, passes each group of new items and the related records to a judge within a budget of calls, and writes the judge's records through memex, each citing an evidence record of its items. Committing the records and the Claude judge are not implemented yet.
+Turns new items from an external source, such as email, into records of a [memex](../memex) store: Code runs the loop, and a model judges each group of new items. The loop reads sources, keeps only the items that a source has not yielded before, drops excluded senders and labels, passes each group of new items and the related records to a judge within a budget of calls, and writes the judge's records through memex, each citing an evidence record of its items. Each group's records are committed with the state in the store's git repository, as the [design](docs/design.md#commits) states. The Claude judge is not implemented yet.
 
 ```ts
 import { createFeedSources, runIngest } from '@williamthorsen/memex-ingest';
