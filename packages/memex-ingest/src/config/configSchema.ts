@@ -68,7 +68,7 @@ export const CONFIG_SCHEMA = {
           guidance: { type: 'string' },
         },
         if: { properties: { 'record-type': { const: 'entity' } } },
-        then: { properties: { actions: { not: { contains: { const: 'create' } } } } },
+        then: { properties: { actions: { not: { type: 'array', contains: { const: 'create' } } } } },
       },
     },
     evidence: {
@@ -92,7 +92,10 @@ export const CONFIG_SCHEMA = {
             properties: {
               'record-type': NAME,
               kind: NAME,
-              fields: { type: 'object', additionalProperties: { type: ['string', 'number', 'boolean'] } },
+              fields: {
+                type: 'object',
+                additionalProperties: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }] },
+              },
             },
           },
         },
