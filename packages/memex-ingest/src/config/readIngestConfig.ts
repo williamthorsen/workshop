@@ -11,6 +11,9 @@ import { parseDuration } from './parseDuration.ts';
 /** The path of the ingestion config, relative to the store's directory. */
 export const CONFIG_PATH = 'ingest/config.yaml';
 
+/** The model that judges a group when the config does not name one. */
+export const DEFAULT_JUDGE_MODEL = 'claude-opus-5-5';
+
 const DEFAULT_READ_TIME_MAX_AGE = '1d';
 const DEFAULT_MAX_CONTEXT_RECORDS = 50;
 
@@ -33,6 +36,7 @@ export interface IngestConfig {
   /** The type and kind of an evidence record; present whenever `kinds` is not empty. */
   readonly evidence: { readonly recordType: string; readonly kind: string } | undefined;
   readonly context: ContextConfig;
+  readonly judge: JudgeConfig;
 }
 
 /** A writable kind as the config declares it, before it is checked against the store. */
@@ -51,6 +55,11 @@ export interface ContextConfig {
   readonly senderContact: string;
   /** The records that reference the sender's entity and belong in the context. */
   readonly linked: readonly LinkedRecords[];
+}
+
+/** How the run's judge calls its model. */
+export interface JudgeConfig {
+  readonly model: string;
 }
 
 /** Records of a type, and optionally a kind, whose listed fields equal the given values. */
@@ -135,6 +144,7 @@ function toConfig(raw: RawIngestConfig): IngestConfig {
         ...(entry.kind !== undefined && { kind: entry.kind }),
       })),
     },
+    judge: { model: raw.judge?.model ?? DEFAULT_JUDGE_MODEL },
   };
 }
 

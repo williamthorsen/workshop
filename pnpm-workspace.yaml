@@ -12,6 +12,7 @@ allowBuilds:
   unrs-resolver: true
 
 catalog:
+  '@anthropic-ai/sdk': 1.25.0
   '@tandryukha/aidemo': 0.20.7
   '@types/html-to-text': 9.0.4
   '@types/ws': 8.18.2

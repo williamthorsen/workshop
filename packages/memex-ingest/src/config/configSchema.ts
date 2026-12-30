@@ -9,6 +9,7 @@ export interface RawIngestConfig {
   readonly 'after-commit'?: readonly string[];
   readonly kinds?: readonly RawWritableKind[];
   readonly evidence?: { readonly 'record-type'?: string; readonly kind: string };
+  readonly judge?: { readonly model?: string };
   readonly context?: {
     readonly 'max-records'?: number;
     readonly 'sender-contact'?: string;
@@ -80,6 +81,11 @@ export const CONFIG_SCHEMA = {
       additionalProperties: false,
       required: ['kind'],
       properties: { 'record-type': NAME, kind: NAME },
+    },
+    judge: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { model: NAME },
     },
     context: {
       type: 'object',
