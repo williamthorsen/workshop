@@ -2,6 +2,7 @@ import { createCli, runCli, type Writer } from '@williamthorsen/toolbelt.cli/can
 
 import type { LockEffects } from '../lock/acquireStateLock.ts';
 import type { Judge } from '../model/types.ts';
+import { runCommand } from './runCommand.ts';
 import { stateGroup } from './stateGroup.ts';
 
 const { defineGroup } = createCli<RunEffects>();
@@ -14,6 +15,7 @@ const ROOT = defineGroup({
   2  Usage error, such as a directory without store.yaml above it, a feed path that does not exist, or a run
      without a judge`,
   commands: {
+    run: runCommand,
     state: stateGroup,
   },
 });

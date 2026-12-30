@@ -1,0 +1,177 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
+import { describe, expect, it } from 'vitest';
+
+import type { Group, Judge } from '../../model/types.ts';
+import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
+import type { RunEffects } from '../run.ts';
+import { createRunEffects } from '../test-utils/createRunEffects.ts';
+import { type BufferedRun, runWithBuffers } from '../test-utils/runWithBuffers.ts';
+
+const CONFIG = 'start: 2026-12-01T00:00:00Z\nbudget: 10\nexclude-senders: ["@ads.example"]\n';
+
+const FEED = renderFeed([
+  buildFeedItem({ id: 'm1', group: 't1' }),
+  buildFeedItem({ id: 'm2', group: 't2', sender: 'promo@ads.example' }),
+  buildFeedItem({ source: 'chat', id: 'c1', group: 'r1' }),
+]);
+
+const CHAT_ENTRY = { cursor: 'c-0', watermark: { time: '2026-12-01T00:00:00Z', items: [] }, 'read-at': null };
+
+describe('memex-ingest run', () => {
+  it('prints per source the items read, new, excluded, and judged, and a summary of what it wrote', async () => {
+    using tree = createStore();
+
+    await expect(runFeed(tree, ['--feed', '-'], { readStdin: () => Promise.resolve(FEED) })).resolves.toStrictEqual({
+      exitCode: 0,
+      stderr: 'memex-ingest run: 2 judge calls; wrote ingest/state.json\n',
+      stdout: 'chat\tcomplete\t1\t1\t0\t1\t\nmail\tcomplete\t2\t2\t1\t1\t\n',
+    });
+  });
+
+  it('under --json, prints the report alone, reading the feed from a path', async () => {
+    using tree = createStore({ files: { 'items.jsonl': FEED } });
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl', '--json']);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(JSON.parse(result.stdout)).toStrictEqual({
+      sources: [
+        { id: 'chat', status: 'complete', read: 1, new: 1, excluded: 0, judged: 1 },
+        { id: 'mail', status: 'complete', read: 2, new: 2, excluded: 1, judged: 1 },
+      ],
+      judgeCalls: 2,
+      budgetExhausted: false,
+      stateWritten: true,
+    });
+  });
+
+  it('under --source, judges only that source and leaves the other entries as they were', async () => {
+    using tree = createStore({ files: { 'items.jsonl': FEED }, sources: { chat: CHAT_ENTRY } });
+    const judge = createRecordingJudge();
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl', '--source', 'mail'], { judge });
+
+    expect(result.exitCode).toBe(0);
+    expect(judge.groups).toStrictEqual(['mail/t1']);
+    expect(readState(tree)).toStrictEqual({
+      version: 1,
+      sources: { chat: CHAT_ENTRY, mail: expect.objectContaining({ 'read-at': '2026-12-02T12:00:00.000Z' }) },
+    });
+  });
+
+  it('if a source cannot be read, runs the others, names it, and exits 1', async () => {
+    const feed = FEED + renderFeed([{ source: 'chat', status: 'unreadable', error: 'token expired' }]);
+    using tree = createStore({ files: { 'items.jsonl': feed }, sources: { chat: CHAT_ENTRY } });
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl']);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain('chat\tunreadable\t0\t0\t0\t0\ttoken expired\n');
+    expect(result.stderr).toMatch(/memex-ingest run: could not read chat\n$/);
+    expect(readState(tree)).toStrictEqual({
+      version: 1,
+      sources: { chat: CHAT_ENTRY, mail: expect.objectContaining({ 'read-at': '2026-12-02T12:00:00.000Z' }) },
+    });
+  });
+
+  it("if another run holds the state's lock, exits 1 without judging", async () => {
+    using tree = createStore({
+      files: {
+        'items.jsonl': FEED,
+        'ingest/state.lock': JSON.stringify({ pid: 7, host: 'here', 'started-at': '2026-12-02T11:00:00Z' }),
+      },
+    });
+    const judge = createRecordingJudge();
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl'], { judge });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/^memex-ingest run: .*state\.lock/);
+    expect(judge.groups).toStrictEqual([]);
+  });
+
+  it('if the feed has an invalid line, names it and exits 1', async () => {
+    using tree = createStore({ files: { 'items.jsonl': `${FEED}{"source": "mail"}\n` } });
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl']);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/^memex-ingest run: items\.jsonl: feed line 4 is invalid/);
+    expect(fs.existsSync(path.join(tree.dir, 'ingest/state.json'))).toBe(false);
+  });
+
+  it('without a judge, exits 2 before reading the feed, and writes neither the state nor the lock', async () => {
+    using tree = createStore();
+    const effects = createRunEffects(tree.dir, { readStdin: () => Promise.reject(new Error('stdin was read')) });
+
+    const result = await runWithBuffers(['run', '--feed', '-'], effects);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toMatch(/needs a judge/);
+    expect(fs.readdirSync(path.join(tree.dir, 'ingest'))).toStrictEqual(['config.yaml']);
+  });
+
+  it.each([
+    { name: 'without --feed', args: [], message: /--feed is required/ },
+    { name: 'for a feed path that does not exist', args: ['--feed', 'absent.jsonl'], message: /file not found/ },
+    {
+      name: 'for a source that the feed does not name',
+      args: ['--feed', 'items.jsonl', '--source', 'sms'],
+      message: /--source sms: the feed does not name this source; it names chat, mail/,
+    },
+  ])('$name, exits 2', async ({ args, message }) => {
+    using tree = createStore({ files: { 'items.jsonl': FEED } });
+
+    const result = await runFeed(tree, args);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toMatch(message);
+  });
+});
+
+// region | Helpers
+
+/** Returns a judge that records each group as `source/id` and returns no actions. */
+function createRecordingJudge(): Judge & { groups: string[] } {
+  const groups: string[] = [];
+  return {
+    groups,
+    judge: (group: Group) => {
+      groups.push(`${group.source}/${group.id}`);
+      return Promise.resolve([]);
+    },
+  };
+}
+
+/** Creates a temporary store with an ingestion config, extra files, and, when given, a state of these entries. */
+function createStore(
+  options: { readonly files?: Record<string, string>; readonly sources?: Record<string, unknown> } = {},
+): TempTree {
+  const { files = {}, sources } = options;
+  return createTempTree({
+    'store.yaml': '',
+    'ingest/config.yaml': CONFIG,
+    ...(sources !== undefined && { 'ingest/state.json': `${JSON.stringify({ version: 1, sources })}\n` }),
+    ...files,
+  });
+}
+
+/** Reads and parses the state file of a temporary store. */
+function readState(tree: TempTree): unknown {
+  return JSON.parse(fs.readFileSync(path.join(tree.dir, 'ingest/state.json'), 'utf8'));
+}
+
+/** Runs `memex-ingest run` in the root of a temporary store with a recording judge and the given effects. */
+async function runFeed(
+  tree: TempTree,
+  args: readonly string[],
+  overrides: Partial<RunEffects> = {},
+): Promise<BufferedRun> {
+  return runWithBuffers(['run', ...args], createRunEffects(tree.dir, { judge: createRecordingJudge(), ...overrides }));
+}
+
+// endregion | Helpers
