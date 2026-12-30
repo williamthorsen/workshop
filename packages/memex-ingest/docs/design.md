@@ -1,6 +1,6 @@
 # memex-ingest: design
 
-Status: The loop is implemented as the library export `runIngest`, through the judge step, with the feed source, and the `memex-ingest` binary runs it as `run` and prints the state as `state show`. The context, the writes, the Gmail source, the Claude judge, and the `run` options and `auth` command that need them are not. The open questions at the end are the ones on which a decision is still needed.
+Status: The loop is implemented as the library export `runIngest`, through the judge step, with the feed source and the Gmail source, and the `memex-ingest` binary runs it over a feed as `run` and prints the state as `state show`. The context, the writes, the Claude judge, the `auth` command, running the Gmail source from the command line, and the `run` options that need them are not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -44,9 +44,18 @@ memex-ingest turns new items from an external source into records of a [memex](.
 
 Each seam is replaceable by a fake.
 
-- **`Source`:** Returns items, a new cursor, and whether the read was complete. The first source reads a feed of items from a file or stdin, so that an agent or a script can fetch from a system that the package cannot reach.
+- **`Source`:** `read(entry, start)` takes the source's state entry and the watermark with which the run filters its items, and returns items, a new cursor, and whether the read was complete. The feed source reads items from a file or stdin, so that an agent or a script can fetch from a system that the package cannot reach; the [Gmail source](#gmail-source) reads a mailbox.
 - **`Judge`:** Takes a group and its context and returns actions. Claude is the only implementation.
 - **`StoreSet`:** memex's store, as `openStores` returns it.
+
+### Gmail source
+
+`createGmailSource({ id, getAccessToken, fetch? })` reads one mailbox through the Gmail REST API with the access token that `getAccessToken` returns.
+
+- **Cursor:** The mailbox's history id when the read starts. With a cursor, a read collects the messages added since it; without one, or when Gmail reports it expired, a read lists the messages from a day before the start watermark, and the watermark drops those already handled.
+- **Item:** The message id, the thread id as the group, the time at which Gmail received the message, the `From` header as the sender, and the label names, so that a category is `CATEGORY_PROMOTIONS`. A read skips drafts, spam, and trash, and keeps sent messages.
+- **Text:** The plain text, or the HTML converted to text, without quoted history or a signature, followed by a line that names the attachments.
+- **Status:** A failure after the profile and labels are read makes the read incomplete, with the items fetched so far; Gmail refusing the token makes it unreadable.
 
 ## Formats
 
@@ -83,6 +92,7 @@ A source that the feed names without a source line is complete and keeps its cur
 | `start`              | yes      | The date-time from which a source without a state entry starts                                                                                    |
 | `sources.<id>.start` | no       | That date-time for one source                                                                                                                     |
 | `budget`             | yes      | The most judge calls that one run makes, a positive integer                                                                                       |
+| `exclude-labels`     | no       | Labels whose items are never judged; matched on the whole label, ignoring case                                                                    |
 | `exclude-senders`    | no       | Addresses, and `@` with a domain, whose items are never judged; matched on the address, ignoring case, and a domain does not match its subdomains |
 | `read-time-max-age`  | no       | `<n>m`, `<n>h`, or `<n>d`, default `1d`: A run that finds nothing new rewrites the state only when a read time is older than this                 |
 
@@ -138,6 +148,13 @@ Each command works on the store that contains the working directory, which memex
 | `Judge` is the provider seam                                                                                                        | Tests need the seam anyway; Claude is the only implementation                                                                               |
 | `run --dry-run --item` explains one item, in place of a stored log of judged items                                                  | Idempotency comes from the cursor and the evidence records, so a log would exist only for diagnosis                                         |
 | The Gmail API, not IMAP                                                                                                             | Categories and thread ids arrive as data; IMAP can be a later source                                                                        |
+| The Gmail source calls the REST API with `fetch`, not the `googleapis` client                                                       | It uses five endpoints, and an injected `fetch` makes the fake one function                                                                 |
+| A Gmail read records the history id from before it lists or pages history                                                           | A message that arrives during the read appears in the next run's history rather than being skipped                                          |
+| A Gmail listing starts a day before the watermark                                                                                   | Gmail's search date can differ from a message's receipt time, and the watermark drops the overlap                                           |
+| An item's time is when Gmail received the message, not its `Date` header                                                            | The sender controls the header                                                                                                              |
+| A Gmail item's labels are label names                                                                                               | A user label then matches by the name that the user sees                                                                                    |
+| `exclude-labels` beside `exclude-senders`                                                                                           | A category is not a sender                                                                                                                  |
+| A Gmail read is not retried after a 429 or 5xx                                                                                      | The read is incomplete, and the next run resumes from the unchanged cursor                                                                  |
 | Records and state are committed together                                                                                            | A crash cannot leave the state ahead of the records                                                                                         |
 | The watermark lists each handled item with its time, not as a bare id                                                               | An item is covered when it is earlier than the watermark or listed, and pruning the list needs each entry's time                            |
 | Excluded items count as handled                                                                                                     | Otherwise every run would read them again                                                                                                   |
