@@ -1,11 +1,12 @@
 import path from 'node:path';
 
+import { AnthropicError } from '@anthropic-ai/sdk';
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 import { describeError } from '@williamthorsen/toolbelt.errors';
 import { isMissingPathError } from '@williamthorsen/toolbelt.errors/candidate';
 
 import { IngestCommitError } from '../commit/IngestCommitError.ts';
-import { IngestConfigError } from '../config/readIngestConfig.ts';
+import { IngestConfigError, readIngestConfig } from '../config/readIngestConfig.ts';
 import { createFeedSources } from '../feed/createFeedSources.ts';
 import { FeedError } from '../feed/parseFeed.ts';
 import { StateLockHeldError } from '../lock/acquireStateLock.ts';
@@ -36,19 +37,21 @@ export interface RunFeedFailure {
 
 /**
  * Runs the ingestion loop of the store that contains the working directory over the sources that a feed names, or
- * over the one that `source` names. Throws a `UsageError` for an invocation that cannot run: without `--feed`,
- * outside a store, without a judge, for a feed path that does not exist, or for a source that the feed does not
- * name. The judge is checked before the feed is read, so a run without one never takes the state's lock.
+ * over the one that `source` names, with the judge that `createJudge` makes for the config's model. Throws a
+ * `UsageError` for an invocation that cannot run: without `--feed`, outside a store, for a feed path that does not
+ * exist, or for a source that the feed does not name. The config is read before the feed, so an invalid config never
+ * takes the state's lock.
  */
 export async function runFeed(options: RunFeedOptions): Promise<RunFeedResult> {
   const { dryRun, effects, feed, source } = options;
   if (feed === undefined) throw new UsageError('--feed is required: give a feed path, or - to read it from stdin');
   const storeDir = findIngestStore(effects.cwd(), 'run');
-  if (effects.judge === undefined) {
-    throw new UsageError(
-      'run needs a judge to decide what new items mean, and this release of memex-ingest does not include one; ' +
-        'run it with a release that adds the Claude judge',
-    );
+  let judge;
+  try {
+    judge = effects.createJudge((await readIngestConfig(storeDir)).judge.model);
+  } catch (error) {
+    if (isAnticipated(error)) return { kind: 'failed', message: error.message };
+    throw error;
   }
 
   const text = await readFeed(feed, effects);
@@ -64,7 +67,7 @@ export async function runFeed(options: RunFeedOptions): Promise<RunFeedResult> {
   if (source !== undefined && sources.length === 0) throw new UsageError(describeUnknownSource(source, named));
 
   try {
-    const report = await runIngest({ storeDir, sources, judge: effects.judge, dryRun, effects });
+    const report = await runIngest({ storeDir, sources, judge, dryRun, effects });
     return { kind: 'report', report };
   } catch (error) {
     if (isAnticipated(error)) return { kind: 'failed', message: error.message };
@@ -86,9 +89,13 @@ function displayFeed(feed: string): string {
   return feed === '-' ? 'stdin' : feed;
 }
 
-/** Reports whether an error is one that a run anticipates, which it reports without a stack. */
+/**
+ * Reports whether an error is one that a run anticipates, which it reports without a stack. An error of the model's
+ * API, such as a missing or rejected credential, is one.
+ */
 function isAnticipated(error: unknown): error is Error {
   return (
+    error instanceof AnthropicError ||
     error instanceof IngestCommitError ||
     error instanceof IngestConfigError ||
     error instanceof IngestStateError ||

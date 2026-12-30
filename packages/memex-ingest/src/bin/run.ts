@@ -13,9 +13,8 @@ const ROOT = defineGroup({
   0  Every source was read, or help or version was printed
   1  A source could not be read, the state's lock is held, a feed file cannot be read, the ingest config, the
      state, or a feed is invalid, the store is not in a git work tree, ingest/state.json has uncommitted
-     changes, or a commit failed
-  2  Usage error, such as a directory without store.yaml above it, a feed path that does not exist, or a run
-     without a judge`,
+     changes, a commit failed, or the model's API refused a judge call, such as for a missing credential
+  2  Usage error, such as a directory without store.yaml above it or a feed path that does not exist`,
   commands: {
     run: runCommand,
     state: stateGroup,
@@ -40,8 +39,8 @@ export async function run(args: readonly string[], effects: RunEffects, streams:
 /** The effects deferred to the entry point, which keeps the runner free of process I/O. */
 export interface RunEffects extends IngestEffects {
   readonly cwd: () => string;
-  /** Decides what each group of new items means; `memex-ingest run` refuses to start without one. */
-  readonly judge?: Judge;
+  /** Creates the judge that decides what each group of new items means, for the model that the config names. */
+  readonly createJudge: (model: string) => Judge;
   /** Reads a text file; called only for `memex-ingest run --feed <path>`. */
   readonly readFile: (file: string) => Promise<string>;
   /** Reads stdin to its end; called only for `memex-ingest run --feed -`. */

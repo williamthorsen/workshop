@@ -7,6 +7,7 @@ import process from 'node:process';
 import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@williamthorsen/toolbelt.cli/candidate';
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 
+import { createClaudeJudge } from '../judge/createClaudeJudge.ts';
 import { isProcessRunning } from '../lock/acquireStateLock.ts';
 import { run } from './run.ts';
 
@@ -18,6 +19,7 @@ ignoreBrokenPipes();
 process.exitCode = await run(
   process.argv.slice(2),
   {
+    createJudge: (model) => createClaudeJudge({ model }),
     cwd: () => process.cwd(),
     host: os.hostname(),
     isProcessRunning,

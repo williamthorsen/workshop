@@ -8,7 +8,7 @@ import type { RenderedOutput } from './writeOutput.ts';
 
 /**
  * Renders what `memex-ingest run` did: one tab-separated line per source on stdout, and on stderr a line per record
- * written, proposal, rejected action, restored group, and commit, then a summary; or under `json` the report alone on
+ * written, proposal, rejected action, restored group, judgment failure, and commit, then a summary; or under `json` the report alone on
  * stdout. A run in which a source could not be read exits 1 and names those sources on stderr in either form.
  */
 export function renderRun(result: RunFeedResult, options: { readonly json: boolean }): RenderedOutput {
@@ -62,8 +62,8 @@ function renderLine(source: SourceReport, report: IngestReport): string {
 }
 
 /**
- * Renders a line per record written, proposal, rejected action, restored group, and commit, with an indented line
- * per memex finding.
+ * Renders a line per record written, proposal, rejected action, restored group, judgment failure, and commit, with an
+ * indented line per memex finding.
  */
 function renderOutcomes(report: IngestReport): string[] {
   const lines: string[] = [];
@@ -83,6 +83,9 @@ function renderOutcomes(report: IngestReport): string[] {
   for (const restoration of report.restorations) {
     lines.push(`restored ${restoration.source}/${restoration.group}: its files failed validation`);
     for (const finding of restoration.findings) lines.push(`  ${finding}`);
+  }
+  for (const failure of report.judgeFailures) {
+    lines.push(`could not judge ${failure.source}/${failure.group}; the next run judges it again: ${failure.reason}`);
   }
   for (const commit of report.commits) {
     const subject = commit.group === undefined ? STATE_PATH : `${commit.source}/${commit.group}`;

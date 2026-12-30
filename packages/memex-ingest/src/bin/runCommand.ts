@@ -13,27 +13,30 @@ labels and those that already have an evidence record, pass each group of new it
 the budget that ingest/config.yaml sets, write the judge's records through memex, and write ingest/state.json. Each
 group that writes records is committed with the state as advanced through it, and nothing else, so the store must be in
 a git work tree; a state that advances after the last group is committed alone. The after-commit command that
-ingest/config.yaml sets runs in the store after each commit. An update to a record file with
-uncommitted changes is rejected, and a group whose files fail memex's validation is restored and judged again by the
-next run. --source runs one source and leaves the state of the others unchanged. --dry-run writes the records into a
-temporary copy of the store and reports them, leaving the store and its state unchanged and committing nothing; it still
-calls the judge. The feed is JSON Lines, from a file or from stdin with --feed -; the package's docs/design.md states
-its format and the config.
+ingest/config.yaml sets runs in the store after each commit. An update to a record file with uncommitted changes is
+rejected, and a group whose files fail memex's validation is restored and judged again by the next run. The judge is
+Claude, with the model that ingest/config.yaml sets under judge.model, and its credential is ANTHROPIC_API_KEY or an ant
+auth login profile; a group whose judgment is not a valid list of actions is reported and judged again by the next run.
+--source runs one source and leaves the state of the others unchanged. --dry-run writes the records into a temporary
+copy of the store and reports them, leaving the store and its state unchanged and committing nothing; it still calls the
+judge. The feed is JSON Lines, from a file or from stdin with --feed -; the package's docs/design.md states its format
+and the config.
 
 Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran out,
 or unreadable), the items read, the new ones, those excluded, those already recorded, those judged, the records written,
 the proposals, the rejected actions, and its error, separated by tabs. Stderr names each record written, each proposal,
-each rejected action with memex's findings, each restored group with its findings, and each commit, then states the
-judge calls and whether the state was written. --json prints the report alone: {"sources": [...], "judgeCalls",
-"budgetExhausted", "stateWritten", "writes": [...], "proposals": [...], "rejections": [...], "commits": [...],
-"restorations": [...], "contextOmitted", "dryRun"}, and "lockReclaimed" when the run replaced a stale lock.
+each rejected action with memex's findings, each restored group with its findings, each judgment failure, and each
+commit, then states the judge calls and whether the state was written. --json prints the report alone: {"sources":
+[...], "judgeCalls", "budgetExhausted", "stateWritten", "writes": [...], "proposals": [...], "rejections": [...],
+"commits": [...], "restorations": [...], "judgeFailures": [...], "contextOmitted", "dryRun"}, and "lockReclaimed" when
+the run replaced a stale lock.
 
 A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A store outside a git
-work tree or an ingest/state.json with uncommitted changes makes the run exit 1 before it judges anything, and a
-failed commit restores that group and the state and makes the run exit 1. An after-commit command that fails keeps
-its commit and makes the run exit 1, leaving the groups after it for the next run. A rejected action or a restored
-group does not change the exit code. This release does not include a judge, so run exits 2 without reading the feed or
-touching the state.`;
+work tree or an ingest/state.json with uncommitted changes makes the run exit 1 before it judges anything, and a failed
+commit restores that group and the state and makes the run exit 1. An after-commit command that fails keeps its commit
+and makes the run exit 1, leaving the groups after it for the next run. A rejected action, a restored group, or a
+judgment failure does not change the exit code. An error of the model's API, such as a missing credential, ends the run
+and exits 1, leaving the groups before it committed.`;
 
 const RUN_EPILOG = `Examples:
   memex-ingest run --feed items.jsonl

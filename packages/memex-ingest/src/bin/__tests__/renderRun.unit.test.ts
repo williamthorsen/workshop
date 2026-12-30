@@ -13,20 +13,27 @@ const REPORT: IngestReport = {
   rejections: [],
   commits: [{ hash: 'abcdef0123456789', paths: ['ingest/state.json'] }],
   restorations: [{ source: 'mail', group: 't1', items: ['m1'], findings: ['records/task/pay--01.md: an error'] }],
-  judgeFailures: [],
+  judgeFailures: [{ source: 'mail', group: 't2', items: ['m2'], reason: 'the reply is not JSON' }],
   contextOmitted: 0,
   dryRun: false,
 };
 
 describe(renderRun, () => {
-  it('names each restored group with its findings, and each commit by its short hash', () => {
+  it('names each restored group with its findings, each judgment failure, and each commit by its short hash', () => {
     const { exitCode, stderr } = renderRun({ kind: 'report', report: REPORT }, { json: false });
 
     expect(exitCode).toBe(0);
-    expect(stderr.split('\n').slice(0, 3)).toStrictEqual([
+    expect(stderr.split('\n').slice(0, 4)).toStrictEqual([
       'memex-ingest run: restored mail/t1: its files failed validation',
       'memex-ingest run:   records/task/pay--01.md: an error',
+      'memex-ingest run: could not judge mail/t2; the next run judges it again: the reply is not JSON',
       'memex-ingest run: committed abcdef0 ingest/state.json',
     ]);
+  });
+
+  it('includes the judgment failures in the JSON report', () => {
+    const { stdout } = renderRun({ kind: 'report', report: REPORT }, { json: true });
+
+    expect(JSON.parse(stdout)).toMatchObject({ judgeFailures: REPORT.judgeFailures });
   });
 });
