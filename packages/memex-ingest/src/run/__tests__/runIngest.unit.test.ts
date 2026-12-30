@@ -91,6 +91,22 @@ describe(runIngest, () => {
     expect(second.sources[0]).toMatchObject({ new: 0, excluded: 0 });
   });
 
+  it('never passes an item with an excluded label to the judge, and does not read it as new again', async () => {
+    using tree = createStore('start: 2026-12-01T00:00:00Z\nbudget: 10\nexclude-labels: [CATEGORY_PROMOTIONS]\n');
+    const feed = renderFeed([
+      buildFeedItem({ id: 'ad', labels: ['INBOX', 'category_promotions'] }),
+      buildFeedItem({ id: 'm1', group: 't2', labels: ['INBOX'] }),
+    ]);
+    const judge = createRecordingJudge();
+
+    const report = await runIngest({ storeDir: tree.dir, sources: createFeedSources(feed), judge, effects: EFFECTS });
+
+    expect(judge.calls.flatMap((call) => call.items)).toStrictEqual(['m1']);
+    expect(report.sources[0]).toMatchObject({ new: 2, excluded: 1, judged: 1 });
+    const second = await runIngest({ storeDir: tree.dir, sources: createFeedSources(feed), judge, effects: EFFECTS });
+    expect(second.sources[0]).toMatchObject({ new: 0, excluded: 0 });
+  });
+
   it('starts a source without an entry from its configured start, and records one entry per source id', async () => {
     using tree = createStore(
       'start: 2026-12-01T00:00:00Z\nbudget: 10\nsources:\n  chat:\n    start: 2026-12-02T09:30:00Z\n',

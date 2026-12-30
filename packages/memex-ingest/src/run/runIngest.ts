@@ -9,6 +9,7 @@ import { readIngestState } from '../state/readIngestState.ts';
 import { advanceWatermark, isCovered } from '../state/watermark.ts';
 import { writeIngestState } from '../state/writeIngestState.ts';
 import { groupItems } from './groupItems.ts';
+import { isExcludedLabel } from './isExcludedLabel.ts';
 import { isExcludedSender } from './isExcludedSender.ts';
 
 /** What a run needs from the process and the machine; each defaults to the current process's. */
@@ -52,9 +53,9 @@ export interface IngestReport {
 
 /**
  * Runs the ingestion loop over the store at `storeDir`: Under the state's lock, it reads each source, keeps the items
- * that the source's watermark does not cover, drops excluded senders, passes each group's new items to the judge in
- * one call until the config's budget is spent, writes the state, and reports per source. A judge that throws ends the
- * run with its error and leaves the state file unchanged.
+ * that the source's watermark does not cover, drops the items of excluded senders and labels, passes each group's new
+ * items to the judge in one call until the config's budget is spent, writes the state, and reports per source. A judge
+ * that throws ends the run with its error and leaves the state file unchanged.
  */
 export async function runIngest(options: RunIngestOptions): Promise<IngestReport> {
   const effects: IngestEffects = {
@@ -155,7 +156,10 @@ async function runLocked(
     const read = await readSource(source, previous, start);
     const returned = read.status === 'unreadable' ? [] : read.items;
     const fresh = returned.filter((item) => !isCovered(start, item));
-    const excluded = fresh.filter((item) => isExcludedSender(item.sender, config.excludeSenders));
+    const excluded = fresh.filter(
+      (item) =>
+        isExcludedSender(item.sender, config.excludeSenders) || isExcludedLabel(item.labels, config.excludeLabels),
+    );
     runs.push({ source, previous, start, read, fresh, excluded });
   }
 
