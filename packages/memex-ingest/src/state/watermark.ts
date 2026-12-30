@@ -12,7 +12,7 @@ export function advanceWatermark(previous: Watermark, handled: readonly Watermar
   const floor = Date.parse(time);
   const byId = new Map<string, WatermarkItem>();
   for (const item of [...previous.items, ...handled]) {
-    if (Date.parse(item.time) >= floor) byId.set(item.id, item);
+    if (Date.parse(item.time) >= floor) byId.set(item.id, { id: item.id, time: item.time });
   }
   return { time, items: byId.values().toArray().toSorted(compareWatermarkItems) };
 }

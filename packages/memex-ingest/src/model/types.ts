@@ -64,8 +64,8 @@ export interface Watermark {
 export interface SourceState {
   readonly cursor: string | null;
   readonly watermark: Watermark;
-  /** When the source was last read completely. */
-  readonly readAt: string;
+  /** When the source was last read completely, or `null` when a run has not yet finished reading it. */
+  readonly readAt: string | null;
 }
 
 /** The state of every source, by source id. */

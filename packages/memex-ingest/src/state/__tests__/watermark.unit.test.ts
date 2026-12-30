@@ -45,6 +45,12 @@ describe(advanceWatermark, () => {
     expect(advanceWatermark(previous, [])).toStrictEqual(previous);
   });
 
+  it('lists only the id and the time of a handled item', () => {
+    const item = { id: 'a', time: '2026-12-02T10:00:00Z', text: 'Hello' };
+
+    expect(advanceWatermark(START, [item]).items).toStrictEqual([{ id: 'a', time: '2026-12-02T10:00:00Z' }]);
+  });
+
   it('covers, after a budget stop, everything handled and nothing that was not', () => {
     const handled = [
       { id: 'a1', time: '2026-12-02T08:00:00Z' },

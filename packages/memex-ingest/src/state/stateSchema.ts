@@ -11,7 +11,7 @@ export interface RawSourceState {
     readonly time: string;
     readonly items: readonly { readonly id: string; readonly time: string }[];
   };
-  readonly 'read-at': string;
+  readonly 'read-at': string | null;
 }
 
 const DATE_TIME = { type: 'string', format: 'date-time' } as const;
@@ -48,7 +48,7 @@ export const STATE_SCHEMA = {
               },
             },
           },
-          'read-at': DATE_TIME,
+          'read-at': { type: ['string', 'null'], format: 'date-time' },
         },
       },
     },
