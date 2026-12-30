@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
-import type { Group, Judge } from '../../model/types.ts';
+import type { Judge } from '../../model/types.ts';
 import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
 import type { RunEffects } from '../run.ts';
 import { createRunEffects } from '../test-utils/createRunEffects.ts';
@@ -40,12 +40,17 @@ describe('memex-ingest run', () => {
     expect(result.stderr).toBe('');
     expect(JSON.parse(result.stdout)).toStrictEqual({
       sources: [
-        { id: 'chat', status: 'complete', read: 1, new: 1, excluded: 0, judged: 1 },
-        { id: 'mail', status: 'complete', read: 2, new: 2, excluded: 1, judged: 1 },
+        { id: 'chat', status: 'complete', read: 1, new: 1, excluded: 0, recorded: 0, judged: 1 },
+        { id: 'mail', status: 'complete', read: 2, new: 2, excluded: 1, recorded: 0, judged: 1 },
       ],
       judgeCalls: 2,
       budgetExhausted: false,
       stateWritten: true,
+      writes: [],
+      proposals: [],
+      rejections: [],
+      contextOmitted: 0,
+      dryRun: false,
     });
   });
 
@@ -150,7 +155,7 @@ function createRecordingJudge(): Judge & { groups: string[] } {
   const groups: string[] = [];
   return {
     groups,
-    judge: (group: Group) => {
+    judge: ({ group }) => {
       groups.push(`${group.source}/${group.id}`);
       return Promise.resolve([]);
     },

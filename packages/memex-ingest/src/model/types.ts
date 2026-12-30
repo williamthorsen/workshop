@@ -1,3 +1,5 @@
+import type { JsonSchema, MemexRecord } from '@williamthorsen/memex';
+
 /** An item that a source yields. Its text names the item's attachments and excludes their content. */
 export interface Item {
   readonly source: string;
@@ -45,17 +47,65 @@ export interface Source {
   read(entry: SourceState | undefined, start: Watermark): Promise<SourceRead>;
 }
 
-/** An action that a judge returns, resting on the items that it names. */
-export interface Action {
-  readonly action: 'create' | 'update' | 'propose';
+/**
+ * An action that a judge returns, resting on the items that it names. A value `{ "evidence-of": "<item id>" }`
+ * anywhere in `fields` stands for a reference to that item's evidence record, which the run creates when needed.
+ */
+export type Action = CreateAction | ProposeAction | UpdateAction;
+
+/** Creates a record whose `fields` include its `record-type` and, for a type that declares kinds, its `kind`. */
+export interface CreateAction {
+  readonly action: 'create';
   readonly items: readonly string[];
-  readonly record: unknown;
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly body?: string;
+}
+
+/** Reports a record that the run does not write, such as an entity for an unknown sender. */
+export interface ProposeAction {
+  readonly action: 'propose';
+  readonly items: readonly string[];
+  readonly summary: string;
+  readonly fields?: Readonly<Record<string, unknown>>;
+  readonly body?: string;
+}
+
+/** Sets the named fields, or the body, of a record that the context supplied. */
+export interface UpdateAction {
+  readonly action: 'update';
+  readonly items: readonly string[];
+  readonly id: string;
+  readonly fields?: Readonly<Record<string, unknown>>;
+  readonly body?: string;
 }
 
 /** Decides what a group of new items means. */
 export interface Judge {
-  judge(group: Group, context: readonly unknown[]): Promise<readonly Action[]>;
+  judge(request: JudgeRequest): Promise<readonly Action[]>;
 }
+
+/** What a judge receives for one group. */
+export interface JudgeRequest {
+  readonly group: Group;
+  /** The records that the run gathered for the group, in priority order. */
+  readonly context: readonly MemexRecord[];
+  readonly kinds: readonly WritableKind[];
+}
+
+/** A record type and kind that a run may write, with the actions that it may take on it. */
+export interface WritableKind {
+  readonly recordType: string;
+  /** Absent for a type that does not declare kinds. */
+  readonly kind?: string;
+  readonly actions: readonly WritableAction[];
+  /** Advice for the judge on when and how to write the kind. */
+  readonly guidance?: string;
+  /** The composed schema of the type and kind, as memex's `Store.schemaFor` returns it. */
+  readonly schema: JsonSchema;
+}
+
+/** An action that a writable kind can allow. */
+export type WritableAction = 'create' | 'update';
 
 /** An item that a watermark covers by id because its time is not earlier than the watermark's. */
 export interface WatermarkItem {

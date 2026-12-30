@@ -11,6 +11,7 @@ import { writeIngestState } from '../state/writeIngestState.ts';
 import { groupItems } from './groupItems.ts';
 import { isExcludedLabel } from './isExcludedLabel.ts';
 import { isExcludedSender } from './isExcludedSender.ts';
+import type { ProposalOutcome, RejectionOutcome, WriteOutcome } from './outcomes.ts';
 
 /** What a run needs from the process and the machine; each defaults to the current process's. */
 export type IngestEffects = LockEffects;
@@ -34,6 +35,8 @@ export interface SourceReport {
   readonly new: number;
   /** The new items that the prefilter dropped. */
   readonly excluded: number;
+  /** The new items that already have an evidence record, which count as handled. */
+  readonly recorded: number;
   /** The new items that reached the judge. */
   readonly judged: number;
   readonly error?: string;
@@ -49,6 +52,14 @@ export interface IngestReport {
   readonly stateWritten: boolean;
   /** The holder of a stale lock that the run replaced. */
   readonly lockReclaimed?: LockHolder;
+  /** The records written, evidence records included, in the order of writing. */
+  readonly writes: readonly WriteOutcome[];
+  readonly proposals: readonly ProposalOutcome[];
+  readonly rejections: readonly RejectionOutcome[];
+  /** The records, summed over the groups, that the context's bound left out. */
+  readonly contextOmitted: number;
+  /** Whether the run wrote its records into a copy of the store and left the store and its state unchanged. */
+  readonly dryRun: boolean;
 }
 
 /**
@@ -171,7 +182,7 @@ async function runLocked(
   const judgedGroups = new Set<Group>();
   for (const group of groups) {
     if (judgedGroups.size >= config.budget) break;
-    await options.judge.judge(group, []);
+    await options.judge.judge({ group, context: [], kinds: [] });
     judgedGroups.add(group);
   }
 
@@ -193,6 +204,7 @@ async function runLocked(
       read: run.read.status === 'unreadable' ? 0 : run.read.items.length,
       new: run.fresh.length,
       excluded: run.excluded.length,
+      recorded: 0,
       judged,
       ...(run.read.error !== undefined && { error: run.read.error }),
     });
@@ -210,6 +222,11 @@ async function runLocked(
     judgeCalls: judgedGroups.size,
     budgetExhausted: judgedGroups.size < groups.length,
     stateWritten,
+    writes: [],
+    proposals: [],
+    rejections: [],
+    contextOmitted: 0,
+    dryRun: false,
   };
 }
 

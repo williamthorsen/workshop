@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createFeedSources } from '../../feed/createFeedSources.ts';
 import { LOCK_PATH, StateLockHeldError } from '../../lock/acquireStateLock.ts';
-import type { Group, Judge, Source, SourceRead } from '../../model/types.ts';
+import type { Judge, Source, SourceRead } from '../../model/types.ts';
 import { STATE_PATH } from '../../state/readIngestState.ts';
 import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
 import { type IngestEffects, runIngest } from '../runIngest.ts';
@@ -37,10 +37,15 @@ describe(runIngest, () => {
       { source: 'mail', group: 't1', items: ['m2', 'm1'] },
     ]);
     expect(report).toStrictEqual({
-      sources: [{ id: 'mail', status: 'complete', read: 3, new: 3, excluded: 0, judged: 3 }],
+      sources: [{ id: 'mail', status: 'complete', read: 3, new: 3, excluded: 0, recorded: 0, judged: 3 }],
       judgeCalls: 2,
       budgetExhausted: false,
       stateWritten: true,
+      writes: [],
+      proposals: [],
+      rejections: [],
+      contextOmitted: 0,
+      dryRun: false,
     });
   });
 
@@ -187,8 +192,17 @@ describe(runIngest, () => {
     });
 
     expect(report.sources).toStrictEqual([
-      { id: 'mail', status: 'unreadable', read: 0, new: 0, excluded: 0, judged: 0, error: 'token expired' },
-      { id: 'chat', status: 'unreadable', read: 0, new: 0, excluded: 0, judged: 0, error: 'offline' },
+      {
+        id: 'mail',
+        status: 'unreadable',
+        read: 0,
+        new: 0,
+        excluded: 0,
+        recorded: 0,
+        judged: 0,
+        error: 'token expired',
+      },
+      { id: 'chat', status: 'unreadable', read: 0, new: 0, excluded: 0, recorded: 0, judged: 0, error: 'offline' },
     ]);
     expect(readState(tree.dir)).toStrictEqual(before);
   });
@@ -435,7 +449,7 @@ function createRecordingJudge(): Judge & { calls: { source: string; group: strin
   const calls: { source: string; group: string; items: string[] }[] = [];
   return {
     calls,
-    judge: (group: Group) => {
+    judge: ({ group }) => {
       calls.push({ source: group.source, group: group.id, items: group.items.map((item) => item.id) });
       return Promise.resolve([]);
     },

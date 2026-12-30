@@ -1,7 +1,7 @@
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
-import type { Group, Judge } from '../../model/types.ts';
+import type { Judge } from '../../model/types.ts';
 import { type IngestEffects, runIngest } from '../../run/runIngest.ts';
 import { createGmailSource } from '../createGmailSource.ts';
 import { createFakeGmail, FAKE_ACCESS_TOKEN, type FakeGmail } from '../test-utils/createFakeGmail.ts';
@@ -80,7 +80,7 @@ const EFFECTS: Partial<IngestEffects> = {
 async function runOnce(storeDir: string, gmail: FakeGmail): Promise<string[]> {
   const judged: string[] = [];
   const judge: Judge = {
-    judge: (group: Group) => {
+    judge: ({ group }) => {
       judged.push(...group.items.map((item) => `${group.id}:${item.id}`));
       return Promise.resolve([]);
     },

@@ -7,16 +7,23 @@ export { GmailApiError, type GmailEndpoint } from './gmail/GmailApiError.ts';
 export { type LockHolder, StateLockHeldError } from './lock/acquireStateLock.ts';
 export type {
   Action,
+  CreateAction,
   Group,
   IngestState,
   Item,
   Judge,
+  JudgeRequest,
+  ProposeAction,
   Source,
   SourceRead,
   SourceState,
+  UpdateAction,
   Watermark,
   WatermarkItem,
+  WritableAction,
+  WritableKind,
 } from './model/types.ts';
+export type { ProposalOutcome, RejectionOutcome, WriteOutcome } from './run/outcomes.ts';
 export {
   type IngestEffects,
   type IngestReport,
