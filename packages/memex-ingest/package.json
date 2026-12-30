@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/memex-ingest",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": false,
   "description": "Turn new items from an external source into records of a memex store",
   "keywords": [

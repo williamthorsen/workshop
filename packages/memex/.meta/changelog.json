@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-30",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Exports `findStoreRoot` from `@williamthorsen/memex`, which returns the nearest directory at or above a starting path that contains a store's `store.yaml`, or `undefined`, by the same rule that the `memex` CLI uses. (#1205)",
+            "hash": "5bdc245591d30cfb65e6a8a16475dc15eafe7751",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that `@williamthorsen/memex` failed with `ENOENT` when it opened, listed, or wrote a store from inside a single-file bundle, by embedding the core schemas in the package's code instead of reading them from `schemas/v1/` at run time. (#1216)",
+            "hash": "fa499887514c09a132cc1ffa5a8b2c75474fcf38",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "♻️ Refactoring",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Moves the `record`, `store`, and `task` command groups of the memex CLI out of `src/bin/run.ts` into their own modules, with a shared `writeOutput.ts`, which brings `run.ts` under eslint's `max-lines` limit without changing any command's behavior or help output. (#1202)",
+            "hash": "eb01612434c8f2704904af05ad41315aa2469381",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-29",
     "sections": [

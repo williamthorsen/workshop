@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.6.0 — 2026-12-30
+
+### 🎉 Features
+
+- Adds `readAgentSpec(label)`, which resolves with the `AgentSpec` that renders an installed agent's plist, including the `PATH` that the plist sets in `environment`, or with `undefined` when the plist does not exist, and rejects, naming the path, a plist that contains anything that `renderPlist` does not write. (#1210)
+
 ## 0.5.0 — 2026-12-25
 
 ### 🎉 Features

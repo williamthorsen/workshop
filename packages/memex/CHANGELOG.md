@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.0 — 2026-12-30
+
+### 🎉 Features
+
+- Exports `findStoreRoot` from `@williamthorsen/memex`, which returns the nearest directory at or above a starting path that contains a store's `store.yaml`, or `undefined`, by the same rule that the `memex` CLI uses. (#1205)
+
+### 🐛 Bug fixes
+
+- Fixes the issue that `@williamthorsen/memex` failed with `ENOENT` when it opened, listed, or wrote a store from inside a single-file bundle, by embedding the core schemas in the package's code instead of reading them from `schemas/v1/` at run time. (#1216)
+
+### ♻️ Refactoring
+
+- Moves the `record`, `store`, and `task` command groups of the memex CLI out of `src/bin/run.ts` into their own modules, with a shared `writeOutput.ts`, which brings `run.ts` under eslint's `max-lines` limit without changing any command's behavior or help output. (#1202)
+
 ## 0.3.0 — 2026-12-29
 
 ### 🎉 Features
