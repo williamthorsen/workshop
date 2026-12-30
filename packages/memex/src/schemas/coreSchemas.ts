@@ -1,7 +1,4 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import { findPackageRoot } from '@williamthorsen/toolbelt.packaging';
+import { CORE_SCHEMAS } from '../generated/core-schemas.ts';
 
 /** The base URI of the version-1 schemas, under which each shipped schema's `$id` is its filename. */
 export const CORE_SCHEMA_BASE =
@@ -37,25 +34,12 @@ export function isCoreRecordType(recordType: string): recordType is CoreRecordTy
   return CORE_RECORD_TYPES.some((coreType) => coreType === recordType);
 }
 
-/** Reads the shipped version-1 schemas from the package's `schemas/v1/` directory, once per process. */
+/** Returns the shipped version-1 schemas, which the package embeds so that a bundler inlines them. */
 export function readCoreSchemas(): ReadonlyMap<CoreSchemaName, JsonSchema> {
   if (schemaCache.size === 0) {
-    const directory = path.join(findPackageRoot(import.meta.url), 'schemas', 'v1');
     for (const name of CORE_SCHEMA_NAMES) {
-      schemaCache.set(name, readSchemaFile(path.join(directory, `${name}.schema.json`)));
+      schemaCache.set(name, CORE_SCHEMAS[name]);
     }
   }
   return schemaCache;
 }
-
-// region | Helpers
-
-function readSchemaFile(filePath: string): JsonSchema {
-  const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`The schema at ${filePath} is not a JSON object.`);
-  }
-  return Object.fromEntries(Object.entries(parsed));
-}
-
-// endregion | Helpers
