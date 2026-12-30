@@ -1,6 +1,6 @@
 # memex-ingest: design
 
-Status: The loop is implemented as the library export `runIngest`, with the context, the judge step, the validated writes, and the commits, with the feed source and the Gmail source, and the `memex-ingest` binary runs it over a feed as `run`, with `--dry-run`, and prints the state as `state show`. The after-commit command (#1213), the Claude judge, the `auth` command, running the Gmail source from the command line, and `run --item` are not. The open questions at the end are the ones on which a decision is still needed.
+Status: The loop is implemented as the library export `runIngest`, with the context, the judge step, the validated writes, and the commits, with the feed source and the Gmail source, and the `memex-ingest` binary runs it over a feed as `run`, with `--dry-run`, and prints the state as `state show`. The Claude judge, the `auth` command, running the Gmail source from the command line, and `run --item` are not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -81,6 +81,8 @@ For each group, the run rejects and reports an `update` whose record file has un
 
 Each other group that wrote records, evidence records included, is committed: its own files and `ingest/state.json` as advanced through that group, with `--only`, so that another staged change stays staged and out of the commit. The store's hooks run as for any commit. A group that wrote nothing does not commit, and its advance goes into the next commit. When the state that the run writes at its end differs from the last committed one, the run commits `ingest/state.json` alone.
 
+With `after-commit` set, the run runs its command in the store's directory, without a shell, after every commit that it makes, the commit of the state alone included. The run captures the command's output, so that `--json` prints the report alone. A command that exits non-zero, is killed by a signal, cannot start, or runs past 10 minutes ends the run with an error that names the command, how it ended, the commit after which it ran, and the last 20 lines of its stderr. That commit and the ones before it stay, and the groups after it stay unjudged for the next run.
+
 When a commit fails, the committer unstages its paths, and the run restores the group's files and the state as last committed and ends with the error. A judge that throws ends the run in the same way; the groups before it stay committed. A dry run makes no commits.
 
 ### Gmail source
@@ -130,6 +132,7 @@ A source that the feed names without a source line is complete and keeps its cur
 | `exclude-labels`         | no           | Labels whose items are never judged; matched on the whole label, ignoring case                                                                                                                                                                                                 |
 | `exclude-senders`        | no           | Addresses, and `@` with a domain, whose items are never judged; matched on the address, ignoring case, and a domain does not match its subdomains                                                                                                                              |
 | `read-time-max-age`      | no           | `<n>m`, `<n>h`, or `<n>d`, default `1d`: A run that finds nothing new rewrites the state only when a read time is older than this                                                                                                                                              |
+| `after-commit`           | no           | A command as a non-empty list of strings, such as `[git, push, --quiet]`, that a run runs in the store's directory after each commit, as [Commits](#commits) states                                                                                                            |
 | `kinds`                  | no           | The writable kinds: `{ record-type, kind?, actions, guidance? }`, with `actions` a non-empty list of `create` and `update`. An `entity` kind cannot allow `create`. Each type and kind must be one that `store.yaml` declares, and a type that declares kinds needs its `kind` |
 | `evidence`               | with `kinds` | `{ record-type?, kind }`: the type, by default `document`, and the kind of an evidence record, which `store.yaml` must declare                                                                                                                                                 |
 | `context.max-records`    | no           | The most records in one group's context, a positive integer, default 50                                                                                                                                                                                                        |
@@ -223,6 +226,10 @@ Each command works on the store that contains the working directory, which memex
 | A group is restored from copies that the run takes before writing, not through `git checkout`                                        | It also works in a dry run's copy, and a file with uncommitted changes is never written, so the copy equals HEAD                                            |
 | Only an error finding on one of the group's own files restores it                                                                    | A warning, or a finding on another file, does not undo the run's work                                                                                       |
 | A failed commit restores the group and the state                                                                                     | The tree is left clean, so the next run is not refused                                                                                                      |
+| `after-commit` is an argv list, not a shell string                                                                                   | The command that runs is exactly the config's value, without shell quoting; `[sh, -c, "…"]` remains for a pipeline                                          |
+| The after-commit command has a fixed limit of 10 minutes, not a configurable one                                                     | A hung push would otherwise hold the lock indefinitely, and no store yet needs another limit                                                                |
+| The run captures the after-commit command's output                                                                                   | Passing it through would mix it into `--json` output                                                                                                        |
+| A failed after-commit command does not undo its commit                                                                               | The commit is valid, and the next run does not judge its group again                                                                                        |
 
 ## Open questions
 

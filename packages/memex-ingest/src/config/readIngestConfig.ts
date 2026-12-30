@@ -26,6 +26,8 @@ export interface IngestConfig {
   readonly excludeSenders: readonly string[];
   /** The age past which a run that finds nothing new still records its read times. */
   readonly readTimeMaxAgeMs: number;
+  /** The command, as an argv list, that a run runs in the store's directory after each commit. */
+  readonly afterCommit: readonly string[] | undefined;
   /** The kinds that a run may write; empty when the config does not list any, and the run then writes nothing. */
   readonly kinds: readonly ConfiguredKind[];
   /** The type and kind of an evidence record; present whenever `kinds` is not empty. */
@@ -113,6 +115,7 @@ function toConfig(raw: RawIngestConfig): IngestConfig {
     excludeLabels: raw['exclude-labels'] ?? [],
     excludeSenders: raw['exclude-senders'] ?? [],
     readTimeMaxAgeMs,
+    afterCommit: raw['after-commit'],
     kinds: (raw.kinds ?? []).map((entry) => ({
       recordType: entry['record-type'],
       actions: entry.actions,

@@ -5,7 +5,9 @@ import path from 'node:path';
 import { openStores, type StoreSet } from '@williamthorsen/memex';
 import { describeError } from '@williamthorsen/toolbelt.errors';
 
+import type { CommandRunner } from '../commit/CommandRunner.ts';
 import type { Committer } from '../commit/Committer.ts';
+import { createCommandRunner } from '../commit/createCommandRunner.ts';
 import { createGitCommitter } from '../commit/createGitCommitter.ts';
 import { IngestCommitError } from '../commit/IngestCommitError.ts';
 import { CONFIG_PATH, type IngestConfig, readIngestConfig } from '../config/readIngestConfig.ts';
@@ -16,6 +18,7 @@ import { readIngestState, readIngestStateText, STATE_PATH } from '../state/readI
 import { restoreIngestStateText, serializeIngestState, writeIngestState } from '../state/writeIngestState.ts';
 import { advanceSources, collectEntries } from './advanceSources.ts';
 import { applyGroup } from './applyGroup.ts';
+import { describeAfterCommitFailure } from './describeAfterCommitFailure.ts';
 import { gatherContext } from './gatherContext.ts';
 import { groupItems } from './groupItems.ts';
 import type { CommitOutcome, ProposalOutcome, RejectionOutcome, RestorationOutcome, WriteOutcome } from './outcomes.ts';
@@ -26,6 +29,8 @@ import { readSourceRun, type SourceRun } from './readSourceRun.ts';
 export interface IngestEffects extends LockEffects {
   /** The store's version control, by default git in the store's directory. */
   readonly committer?: Committer;
+  /** Runs the config's `after-commit` command, by default through `execFile` with a limit of 10 minutes. */
+  readonly commandRunner?: CommandRunner;
 }
 
 /** The inputs of one run. */
@@ -85,10 +90,11 @@ export interface IngestReport {
  * that the source's watermark does not cover, drops the items of excluded senders and labels and those that already
  * have an evidence record, passes each group's new items and context to the judge in one call until the config's
  * budget is spent, applies the judge's actions through memex, commits each group that wrote records with the state
- * as advanced through it, and reports per source. It refuses a store outside a git work tree or a state file with
- * uncommitted changes, rejects an update to a record file with uncommitted changes, and restores a group whose files
- * fail validation. A run whose config does not list writable kinds does not open the store and writes no records. A
- * judge that throws, or a commit that fails, ends the run with its error, leaving the groups before it committed.
+ * as advanced through it, runs the config's `after-commit` command after each commit, and reports per source. It
+ * refuses a store outside a git work tree or a state file with uncommitted changes, rejects an update to a record file
+ * with uncommitted changes, and restores a group whose files fail validation. A run whose config does not list
+ * writable kinds does not open the store and writes no records. A judge that throws, a commit that fails, or an
+ * `after-commit` command that fails ends the run with its error, leaving the groups before it committed.
  */
 export async function runIngest(options: RunIngestOptions): Promise<IngestReport> {
   const effects: IngestEffects = {
@@ -235,6 +241,7 @@ async function runOver(
   config: IngestConfig,
 ): Promise<Omit<IngestReport, 'lockReclaimed'>> {
   const dryRun = options.dryRun === true;
+  const runner = effects.commandRunner ?? createCommandRunner();
   const state = await readIngestState(options.storeDir);
   let committedState = await readIngestStateText(options.storeDir);
   const now = effects.now();
@@ -268,15 +275,22 @@ async function runOver(
     const next = { ...state, ...collectEntries(advanceSources(runs, settledGroups, groups, nowText)) };
     const text = serializeIngestState(next);
     await writeIngestState(options.storeDir, next, effects.pid);
+    let hash: string;
     try {
-      const hash = await committer.commit([...files, STATE_PATH], message);
+      hash = await committer.commit([...files, STATE_PATH], message);
       committedState = text;
-      return hash;
     } catch (error) {
       await onFailure();
       await restoreIngestStateText(options.storeDir, committedState);
       throw new IngestCommitError(`${message}: the commit failed: ${describeError(error)}`, { cause: error });
     }
+    if (config.afterCommit !== undefined) {
+      const outcome = await runner.run(config.afterCommit, options.storeDir);
+      if (outcome.status !== 'exited' || outcome.code !== 0) {
+        throw new IngestCommitError(describeAfterCommitFailure(message, config.afterCommit, outcome, hash));
+      }
+    }
+    return hash;
   }
 
   for (const group of groups) {

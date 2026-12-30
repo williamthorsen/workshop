@@ -14,6 +14,7 @@ describe(parseIngestConfig, () => {
       excludeLabels: [],
       excludeSenders: [],
       readTimeMaxAgeMs: 86_400_000,
+      afterCommit: undefined,
       kinds: [],
       evidence: undefined,
       context: { maxRecords: 50, senderContact: 'email', linked: [] },
@@ -29,6 +30,7 @@ describe(parseIngestConfig, () => {
         'exclude-labels: [CATEGORY_PROMOTIONS]',
         'exclude-senders: [news@example.com, "@ads.example"]',
         'read-time-max-age: 12h',
+        'after-commit: [git, push, --quiet]',
       ].join('\n'),
       FILE,
     );
@@ -37,6 +39,7 @@ describe(parseIngestConfig, () => {
       excludeLabels: ['CATEGORY_PROMOTIONS'],
       excludeSenders: ['news@example.com', '@ads.example'],
       readTimeMaxAgeMs: 43_200_000,
+      afterCommit: ['git', 'push', '--quiet'],
     });
   });
 
@@ -115,6 +118,13 @@ describe(parseIngestConfig, () => {
     ['a start without an offset', 'start: 2026-12-01T00:00:00\nbudget: 5\n', '/start: must match format "date-time"'],
     ['an empty label', 'start: 2026-12-01T00:00:00Z\nbudget: 5\nexclude-labels: [""]\n', '/exclude-labels/0'],
     ['a malformed duration', 'start: 2026-12-01T00:00:00Z\nbudget: 5\nread-time-max-age: 1w\n', '/read-time-max-age'],
+    ['an empty after-commit', 'start: 2026-12-01T00:00:00Z\nbudget: 5\nafter-commit: []\n', '/after-commit'],
+    ['an after-commit string', 'start: 2026-12-01T00:00:00Z\nbudget: 5\nafter-commit: git push\n', '/after-commit'],
+    [
+      'an after-commit with an empty argument',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nafter-commit: [git, ""]\n',
+      '/after-commit/1',
+    ],
     [
       'an unknown key under a source',
       'start: 2026-12-01T00:00:00Z\nbudget: 5\nsources:\n  a:\n    from: x\n',

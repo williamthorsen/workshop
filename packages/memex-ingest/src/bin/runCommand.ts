@@ -12,7 +12,8 @@ source that the feed names, keep the items that its watermark does not cover, dr
 labels and those that already have an evidence record, pass each group of new items and its context to the judge within
 the budget that ingest/config.yaml sets, write the judge's records through memex, and write ingest/state.json. Each
 group that writes records is committed with the state as advanced through it, and nothing else, so the store must be in
-a git work tree; a state that advances after the last group is committed alone. An update to a record file with
+a git work tree; a state that advances after the last group is committed alone. The after-commit command that
+ingest/config.yaml sets runs in the store after each commit. An update to a record file with
 uncommitted changes is rejected, and a group whose files fail memex's validation is restored and judged again by the
 next run. --source runs one source and leaves the state of the others unchanged. --dry-run writes the records into a
 temporary copy of the store and reports them, leaving the store and its state unchanged and committing nothing; it still
@@ -29,9 +30,10 @@ judge calls and whether the state was written. --json prints the report alone: {
 
 A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A store outside a git
 work tree or an ingest/state.json with uncommitted changes makes the run exit 1 before it judges anything, and a
-failed commit restores that group and the state and makes the run exit 1. A rejected action or a restored group does
-not change the exit code. This release does not include a judge, so run exits 2 without reading the feed or touching the
-state.`;
+failed commit restores that group and the state and makes the run exit 1. An after-commit command that fails keeps
+its commit and makes the run exit 1, leaving the groups after it for the next run. A rejected action or a restored
+group does not change the exit code. This release does not include a judge, so run exits 2 without reading the feed or
+touching the state.`;
 
 const RUN_EPILOG = `Examples:
   memex-ingest run --feed items.jsonl
