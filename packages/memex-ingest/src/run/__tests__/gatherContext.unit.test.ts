@@ -130,6 +130,26 @@ describe(gatherContext, () => {
     expect(context.omitted).toBe(1);
   });
 
+  it("matches an entity whose stored contact differs from the sender's address in case", async () => {
+    using tree = createIngestStore({
+      files: {
+        'records/people/bo--01JH0000000000000000000009.md': renderRecordFile({
+          id: '01JH0000000000000000000009',
+          'record-type': 'entity',
+          kind: 'person',
+          title: 'Bo',
+          'created-at': '2026-01-01',
+          contacts: [{ kind: 'email', value: 'Bo@Example.com' }],
+        }),
+      },
+    });
+    const stores = await openStores([tree.dir]);
+
+    const context = gatherContext(stores, buildGroup('bo@EXAMPLE.com', 't2'), CONFIG);
+
+    expect(context.senders).toStrictEqual([{ address: 'bo@example.com', entityIds: ['01JH0000000000000000000009'] }]);
+  });
+
   it('reports a sender that no entity matches, and adds no entity for it', async () => {
     using tree = createIngestStore({ files: FILES });
     const stores = await openStores([tree.dir]);

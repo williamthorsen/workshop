@@ -228,7 +228,13 @@ function reportWithoutWrites(
   for (const action of actions) {
     const where = { source: group.source, group: group.id, items: action.items };
     if (action.action === 'propose') {
-      proposals.push({ origin: 'judge', ...where, summary: action.summary });
+      proposals.push({
+        origin: 'judge',
+        ...where,
+        summary: action.summary,
+        ...(action.fields !== undefined && { fields: action.fields }),
+        ...(action.body !== undefined && { body: action.body }),
+      });
     } else {
       rejections.push({
         action: action.action,

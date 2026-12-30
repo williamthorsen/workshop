@@ -16,9 +16,9 @@ export interface GroupContext {
 
 /**
  * Gathers a group's context in priority order: the evidence records of the group, the records that cite them, the
- * entities whose contact matches a sender's address, and the records of the `linked` kinds that reference those
- * entities. Each tier is ordered newest first by `created-at`; a record appears once, at its first tier, and the list
- * is cut at the bound.
+ * entities whose contact matches a sender's address, ignoring case, and the records of the `linked` kinds that
+ * reference those entities. Each tier is ordered newest first by `created-at`; a record appears once, at its first
+ * tier, and the list is cut at the bound.
  */
 export function gatherContext(stores: StoreSet, group: Group, config: ContextConfig): GroupContext {
   const evidence = sortNewestFirst(stores.findByExternalRef(group.source, group.id, 'group'));
@@ -27,7 +27,7 @@ export function gatherContext(stores: StoreSet, group: Group, config: ContextCon
   const addresses = [...new Set(group.items.map((item) => readAddress(item.sender).toLowerCase()))];
   const senders = addresses.map((address) => ({
     address,
-    entities: stores.findByContact(config.senderContact, address),
+    entities: findEntitiesByContact(stores, config.senderContact, address),
   }));
   const entities = sortNewestFirst(senders.flatMap((sender) => sender.entities));
   const linked = sortNewestFirst(
@@ -52,6 +52,26 @@ export function gatherContext(stores: StoreSet, group: Group, config: ContextCon
 }
 
 // region | Helpers
+
+/** Returns the entities with a contact of the given kind whose value equals the lowercased address in any case. */
+function findEntitiesByContact(stores: StoreSet, kind: string, address: string): MemexRecord[] {
+  return stores.list({ recordType: 'entity' }).filter((entity) => {
+    const contacts = entity.fields['contacts'];
+    return (
+      Array.isArray(contacts) &&
+      contacts.some(
+        (contact: unknown) =>
+          typeof contact === 'object' &&
+          contact !== null &&
+          'kind' in contact &&
+          'value' in contact &&
+          contact.kind === kind &&
+          typeof contact.value === 'string' &&
+          contact.value.toLowerCase() === address,
+      )
+    );
+  });
+}
 
 /** Reports whether a record has the rule's type and kind, and each of its listed field values. */
 function matchesRule(record: MemexRecord, rule: LinkedRecords): boolean {

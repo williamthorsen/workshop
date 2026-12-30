@@ -60,7 +60,7 @@ A value `{ "evidence-of": "<item id>" }` anywhere in `fields` stands for a refer
 
 ### Context
 
-A group's context holds, in priority order: the evidence records whose external refs name the group, the records that cite them, the entities whose contact of the `sender-contact` kind equals a sender's lowercased address, and the records of a `context.linked` entry that reference those entities. Each tier is ordered newest first by `created-at`, a record appears once, at its first tier, and the context stops at `max-records`, 50 by default, which can cut a tier partway. The report counts the records that the bound left out.
+A group's context holds, in priority order: the evidence records whose external refs name the group, the records that cite them, the entities whose contact of the `sender-contact` kind equals a sender's address, ignoring case, and the records of a `context.linked` entry that reference those entities. Each tier is ordered newest first by `created-at`, a record appears once, at its first tier, and the context stops at `max-records`, 50 by default, which can cut a tier partway. The report counts the records that the bound left out.
 
 ### Writes
 

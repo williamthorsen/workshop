@@ -153,12 +153,22 @@ describe('runIngest writes', () => {
       tree.dir,
       [buildFeedItem({ id: 'm1' })],
       createJudge(() => [
-        { action: 'propose', items: ['m1'], summary: 'A bill' },
+        { action: 'propose', items: ['m1'], summary: 'A bill', fields: PAYMENT, body: 'Due Friday.' },
         { action: 'create', items: ['m1'], fields: PAYMENT },
       ]),
     );
 
-    expect(report.proposals.map((proposal) => proposal.summary)).toStrictEqual(['A bill']);
+    expect(report.proposals).toStrictEqual([
+      {
+        origin: 'judge',
+        source: 'mail',
+        group: 't1',
+        items: ['m1'],
+        summary: 'A bill',
+        fields: PAYMENT,
+        body: 'Due Friday.',
+      },
+    ]);
     expect(report.rejections.map((rejection) => rejection.reason)).toStrictEqual([
       'ingest/config.yaml does not list any writable kinds',
     ]);
