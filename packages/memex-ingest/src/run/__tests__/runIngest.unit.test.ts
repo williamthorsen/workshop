@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createFeedSources } from '../../feed/createFeedSources.ts';
 import { LOCK_PATH, StateLockHeldError } from '../../lock/acquireStateLock.ts';
-import type { Group, Judge, Source } from '../../model/types.ts';
+import type { Group, Judge, Source, SourceRead } from '../../model/types.ts';
 import { STATE_PATH } from '../../state/readIngestState.ts';
 import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
 import { type IngestEffects, runIngest } from '../runIngest.ts';
@@ -257,6 +257,54 @@ describe(runIngest, () => {
     expect(readState(tree.dir)).toMatchObject({ sources: { mail: { cursor: 'h9', 'read-at': NOW.toISOString() } } });
   });
 
+  it('judges an item of an exact read that the watermark does not list, whatever its time', async () => {
+    using tree = createStore();
+    await runIngest({
+      storeDir: tree.dir,
+      sources: [createFixedSource({ status: 'complete', items: [buildItem('m1')], cursor: 'h1' })],
+      judge: createRecordingJudge(),
+      effects: EFFECTS,
+    });
+    const late = { ...buildItem('late'), time: '2026-12-02T09:00:00Z' };
+
+    const timed = createRecordingJudge();
+    await runIngest({
+      storeDir: tree.dir,
+      sources: [createFixedSource({ status: 'complete', items: [late] })],
+      judge: timed,
+      effects: EFFECTS,
+    });
+    const exact = createRecordingJudge();
+    await runIngest({
+      storeDir: tree.dir,
+      sources: [createFixedSource({ status: 'complete', items: [buildItem('m1'), late], exact: true })],
+      judge: exact,
+      effects: EFFECTS,
+    });
+
+    expect(timed.calls).toStrictEqual([]);
+    expect(exact.calls.flatMap((call) => call.items)).toStrictEqual(['late']);
+  });
+
+  it('after a budget stop in an exact read, judges no handled item again when the read resumes', async () => {
+    using tree = createStore('start: 2026-12-01T00:00:00Z\nbudget: 1\n');
+    const items = [
+      { ...buildItem('a1'), group: 'a', time: '2026-12-02T08:00:00Z' },
+      { ...buildItem('b1'), group: 'b', time: '2026-12-02T09:00:00Z' },
+      { ...buildItem('a2'), group: 'a', time: '2026-12-02T11:00:00Z' },
+    ];
+    const source = createFixedSource({ status: 'complete', items, cursor: 'h2', exact: true });
+
+    const first = createRecordingJudge();
+    await runIngest({ storeDir: tree.dir, sources: [source], judge: first, effects: EFFECTS });
+    const second = createRecordingJudge();
+    await runIngest({ storeDir: tree.dir, sources: [source], judge: second, effects: EFFECTS });
+
+    expect(first.calls.flatMap((call) => call.items)).toStrictEqual(['a1', 'a2']);
+    expect(second.calls.flatMap((call) => call.items)).toStrictEqual(['b1']);
+    expect(readState(tree.dir)).toMatchObject({ sources: { mail: { cursor: 'h2' } } });
+  });
+
   it('leaves the state file unchanged when nothing is new, until a read time is older than the configured age', async () => {
     using tree = createStore('start: 2026-12-01T00:00:00Z\nbudget: 10\nread-time-max-age: 1h\n');
     const feed = renderFeed([buildFeedItem()]);
@@ -353,6 +401,11 @@ function buildItem(id: string) {
     labels: [],
     text: '',
   };
+}
+
+/** Returns a source `mail` whose every read returns the given read. */
+function createFixedSource(read: SourceRead): Source {
+  return { id: 'mail', read: () => Promise.resolve(read) };
 }
 
 /** Returns a judge that records each call's source, group, and item ids, and returns no actions. */

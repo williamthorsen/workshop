@@ -19,7 +19,22 @@ export function advanceWatermark(previous: Watermark, handled: readonly Watermar
 
 /** Reports whether a watermark covers an item: its time is earlier than the watermark's, or its id is listed. */
 export function isCovered(watermark: Watermark, item: WatermarkItem): boolean {
-  return Date.parse(item.time) < Date.parse(watermark.time) || watermark.items.some((listed) => listed.id === item.id);
+  return Date.parse(item.time) < Date.parse(watermark.time) || isListed(watermark, item);
+}
+
+/** Reports whether a watermark lists an item's id, whatever the item's time. */
+export function isListed(watermark: Watermark, item: WatermarkItem): boolean {
+  return watermark.items.some((listed) => listed.id === item.id);
+}
+
+/**
+ * Returns the watermark that lists the `handled` items beside those that `previous` lists, keeping its time and
+ * pruning none, so that an exact read that resumes from the same cursor reads none of them as new.
+ */
+export function listInWatermark(previous: Watermark, handled: readonly WatermarkItem[]): Watermark {
+  const byId = new Map<string, WatermarkItem>();
+  for (const item of [...previous.items, ...handled]) byId.set(item.id, { id: item.id, time: item.time });
+  return { time: previous.time, items: byId.values().toArray().toSorted(compareWatermarkItems) };
 }
 
 // region | Helpers

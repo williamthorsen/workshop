@@ -52,7 +52,7 @@ describe(createGmailSource, () => {
 
     const read = await createSource(gmail).read(buildEntry(cursor), START);
 
-    expect(read).toMatchObject({ status: 'complete', cursor: gmail.historyId() });
+    expect(read).toMatchObject({ status: 'complete', cursor: gmail.historyId(), exact: true });
     expect(read.items.map((item) => item.id)).toStrictEqual(['new']);
     expect(gmail.calls['messages.list']).toBe(0);
   });
@@ -67,6 +67,7 @@ describe(createGmailSource, () => {
     const read = await createSource(gmail).read(buildEntry(cursor), START);
 
     expect(read).toMatchObject({ status: 'complete', cursor: gmail.historyId() });
+    expect(read).not.toHaveProperty('exact');
     expect(read.items.map((item) => item.id).toSorted()).toStrictEqual(['m1', 'm2']);
   });
 

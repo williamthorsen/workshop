@@ -14,9 +14,10 @@ export interface GmailSourceOptions {
 }
 
 /**
- * Creates a source that reads one Gmail mailbox. Its cursor is a Gmail history id: With one, a read collects the
- * messages added since it; without one, or when Gmail reports it expired, a read lists the messages since the start
- * watermark, and the run's watermark drops those already ingested. A read never yields a draft, spam, or trash.
+ * Creates a source that reads one Gmail mailbox. Its cursor is a Gmail history id: With one, an exact read collects
+ * the messages added since it, whatever their dates; without one, or when Gmail reports it expired, a read lists the
+ * messages since the start watermark, and the run's watermark drops those already ingested. A read never yields a
+ * draft, spam, or trash.
  */
 export function createGmailSource(options: GmailSourceOptions): Source {
   const client = createGmailClient({ getAccessToken: options.getAccessToken, fetch: options.fetch ?? fetch });
@@ -46,17 +47,24 @@ async function collectIds(listPage: (pageToken?: string) => Promise<GmailIdPage>
   return ids;
 }
 
-/** Collects the ids of the messages added since the cursor, or since the start watermark without a usable cursor. */
-async function collectNewIds(client: GmailClient, cursor: string | null, start: Watermark): Promise<string[]> {
+/**
+ * Collects the ids of the messages added since the cursor, which are exact, or else those listed since the start
+ * watermark, which the run filters by time.
+ */
+async function collectNewIds(
+  client: GmailClient,
+  cursor: string | null,
+  start: Watermark,
+): Promise<{ ids: string[]; exact: boolean }> {
   if (cursor !== null) {
     try {
-      return await collectIds((pageToken) => client.listHistory(cursor, pageToken));
+      return { ids: await collectIds((pageToken) => client.listHistory(cursor, pageToken)), exact: true };
     } catch (error) {
       if (!(error instanceof GmailApiError && error.status === 404)) throw error;
     }
   }
   const after = Math.floor(Date.parse(start.time) / 1000) - LISTING_MARGIN_SECONDS;
-  return collectIds((pageToken) => client.listMessages(`after:${after}`, pageToken));
+  return { ids: await collectIds((pageToken) => client.listMessages(`after:${after}`, pageToken)), exact: false };
 }
 
 /** Fetches one message and maps it to an item, or returns `undefined` for one that is deleted or skipped. */
@@ -137,8 +145,11 @@ async function readMailbox(
   }
 
   let ids: string[];
+  let exact: boolean;
   try {
-    ids = [...new Set(await collectNewIds(client, entry?.cursor ?? null, start))];
+    const collected = await collectNewIds(client, entry?.cursor ?? null, start);
+    ids = [...new Set(collected.ids)];
+    exact = collected.exact;
   } catch (error) {
     return {
       status: isAuthorizationFailure(error) ? 'unreadable' : 'incomplete',
@@ -148,7 +159,7 @@ async function readMailbox(
   }
 
   const { items, error } = await fetchItems(client, sourceId, ids, labelNames);
-  if (error === undefined) return { status: 'complete', items, cursor: historyId };
+  if (error === undefined) return { status: 'complete', items, cursor: historyId, ...(exact && { exact }) };
   if (isAuthorizationFailure(error)) return { status: 'unreadable', items: [], error: describeError(error) };
   return { status: 'incomplete', items, error: describeError(error) };
 }

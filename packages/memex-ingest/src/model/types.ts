@@ -27,6 +27,11 @@ export interface SourceRead {
   readonly items: readonly Item[];
   /** The cursor to record after a complete read; absent keeps the previous one, and `null` clears it. */
   readonly cursor?: string | null;
+  /**
+   * Whether the items are exactly those that the source added since the entry's cursor, in whatever order their times
+   * fall. The run then treats an item as new unless the watermark lists its id, whatever its time.
+   */
+  readonly exact?: boolean;
   readonly error?: string;
 }
 

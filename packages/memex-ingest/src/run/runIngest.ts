@@ -6,7 +6,7 @@ import { type IngestConfig, readIngestConfig } from '../config/readIngestConfig.
 import { acquireStateLock, isProcessRunning, type LockEffects, type LockHolder } from '../lock/acquireStateLock.ts';
 import type { Group, Item, Judge, Source, SourceRead, SourceState, Watermark } from '../model/types.ts';
 import { readIngestState } from '../state/readIngestState.ts';
-import { advanceWatermark, isCovered } from '../state/watermark.ts';
+import { advanceWatermark, isCovered, isListed, listInWatermark } from '../state/watermark.ts';
 import { writeIngestState } from '../state/writeIngestState.ts';
 import { groupItems } from './groupItems.ts';
 import { isExcludedLabel } from './isExcludedLabel.ts';
@@ -106,7 +106,10 @@ function advanceComplete(
   return {
     entry: {
       cursor: previousCursor,
-      watermark: advanceWatermark(run.start, handled, boundary.time),
+      watermark:
+        run.read.exact === true
+          ? listInWatermark(run.start, handled)
+          : advanceWatermark(run.start, handled, boundary.time),
       readAt: run.previous?.readAt ?? null,
     },
     finished: false,
@@ -155,7 +158,7 @@ async function runLocked(
     };
     const read = await readSource(source, previous, start);
     const returned = read.status === 'unreadable' ? [] : read.items;
-    const fresh = returned.filter((item) => !isCovered(start, item));
+    const fresh = returned.filter((item) => (read.exact === true ? !isListed(start, item) : !isCovered(start, item)));
     const excluded = fresh.filter(
       (item) =>
         isExcludedSender(item.sender, config.excludeSenders) || isExcludedLabel(item.labels, config.excludeLabels),

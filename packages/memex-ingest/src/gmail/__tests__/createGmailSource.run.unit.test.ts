@@ -39,6 +39,17 @@ describe('runIngest over a Gmail source', () => {
     expect(gmail.calls['messages.list']).toBe(2);
   });
 
+  it('judges a message that enters the history after a newer one, though its receipt time is older', async () => {
+    using tree = createTempTree({ 'ingest/config.yaml': CONFIG });
+    const gmail = createFakeGmail();
+    gmail.addMessage({ id: 'newer', threadId: 't1', time: '2026-12-02T10:00:05Z' });
+    await runOnce(tree.dir, gmail);
+
+    gmail.addMessage({ id: 'older', threadId: 't2', time: '2026-12-02T10:00:02Z' });
+
+    await expect(runOnce(tree.dir, gmail)).resolves.toStrictEqual(['t2:older']);
+  });
+
   it('keeps excluded Gmail categories and senders from the judge', async () => {
     using tree = createTempTree({
       'ingest/config.yaml': `${CONFIG}exclude-labels: [CATEGORY_PROMOTIONS]\nexclude-senders: ["@ads.example"]\n`,
