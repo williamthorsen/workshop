@@ -9,8 +9,8 @@ import {
   CORE_SCHEMA_BASE,
   type CoreRecordType,
   type JsonSchema,
-  readCoreSchemas,
 } from '../src/schemas/coreSchemas.ts';
+import { readSchemaFiles } from './readSchemaFiles.ts';
 
 /** The path, relative to the package root, of the module that this renderer produces. */
 export const GENERATED_TYPES_PATH = 'src/generated/core-records.ts';
@@ -23,7 +23,7 @@ const HEADER = `// Generated from schemas/v1 by \`pnpm run generate:types\`. Do 
  * schemas, formatted as the repository's Prettier config formats the committed file.
  */
 export async function renderCoreRecordTypes(): Promise<string> {
-  const schemas = readCoreSchemas();
+  const schemas = readSchemaFiles();
   const common = requireSchema(schemas.get('common'), 'common');
   const parts = [HEADER];
   for (const recordType of CORE_RECORD_TYPES) {
@@ -40,7 +40,7 @@ export async function renderCoreRecordTypes(): Promise<string> {
     );
   }
   const filePath = path.join(findPackageRoot(import.meta.url), GENERATED_TYPES_PATH);
-  const options = await resolveConfig(filePath);
+  const options = await resolveConfig(filePath, { editorconfig: true });
   return format(parts.join('\n'), { ...options, filepath: filePath });
 }
 

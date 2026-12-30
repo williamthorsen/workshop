@@ -22,7 +22,8 @@ export type CoreSchemaName = CoreRecordType | 'common' | 'store';
 /** A JSON Schema, as a plain object. */
 export type JsonSchema = Record<string, unknown>;
 
-const SCHEMA_NAMES: readonly CoreSchemaName[] = ['common', 'store', ...CORE_RECORD_TYPES];
+/** The names of the shipped schemas. */
+export const CORE_SCHEMA_NAMES: readonly CoreSchemaName[] = ['common', 'store', ...CORE_RECORD_TYPES];
 
 const schemaCache = new Map<CoreSchemaName, JsonSchema>();
 
@@ -40,7 +41,7 @@ export function isCoreRecordType(recordType: string): recordType is CoreRecordTy
 export function readCoreSchemas(): ReadonlyMap<CoreSchemaName, JsonSchema> {
   if (schemaCache.size === 0) {
     const directory = path.join(findPackageRoot(import.meta.url), 'schemas', 'v1');
-    for (const name of SCHEMA_NAMES) {
+    for (const name of CORE_SCHEMA_NAMES) {
       schemaCache.set(name, readSchemaFile(path.join(directory, `${name}.schema.json`)));
     }
   }
