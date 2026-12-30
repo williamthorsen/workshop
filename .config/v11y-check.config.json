@@ -199,6 +199,43 @@
   },
   "prod": {
     "severityThreshold": "low",
-    "allowlist": []
+    "allowlist": [
+      {
+        "addedAt": "2026-12-30T03:24:17.822Z",
+        "id": "1254456",
+        "reason": "Added by v11y sync at 2026-12-30 03:24:17 UTC",
+        "url": "https://github.com/advisories/GHSA-42h4-gpjh-8xhf"
+      },
+      {
+        "addedAt": "2026-12-30T03:24:17.822Z",
+        "id": "1254457",
+        "reason": "Added by v11y sync at 2026-12-30 03:24:17 UTC",
+        "url": "https://github.com/advisories/GHSA-qx47-vpjg-465w"
+      },
+      {
+        "addedAt": "2026-12-30T03:24:17.822Z",
+        "id": "1254458",
+        "reason": "Added by v11y sync at 2026-12-30 03:24:17 UTC",
+        "url": "https://github.com/advisories/GHSA-f3vc-4w2g-4762"
+      },
+      {
+        "addedAt": "2026-12-30T03:24:17.822Z",
+        "id": "1254459",
+        "reason": "Added by v11y sync at 2026-12-30 03:24:17 UTC",
+        "url": "https://github.com/advisories/GHSA-5pwf-qwq7-cwxj"
+      },
+      {
+        "addedAt": "2026-12-30T03:24:17.822Z",
+        "id": "1254460",
+        "reason": "Added by v11y sync at 2026-12-30 03:24:17 UTC",
+        "url": "https://github.com/advisories/GHSA-pvqx-4ghw-x6gp"
+      },
+      {
+        "addedAt": "2026-12-30T03:24:17.822Z",
+        "id": "1254538",
+        "reason": "Added by v11y sync at 2026-12-30 03:24:17 UTC",
+        "url": "https://github.com/advisories/GHSA-67qx-9g9r-35qr"
+      }
+    ]
   }
 }
