@@ -19,6 +19,8 @@ export interface RunFeedOptions {
   readonly feed: string | undefined;
   /** The one source to run, when the run is limited to it. */
   readonly source: string | undefined;
+  /** Whether to write the records into a temporary copy of the store and leave the store and its state unchanged. */
+  readonly dryRun: boolean;
   readonly effects: RunEffects;
 }
 
@@ -38,7 +40,7 @@ export interface RunFeedFailure {
  * name. The judge is checked before the feed is read, so a run without one never takes the state's lock.
  */
 export async function runFeed(options: RunFeedOptions): Promise<RunFeedResult> {
-  const { effects, feed, source } = options;
+  const { dryRun, effects, feed, source } = options;
   if (feed === undefined) throw new UsageError('--feed is required: give a feed path, or - to read it from stdin');
   const storeDir = findIngestStore(effects.cwd(), 'run');
   if (effects.judge === undefined) {
@@ -61,7 +63,7 @@ export async function runFeed(options: RunFeedOptions): Promise<RunFeedResult> {
   if (source !== undefined && sources.length === 0) throw new UsageError(describeUnknownSource(source, named));
 
   try {
-    const report = await runIngest({ storeDir, sources, judge: effects.judge, effects });
+    const report = await runIngest({ storeDir, sources, judge: effects.judge, dryRun, effects });
     return { kind: 'report', report };
   } catch (error) {
     if (isAnticipated(error)) return { kind: 'failed', message: error.message };

@@ -8,22 +8,28 @@ import { writeOutput } from './writeOutput.ts';
 const { defineCommand } = createCli<RunEffects>();
 
 const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory over a feed: read each source that the
-feed names, keep the items that its watermark does not cover, drop the items of excluded senders and labels, pass
-each group of new items to the judge within the budget that ingest/config.yaml sets, and write ingest/state.json.
---source runs one source and leaves the state of the others unchanged. The feed is JSON Lines, from a file or from
-stdin with --feed -; the package's docs/design.md states its format.
+feed names, keep the items that its watermark does not cover, drop the items of excluded senders and labels and
+those that already have an evidence record, pass each group of new items and its context to the judge within the
+budget that ingest/config.yaml sets, write the judge's records through memex, and write ingest/state.json. --source
+runs one source and leaves the state of the others unchanged. --dry-run writes the records into a temporary copy of
+the store and reports them, leaving the store and its state unchanged; it still calls the judge. The feed is JSON
+Lines, from a file or from stdin with --feed -; the package's docs/design.md states its format and the config.
 
 Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran
-out, or unreadable), the items read, the new ones, those excluded, those judged, and its error, separated by tabs.
-A summary on stderr states the judge calls and whether the state was written. --json prints the report alone:
-{"sources": [...], "judgeCalls", "budgetExhausted", "stateWritten"}, and "lockReclaimed" when the run replaced a
-stale lock.
+out, or unreadable), the items read, the new ones, those excluded, those already recorded, those judged, the records
+written, the proposals, the rejected actions, and its error, separated by tabs. Stderr names each record written,
+each proposal, and each rejected action with memex's findings, then states the judge calls and whether the state
+was written. --json prints the report alone: {"sources": [...], "judgeCalls", "budgetExhausted", "stateWritten",
+"writes": [...], "proposals": [...], "rejections": [...], "contextOmitted", "dryRun"}, and "lockReclaimed" when
+the run replaced a stale lock.
 
-A source that cannot be read keeps its state, the other sources still run, and the run exits 1. This release does
-not include a judge, so run exits 2 without reading the feed or touching the state.`;
+A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A rejected action
+does not change the exit code. This release does not include a judge, so run exits 2 without reading the feed or
+touching the state.`;
 
 const RUN_EPILOG = `Examples:
   memex-ingest run --feed items.jsonl
+  memex-ingest run --feed items.jsonl --dry-run
   fetch-mail | memex-ingest run --feed - --source mail --json`;
 
 /** The `run` command, which runs the ingestion loop over a feed. */
@@ -32,12 +38,18 @@ export const runCommand: Command<RunEffects> = defineCommand({
   description: RUN_DESCRIPTION,
   epilog: RUN_EPILOG,
   flags: {
+    dryRun: { type: 'boolean', description: 'Report the writes and leave the store and its state unchanged' },
     feed: { type: 'string', description: 'The feed to read, or - for stdin (required)', valueHint: 'path|-' },
     json: { type: 'boolean', description: 'Print the report as JSON' },
     source: { type: 'string', description: 'Run only this source of the feed', valueHint: 'id' },
   },
   run: async ({ context, flags, stderr, stdout }) => {
-    const result = await runFeed({ feed: flags.feed, source: flags.source, effects: context });
+    const result = await runFeed({
+      feed: flags.feed,
+      source: flags.source,
+      dryRun: flags.dryRun,
+      effects: context,
+    });
     return writeOutput(renderRun(result, { json: flags.json }), { stderr, stdout });
   },
 });

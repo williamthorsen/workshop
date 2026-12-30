@@ -6,9 +6,9 @@ import type { RunFeedResult } from './runFeed.ts';
 import type { RenderedOutput } from './writeOutput.ts';
 
 /**
- * Renders what `memex-ingest run` did: one tab-separated line per source on stdout and a summary on stderr, or under
- * `json` the report alone on stdout. A run in which a source could not be read exits 1 and names those sources on
- * stderr in either form.
+ * Renders what `memex-ingest run` did: one tab-separated line per source on stdout, and on stderr a line per record
+ * written, proposal, and rejected action, then a summary; or under `json` the report alone on stdout. A run in which a
+ * source could not be read exits 1 and names those sources on stderr in either form.
  */
 export function renderRun(result: RunFeedResult, options: { readonly json: boolean }): RenderedOutput {
   if (result.kind === 'failed') {
@@ -21,29 +21,77 @@ export function renderRun(result: RunFeedResult, options: { readonly json: boole
   if (options.json) {
     return { exitCode, stderr: failure, stdout: `${serializeReadout({ data: report, sensitive: [] })}\n` };
   }
-  return { exitCode, stderr: renderSummary(report) + failure, stdout: report.sources.map(renderLine).join('') };
+  return {
+    exitCode,
+    stderr: prefixLines([...renderOutcomes(report), ...renderSummary(report)]) + failure,
+    stdout: report.sources.map((source) => renderLine(source, report)).join(''),
+  };
 }
 
 // region | Helpers
 
-/** Renders a source as its id, status, items read, new, excluded, and judged, and its error, separated by tabs. */
-function renderLine(source: SourceReport): string {
-  return [source.id, source.status, source.read, source.new, source.excluded, source.judged, source.error ?? '']
+/** Prefixes each line with the command's name and ends it with a newline. */
+function prefixLines(lines: readonly string[]): string {
+  return lines.map((line) => `memex-ingest run: ${line}\n`).join('');
+}
+
+/**
+ * Renders a source as its id, status, items read, new, excluded, recorded, and judged, its records written,
+ * proposals, and rejected actions, and its error, separated by tabs.
+ */
+function renderLine(source: SourceReport, report: IngestReport): string {
+  const own = (outcome: { readonly source: string }) => outcome.source === source.id;
+  return [
+    source.id,
+    source.status,
+    source.read,
+    source.new,
+    source.excluded,
+    source.recorded,
+    source.judged,
+    report.writes.filter(own).length,
+    report.proposals.filter(own).length,
+    report.rejections.filter(own).length,
+    source.error ?? '',
+  ]
     .join('\t')
     .concat('\n');
 }
 
-/** Renders the lines that state what the run changed: the state file, a replaced lock, and an exhausted budget. */
-function renderSummary(report: IngestReport): string {
+/** Renders a line per record written, proposal, and rejected action, with an indented line per memex finding. */
+function renderOutcomes(report: IngestReport): string[] {
+  const lines: string[] = [];
+  for (const write of report.writes) {
+    const kind = write.kind === undefined ? write.recordType : `${write.recordType}/${write.kind}`;
+    const evidence = write.evidence ? ` (evidence of ${write.items.join(', ')})` : '';
+    lines.push(`${write.action === 'create' ? 'created' : 'updated'} ${kind} ${write.path}${evidence}`);
+  }
+  for (const proposal of report.proposals) {
+    lines.push(`proposed for ${proposal.source}/${proposal.group}: ${proposal.summary}`);
+  }
+  for (const rejection of report.rejections) {
+    lines.push(`rejected ${rejection.action} for ${rejection.source}/${rejection.group}: ${rejection.reason}`);
+    for (const finding of rejection.findings ?? []) lines.push(`  ${finding}`);
+  }
+  return lines;
+}
+
+/**
+ * Renders the lines that state what the run changed: the state file, a replaced lock, an exhausted budget, the
+ * records that the context's bound left out, and a dry run.
+ */
+function renderSummary(report: IngestReport): string[] {
   const lines: string[] = [];
   if (report.lockReclaimed !== undefined) {
     const { host, pid, startedAt } = report.lockReclaimed;
     lines.push(`replaced the stale lock of pid ${pid} on ${host}, started at ${startedAt}`);
   }
   if (report.budgetExhausted) lines.push('spent the budget; the next run judges the groups that this one did not');
+  if (report.contextOmitted > 0) lines.push(`the context bound left out ${report.contextOmitted} records`);
+  if (report.dryRun) lines.push('dry run: wrote no records to the store');
   const calls = `${report.judgeCalls} judge ${report.judgeCalls === 1 ? 'call' : 'calls'}`;
   lines.push(`${calls}; ${report.stateWritten ? 'wrote ingest/state.json' : 'left ingest/state.json unchanged'}`);
-  return lines.map((line) => `memex-ingest run: ${line}\n`).join('');
+  return lines;
 }
 
 // endregion | Helpers
