@@ -302,6 +302,9 @@ function openStores(sources: StoreSource[]): Promise<StoreSet>;
 /** A store's directory, which opens writable, or a `FileSource`, which opens read-only. */
 type StoreSource = string | FileSource;
 
+/** Returns the nearest directory, from `start` upward, that contains a store's `store.yaml`, or `undefined`. */
+function findStoreRoot(start: string): string | undefined;
+
 /**
  * Creates a record in the store at the given directory without opening the store. It reads `store.yaml`, the schemas,
  * the file listing, and only the records that the new record references.

@@ -1,6 +1,6 @@
 # memex-ingest: design
 
-Status: The loop is implemented as the library export `runIngest`, through the judge step, with the feed source. The CLI, the context, the writes, the Gmail source, and the Claude judge are not. The open questions at the end are the ones on which a decision is still needed.
+Status: The loop is implemented as the library export `runIngest`, through the judge step, with the feed source, and the `memex-ingest` binary runs it as `run` and prints the state as `state show`. The context, the writes, the Gmail source, the Claude judge, and the `run` options and `auth` command that need them are not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -106,8 +106,10 @@ A run creates `ingest/state.lock` before it reads the state and removes it when 
 
 The binary is `memex-ingest`.
 
-- `run [--source <id>] [--dry-run] [--item <id>]`: Runs the loop, for every source or one. `--dry-run` judges without writing, and `--item` with it explains the judgment of one item.
-- `state`: Prints each source's cursor, watermark, and read time.
+Each command works on the store that contains the working directory, which memex's `findStoreRoot` finds.
+
+- `run --feed <path|-> [--source <id>] [--json] [--dry-run] [--item <id>]`: Runs the loop over the sources that a feed names, or over the one that `--source` names, leaving the others' state unchanged, and reports per source. `--dry-run` judges without writing, and `--item` with it explains the judgment of one item; neither is implemented yet. A source that cannot be read makes the run exit 1 after the other sources run. Without a judge, `run` exits 2 before it reads the feed.
+- `state show [--json]`: Prints each source's cursor, watermark, and read time, without taking the lock.
 - `auth <source>`: Stores the credentials of a source.
 
 ## Decisions
