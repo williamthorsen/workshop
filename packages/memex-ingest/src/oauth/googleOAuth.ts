@@ -40,7 +40,7 @@ export interface OAuthTokens {
   readonly refreshToken: string;
 }
 
-/** Builds the consent URL for read-only Gmail access, asking for offline access so that Google issues a refresh token. */
+/** Builds the consent URL for read-only Gmail access, with offline access so that Google issues a refresh token. */
 export function buildAuthorizationUrl(options: {
   readonly clientId: string;
   readonly redirectUri: string;

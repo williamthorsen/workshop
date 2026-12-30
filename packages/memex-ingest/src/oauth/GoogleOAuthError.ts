@@ -1,4 +1,4 @@
-/** A step of Google's OAuth flow that failed: a redirect that carries an error or arrives late, or a refused exchange. */
+/** A failed step of Google's OAuth flow: a redirect with an error or none in time, or a failed code exchange. */
 export class GoogleOAuthError extends Error {
   override readonly name = 'GoogleOAuthError';
 
