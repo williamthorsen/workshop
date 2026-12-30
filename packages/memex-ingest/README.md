@@ -42,6 +42,17 @@ judge:
 
 The judge needs an Anthropic API credential: Sign in once with `ant auth login`, or, for a scheduled run on a machine without a sign-in, set `ANTHROPIC_API_KEY`. `run --dry-run` reports the records that a run would write without changing the store, and still calls the judge. `memex-ingest <command> --help` describes each command's output and exit codes, and the [design](docs/design.md#cli) states what each command does.
 
+## Agent skill
+
+The package ships a `run-memex-ingest` agent skill, which writes a store's `ingest/config.yaml` from its `store.yaml`, checks it without a model call, runs an ingestion with the developer's approval before each run, and diagnoses a run from its report. A repository adopts it by declaring the package in its `.agents/codeassembly.yaml`, then running `codeassembly sync`:
+
+```yaml
+packages:
+  use: ['@williamthorsen/memex-ingest']
+```
+
+Then ask the agent to set up ingestion for the store, to run it, or to find out why a run failed.
+
 <!-- section:release-notes --><!-- /section:release-notes -->
 
 ## Installation
