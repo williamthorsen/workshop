@@ -35,6 +35,7 @@ Every function addresses the agent by its label, in the current user's `gui` dom
 
 - `installAgent(spec)`: Writes `~/Library/LaunchAgents/<label>.plist` and bootstraps it, replacing any agent loaded under the label. Leaves the agent untouched when the plist on disk already matches and launchd holds it, so a call on every configuration sync restarts nothing. Resolves with `{ plistPath, changed }`, where `changed` reports whether it wrote the plist or loaded the agent.
 - `readAgentState(label)`: Resolves with `{ loaded: false }`, or `{ loaded: true, pid, lastExitCode }`. `pid` is set while the agent's process runs, and `lastExitCode` once it has exited.
+- `readAgentSpec(label)`: Resolves with `undefined` when the agent's plist does not exist, and otherwise with the `AgentSpec` that renders it, whose `environment` includes the `PATH` that the plist sets. Rejects, naming the path, for a plist that `renderPlist` could not have written.
 - `restartAgent(label)`: Kills the agent's process and starts it again, which a keep-alive agent needs to load new code. Rejects when launchctl refuses.
 - `uninstallAgent(label)`: Boots the agent out and removes its plist. Resolves with `{ wasLoaded }`, which reports whether launchd held it. Rejects, keeping the plist, when the bootout fails and launchd still holds the agent.
 - `renderPlist(spec, { homebrewBin })`: Returns the plist that `installAgent` writes, without touching the machine.
