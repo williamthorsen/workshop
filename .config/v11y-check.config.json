@@ -188,6 +188,12 @@
         "id": "1255085",
         "reason": "Added by v11y sync at 2026-12-30 00:49:02 UTC",
         "url": "https://github.com/advisories/GHSA-p4w4-63wp-74wq"
+      },
+      {
+        "addedAt": "2026-12-30T01:39:19.496Z",
+        "id": "1255091",
+        "reason": "Added by v11y sync at 2026-12-30 01:39:19 UTC",
+        "url": "https://github.com/advisories/GHSA-fv35-hr65-fh5c"
       }
     ]
   },
