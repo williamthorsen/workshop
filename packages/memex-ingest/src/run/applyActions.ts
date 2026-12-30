@@ -170,14 +170,14 @@ function collectEvidenceItems(value: unknown): string[] {
   return [];
 }
 
-/** Describes a record type and kind, as `task/payment` or `event`. */
-function describeKind(recordType: string, kind: string | undefined): string {
-  return kind === undefined ? recordType : `${recordType}/${kind}`;
-}
-
 /** Describes a memex finding in one line. */
 function describeFinding(finding: Finding): string {
   return finding.field === undefined ? finding.message : `${finding.field}: ${finding.message}`;
+}
+
+/** Describes a record type and kind, as `task/payment` or `event`. */
+function describeKind(recordType: string, kind: string | undefined): string {
+  return kind === undefined ? recordType : `${recordType}/${kind}`;
 }
 
 /**
@@ -242,14 +242,14 @@ function findKind(
   );
 }
 
-/** Returns the id of the item whose evidence record is the given one. */
-function itemIdOf(records: readonly { item: Item; record: MemexRecord }[], record: MemexRecord): string {
-  return records.find((entry) => entry.record.id === record.id)?.item.id ?? fail(record.id);
-}
-
 /** Reports whether a value is an object that is neither an array nor `null`. */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Returns the id of the item whose evidence record is the given one. */
+function itemIdOf(records: readonly { item: Item; record: MemexRecord }[], record: MemexRecord): string {
+  return records.find((entry) => entry.record.id === record.id)?.item.id ?? fail(record.id);
 }
 
 /** Returns the item id of a `{ "evidence-of": "<item id>" }` placeholder, or `undefined` for any other value. */
