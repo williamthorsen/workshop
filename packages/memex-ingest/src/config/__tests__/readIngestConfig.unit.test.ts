@@ -11,6 +11,7 @@ describe(parseIngestConfig, () => {
       start: '2026-12-01T00:00:00Z',
       sources: {},
       budget: 5,
+      excludeLabels: [],
       excludeSenders: [],
       readTimeMaxAgeMs: 86_400_000,
     });
@@ -22,6 +23,7 @@ describe(parseIngestConfig, () => {
         '  mail:work:',
         '    start: 2026-11-01T00:00:00Z',
         'budget: 20',
+        'exclude-labels: [CATEGORY_PROMOTIONS]',
         'exclude-senders: [news@example.com, "@ads.example"]',
         'read-time-max-age: 12h',
       ].join('\n'),
@@ -29,6 +31,7 @@ describe(parseIngestConfig, () => {
     );
     expect(config).toMatchObject({
       sources: { 'mail:work': { start: '2026-11-01T00:00:00Z' } },
+      excludeLabels: ['CATEGORY_PROMOTIONS'],
       excludeSenders: ['news@example.com', '@ads.example'],
       readTimeMaxAgeMs: 43_200_000,
     });
@@ -43,6 +46,7 @@ describe(parseIngestConfig, () => {
     ['a missing budget', 'start: 2026-12-01T00:00:00Z\n', "/: must have required property 'budget'"],
     ['a budget of zero', 'start: 2026-12-01T00:00:00Z\nbudget: 0\n', '/budget: must be >= 1'],
     ['a start without an offset', 'start: 2026-12-01T00:00:00\nbudget: 5\n', '/start: must match format "date-time"'],
+    ['an empty label', 'start: 2026-12-01T00:00:00Z\nbudget: 5\nexclude-labels: [""]\n', '/exclude-labels/0'],
     ['a malformed duration', 'start: 2026-12-01T00:00:00Z\nbudget: 5\nread-time-max-age: 1w\n', '/read-time-max-age'],
     [
       'an unknown key under a source',

@@ -51,9 +51,13 @@
     "@williamthorsen/toolbelt.packaging": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
+    "email-reply-parser": "catalog:",
+    "html-to-text": "catalog:",
+    "postal-mime": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@types/html-to-text": "catalog:",
     "@williamthorsen/toolbelt.testing": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

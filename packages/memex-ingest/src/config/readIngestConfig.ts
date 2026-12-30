@@ -20,6 +20,8 @@ export interface IngestConfig {
   readonly sources: Readonly<Record<string, { readonly start?: string }>>;
   /** The most judge calls that one run makes. */
   readonly budget: number;
+  /** Labels, matched ignoring case, whose items are never judged. */
+  readonly excludeLabels: readonly string[];
   readonly excludeSenders: readonly string[];
   /** The age past which a run that finds nothing new still records its read times. */
   readonly readTimeMaxAgeMs: number;
@@ -77,6 +79,7 @@ function toConfig(raw: RawIngestConfig): IngestConfig {
     start: raw.start,
     sources: raw.sources ?? {},
     budget: raw.budget,
+    excludeLabels: raw['exclude-labels'] ?? [],
     excludeSenders: raw['exclude-senders'] ?? [],
     readTimeMaxAgeMs,
   };

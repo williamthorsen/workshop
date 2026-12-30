@@ -8,10 +8,10 @@ import { writeOutput } from './writeOutput.ts';
 const { defineCommand } = createCli<RunEffects>();
 
 const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory over a feed: read each source that the
-feed names, keep the items that its watermark does not cover, drop excluded senders, pass each group of new items
-to the judge within the budget that ingest/config.yaml sets, and write ingest/state.json. --source runs one source
-and leaves the state of the others unchanged. The feed is JSON Lines, from a file or from stdin with --feed -; the
-package's docs/design.md states its format.
+feed names, keep the items that its watermark does not cover, drop the items of excluded senders and labels, pass
+each group of new items to the judge within the budget that ingest/config.yaml sets, and write ingest/state.json.
+--source runs one source and leaves the state of the others unchanged. The feed is JSON Lines, from a file or from
+stdin with --feed -; the package's docs/design.md states its format.
 
 Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran
 out, or unreadable), the items read, the new ones, those excluded, those judged, and its error, separated by tabs.

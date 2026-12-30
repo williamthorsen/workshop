@@ -6,9 +6,10 @@ import { type IngestConfig, readIngestConfig } from '../config/readIngestConfig.
 import { acquireStateLock, isProcessRunning, type LockEffects, type LockHolder } from '../lock/acquireStateLock.ts';
 import type { Group, Item, Judge, Source, SourceRead, SourceState, Watermark } from '../model/types.ts';
 import { readIngestState } from '../state/readIngestState.ts';
-import { advanceWatermark, isCovered } from '../state/watermark.ts';
+import { advanceWatermark, isCovered, isListed, listInWatermark } from '../state/watermark.ts';
 import { writeIngestState } from '../state/writeIngestState.ts';
 import { groupItems } from './groupItems.ts';
+import { isExcludedLabel } from './isExcludedLabel.ts';
 import { isExcludedSender } from './isExcludedSender.ts';
 
 /** What a run needs from the process and the machine; each defaults to the current process's. */
@@ -52,9 +53,9 @@ export interface IngestReport {
 
 /**
  * Runs the ingestion loop over the store at `storeDir`: Under the state's lock, it reads each source, keeps the items
- * that the source's watermark does not cover, drops excluded senders, passes each group's new items to the judge in
- * one call until the config's budget is spent, writes the state, and reports per source. A judge that throws ends the
- * run with its error and leaves the state file unchanged.
+ * that the source's watermark does not cover, drops the items of excluded senders and labels, passes each group's new
+ * items to the judge in one call until the config's budget is spent, writes the state, and reports per source. A judge
+ * that throws ends the run with its error and leaves the state file unchanged.
  */
 export async function runIngest(options: RunIngestOptions): Promise<IngestReport> {
   const effects: IngestEffects = {
@@ -105,7 +106,10 @@ function advanceComplete(
   return {
     entry: {
       cursor: previousCursor,
-      watermark: advanceWatermark(run.start, handled, boundary.time),
+      watermark:
+        run.read.exact === true
+          ? listInWatermark(run.start, handled)
+          : advanceWatermark(run.start, handled, boundary.time),
       readAt: run.previous?.readAt ?? null,
     },
     finished: false,
@@ -128,9 +132,9 @@ function isReadTimeStale(entry: SourceState | undefined, config: IngestConfig, n
 }
 
 /** Reads one source, treating a `read` that throws as an unreadable read. */
-async function readSource(source: Source, entry: SourceState | undefined): Promise<SourceRead> {
+async function readSource(source: Source, entry: SourceState | undefined, start: Watermark): Promise<SourceRead> {
   try {
-    return await source.read(entry);
+    return await source.read(entry, start);
   } catch (error) {
     return { status: 'unreadable', items: [], error: describeError(error) };
   }
@@ -152,10 +156,13 @@ async function runLocked(
       time: config.sources[source.id]?.start ?? config.start,
       items: [],
     };
-    const read = await readSource(source, previous);
+    const read = await readSource(source, previous, start);
     const returned = read.status === 'unreadable' ? [] : read.items;
-    const fresh = returned.filter((item) => !isCovered(start, item));
-    const excluded = fresh.filter((item) => isExcludedSender(item.sender, config.excludeSenders));
+    const fresh = returned.filter((item) => (read.exact === true ? !isListed(start, item) : !isCovered(start, item)));
+    const excluded = fresh.filter(
+      (item) =>
+        isExcludedSender(item.sender, config.excludeSenders) || isExcludedLabel(item.labels, config.excludeLabels),
+    );
     runs.push({ source, previous, start, read, fresh, excluded });
   }
 

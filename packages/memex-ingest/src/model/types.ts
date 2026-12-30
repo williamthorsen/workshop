@@ -27,13 +27,22 @@ export interface SourceRead {
   readonly items: readonly Item[];
   /** The cursor to record after a complete read; absent keeps the previous one, and `null` clears it. */
   readonly cursor?: string | null;
+  /**
+   * Whether the items are exactly those that the source added since the entry's cursor, in whatever order their times
+   * fall. The run then treats an item as new unless the watermark lists its id, whatever its time.
+   */
+  readonly exact?: boolean;
   readonly error?: string;
 }
 
 /** A place from which a run reads items. A `read` that throws is treated as an unreadable read. */
 export interface Source {
   readonly id: string;
-  read(entry: SourceState | undefined): Promise<SourceRead>;
+  /**
+   * Reads the source's items. `start` is the watermark that the run filters the items with: the entry's, or one at
+   * the configured start when the source does not have an entry.
+   */
+  read(entry: SourceState | undefined, start: Watermark): Promise<SourceRead>;
 }
 
 /** An action that a judge returns, resting on the items that it names. */

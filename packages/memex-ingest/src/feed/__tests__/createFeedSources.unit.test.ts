@@ -4,6 +4,8 @@ import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
 import { createFeedSources } from '../createFeedSources.ts';
 import { FeedError } from '../parseFeed.ts';
 
+const START = { time: '2026-12-01T00:00:00Z', items: [] };
+
 describe(createFeedSources, () => {
   it('returns one source per source id, in code-point order', async () => {
     const sources = createFeedSources(
@@ -16,7 +18,7 @@ describe(createFeedSources, () => {
     );
 
     expect(sources.map((source) => source.id)).toStrictEqual(['calendar', 'chat', 'mail']);
-    const reads = await Promise.all(sources.map((source) => source.read(undefined)));
+    const reads = await Promise.all(sources.map((source) => source.read(undefined, START)));
     expect(reads).toStrictEqual([
       { status: 'unreadable', items: [], error: 'token expired' },
       { status: 'complete', items: [expect.objectContaining({ id: 'c1' })] },
@@ -32,7 +34,7 @@ describe(createFeedSources, () => {
           { source: 'b', status: 'complete', cursor: null },
           { source: 'c', status: 'complete', cursor: 'h9' },
         ]),
-      ).map((source) => source.read(undefined)),
+      ).map((source) => source.read(undefined, START)),
     );
 
     expect(kept).not.toHaveProperty('cursor');

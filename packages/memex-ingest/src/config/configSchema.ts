@@ -3,6 +3,7 @@ export interface RawIngestConfig {
   readonly start: string;
   readonly sources?: Readonly<Record<string, { readonly start?: string }>>;
   readonly budget: number;
+  readonly 'exclude-labels'?: readonly string[];
   readonly 'exclude-senders'?: readonly string[];
   readonly 'read-time-max-age'?: string;
 }
@@ -23,6 +24,7 @@ export const CONFIG_SCHEMA = {
       },
     },
     budget: { type: 'integer', minimum: 1 },
+    'exclude-labels': { type: 'array', items: { type: 'string', minLength: 1 } },
     'exclude-senders': { type: 'array', items: { type: 'string', minLength: 1 } },
     'read-time-max-age': { type: 'string', pattern: '^[1-9][0-9]*[mhd]$' },
   },

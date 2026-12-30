@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Watermark } from '../../model/types.ts';
-import { advanceWatermark, isCovered } from '../watermark.ts';
+import { advanceWatermark, isCovered, isListed, listInWatermark } from '../watermark.ts';
 
 const START: Watermark = { time: '2026-12-01T00:00:00Z', items: [] };
 
@@ -23,7 +23,7 @@ describe(isCovered, () => {
 });
 
 describe(advanceWatermark, () => {
-  it('moves a finished source to its newest handled item and lists the items at that time', () => {
+  it('moves a finished source to its newest handled item and lists every handled item', () => {
     const watermark = advanceWatermark(START, [
       { id: 'b', time: '2026-12-02T10:00:00Z' },
       { id: 'a', time: '2026-12-02T09:00:00Z' },
@@ -33,10 +33,19 @@ describe(advanceWatermark, () => {
     expect(watermark).toStrictEqual({
       time: '2026-12-02T10:00:00Z',
       items: [
+        { id: 'a', time: '2026-12-02T09:00:00Z' },
         { id: 'b', time: '2026-12-02T10:00:00Z' },
         { id: 'c', time: '2026-12-02T10:00:00Z' },
       ],
     });
+  });
+
+  it('drops, for a finished source, a previous item that is earlier than the new time', () => {
+    const previous: Watermark = { time: '2026-12-02T09:00:00Z', items: [{ id: 'p', time: '2026-12-02T09:00:00Z' }] };
+
+    expect(advanceWatermark(previous, [{ id: 'a', time: '2026-12-02T10:00:00Z' }]).items).toStrictEqual([
+      { id: 'a', time: '2026-12-02T10:00:00Z' },
+    ]);
   });
 
   it('keeps the previous watermark when nothing was handled', () => {
@@ -75,5 +84,33 @@ describe(advanceWatermark, () => {
     const watermark = advanceWatermark(previous, [], '2026-12-02T11:00:00Z');
 
     expect(isCovered(watermark, { id: 'p', time: '2026-12-02T12:00:00Z' })).toBe(true);
+  });
+});
+
+describe(isListed, () => {
+  it('reports a listed id whatever the time, and not an item that is only earlier than the time', () => {
+    const watermark: Watermark = { time: '2026-12-02T10:00:00Z', items: [{ id: 'a', time: '2026-12-02T10:00:00Z' }] };
+
+    expect(isListed(watermark, { id: 'a', time: '2026-12-01T00:00:00Z' })).toBe(true);
+    expect(isListed(watermark, { id: 'old', time: '2026-12-02T09:00:00Z' })).toBe(false);
+  });
+});
+
+describe(listInWatermark, () => {
+  it('keeps the time and lists every handled item beside the previous ones, older ones included', () => {
+    const previous: Watermark = { time: '2026-12-02T10:00:00Z', items: [{ id: 'p', time: '2026-12-02T10:00:00Z' }] };
+
+    expect(
+      listInWatermark(previous, [
+        { id: 'late', time: '2026-12-02T08:00:00Z' },
+        { id: 'p', time: '2026-12-02T10:00:00Z' },
+      ]),
+    ).toStrictEqual({
+      time: '2026-12-02T10:00:00Z',
+      items: [
+        { id: 'late', time: '2026-12-02T08:00:00Z' },
+        { id: 'p', time: '2026-12-02T10:00:00Z' },
+      ],
+    });
   });
 });
