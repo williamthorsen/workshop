@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { createGmailClient } from '../createGmailClient.ts';
 import { GmailApiError } from '../GmailApiError.ts';
-import { createFakeGmail, FAKE_ACCESS_TOKEN } from '../test-utils/createFakeGmail.ts';
+import { createFakeGmail, FAKE_ACCESS_TOKEN, FAKE_EMAIL_ADDRESS } from '../test-utils/createFakeGmail.ts';
 
 describe(createGmailClient, () => {
-  it('returns the profile history id and the labels', async () => {
+  it("returns the profile's address and history id, and the labels", async () => {
     const gmail = createFakeGmail();
     const client = createClient(gmail);
     gmail.addMessage({ id: 'm1', time: '2026-12-02T10:00:00Z' });
 
-    await expect(client.getProfile()).resolves.toStrictEqual({ historyId: gmail.historyId() });
+    await expect(client.getProfile()).resolves.toStrictEqual({
+      emailAddress: FAKE_EMAIL_ADDRESS,
+      historyId: gmail.historyId(),
+    });
     await expect(client.listLabels()).resolves.toContainEqual({ id: 'Label_1', name: 'Receipts' });
   });
 
