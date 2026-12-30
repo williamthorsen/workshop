@@ -1,6 +1,6 @@
 # memex-ingest: design
 
-Status: Not implemented. The open questions at the end are the ones on which a decision is still needed.
+Status: The loop is implemented as the library export `runIngest`, through the judge step, with the feed source. The CLI, the context, the writes, the Gmail source, and the Claude judge are not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -36,8 +36,9 @@ memex-ingest turns new items from an external source into records of a [memex](.
 
 ### Files in the store
 
-- `ingest/config.yaml`: The sources, the writable kinds, the context bound, the budget, the excluded senders, the age below which a run that finds nothing new leaves a read time unwritten, and the command that runs after each commit.
-- `ingest/state.json`: Per source, a cursor, a watermark, and a read time.
+- `ingest/config.yaml`: The sources, the writable kinds, the context bound, the budget, the excluded senders, the age below which a run that finds nothing new leaves a read time unwritten, and the command that runs after each commit. [Config](#config) states the keys implemented so far.
+- `ingest/state.json`: Per source, a cursor, a watermark, and a read time, as [State](#state) states.
+- `ingest/state.lock`: Present while a run holds the state, as [Lock](#lock) states.
 
 ### Seams
 
@@ -46,6 +47,60 @@ Each seam is replaceable by a fake.
 - **`Source`:** Returns items, a new cursor, and whether the read was complete. The first source reads a feed of items from a file or stdin, so that an agent or a script can fetch from a system that the package cannot reach.
 - **`Judge`:** Takes a group and its context and returns actions. Claude is the only implementation.
 - **`StoreSet`:** memex's store, as `openStores` returns it.
+
+## Formats
+
+Every date-time is RFC 3339 with an offset, and times are compared as instants.
+
+### Feed
+
+A feed is JSON Lines; blank lines are skipped. A line that has `status` is a source line, and any other line is an item. The whole feed is validated before anything is judged, and an invalid line rejects it with the line's number.
+
+| Item field    | Required | Value                                                      |
+| ------------- | -------- | ---------------------------------------------------------- |
+| `source`      | yes      | The source id                                              |
+| `id`          | yes      | Unique within the source                                   |
+| `group`       | yes      | Unique within the source, such as a thread id              |
+| `time`        | yes      | A date-time                                                |
+| `occurred-at` | no       | A date or a date-time at which the item's subject happened |
+| `sender`      | yes      | An address, or a name and an address in angle brackets     |
+| `labels`      | yes      | A list of strings                                          |
+| `text`        | yes      | The text, naming attachments without their content         |
+
+| Source line field | Required | Value                                                                                                  |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `source`          | yes      | The source id; one source line per source                                                              |
+| `status`          | yes      | `complete`, `incomplete`, or `unreadable`                                                              |
+| `cursor`          | no       | The cursor to record after a complete read; `null` clears it, and an absent one keeps the previous one |
+| `error`           | no       | What went wrong, which the report repeats                                                              |
+
+A source that the feed names without a source line is complete and keeps its cursor.
+
+### Config
+
+| Key                  | Required | Value                                                                                                                                             |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`              | yes      | The date-time from which a source without a state entry starts                                                                                    |
+| `sources.<id>.start` | no       | That date-time for one source                                                                                                                     |
+| `budget`             | yes      | The most judge calls that one run makes, a positive integer                                                                                       |
+| `exclude-senders`    | no       | Addresses, and `@` with a domain, whose items are never judged; matched on the address, ignoring case, and a domain does not match its subdomains |
+| `read-time-max-age`  | no       | `<n>m`, `<n>h`, or `<n>d`, default `1d`: A run that finds nothing new rewrites the state only when a read time is older than this                 |
+
+Every other key is rejected.
+
+### State
+
+`ingest/state.json` is `{ "version": 1, "sources": { "<id>": entry } }`, with source ids in code-point order. An entry has:
+
+- `cursor`: The source's position, a string or `null`, which a fetcher reads to know where to resume.
+- `watermark`: `{ "time", "items": [{ "id", "time" }] }`. It covers an item that is earlier than `time` or whose id is listed; a run judges only items that it does not cover.
+- `read-at`: When the source was last read completely, or `null` before a run first finishes reading it.
+
+A complete read that judged every group takes the read's cursor, a watermark at its newest item, and the run's time. A complete read that the budget stopped keeps its cursor and read time, and its watermark covers exactly the items that the run judged or excluded. An incomplete or unreadable read leaves its entry unchanged, so the next run judges an incomplete read's items again. The file is written through a temporary file and a rename.
+
+### Lock
+
+A run creates `ingest/state.lock` before it reads the state and removes it when it ends. The lock records the run's `pid`, `host`, and `started-at`. A second run refuses to start while the lock exists, unless its holder is on the same host and not running, in which case the run replaces it and reports the holder. A run that replaces a stale lock holds `ingest/state.lock.reclaim` while it does, so that only one run replaces it; a reclaim lock left by a run that crashed refuses later runs until it is removed.
 
 ## CLI
 
@@ -82,6 +137,15 @@ The binary is `memex-ingest`.
 | `run --dry-run --item` explains one item, in place of a stored log of judged items                                                  | Idempotency comes from the cursor and the evidence records, so a log would exist only for diagnosis                                         |
 | The Gmail API, not IMAP                                                                                                             | Categories and thread ids arrive as data; IMAP can be a later source                                                                        |
 | Records and state are committed together                                                                                            | A crash cannot leave the state ahead of the records                                                                                         |
+| The watermark lists each handled item with its time, not as a bare id                                                               | An item is covered when it is earlier than the watermark or listed, and pruning the list needs each entry's time                            |
+| Excluded items count as handled                                                                                                     | Otherwise every run would read them again                                                                                                   |
+| A budget stop moves the watermark to the oldest item of the first group not judged                                                  | The next run resumes where the budget stopped rather than judging the same groups again                                                     |
+| A judge that throws ends the run and leaves the state unchanged                                                                     | The judge decides how an invalid model response is reported                                                                                 |
+| The config and feed are validated by JSON Schemas                                                                                   | A violation names its path, as memex's validation does                                                                                      |
+| The state is written in a stable order with a trailing newline                                                                      | Its diffs stay small once runs commit it                                                                                                    |
+| A group id is unique only within its source                                                                                         | Two sources can share a thread id without merging their groups                                                                              |
+| `budget` has no default                                                                                                             | Each judge call spends model capacity, so a store states its limit                                                                          |
+| The lock is a file in `ingest/`, not in the git directory                                                                           | A store need not be a git repository                                                                                                        |
 | Scheduling is left to the user                                                                                                      | A run can be scheduled by any means                                                                                                         |
 
 ## Open questions
