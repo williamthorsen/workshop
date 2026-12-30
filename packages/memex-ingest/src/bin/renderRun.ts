@@ -8,8 +8,9 @@ import type { RenderedOutput } from './writeOutput.ts';
 
 /**
  * Renders what `memex-ingest run` did: one tab-separated line per source on stdout, and on stderr a line per record
- * written, proposal, rejected action, restored group, judgment failure, and commit, then a summary; or under `json` the report alone on
- * stdout. A run in which a source could not be read exits 1 and names those sources on stderr in either form.
+ * written, proposal, rejected action, restored group, judgment failure, and commit, then a summary; or under `json` the
+ * report alone on stdout. A run in which a source could not be read exits 1 and names those sources on stderr in either
+ * form.
  */
 export function renderRun(result: RunFeedResult, options: { readonly json: boolean }): RenderedOutput {
   if (result.kind === 'failed') {

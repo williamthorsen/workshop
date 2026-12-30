@@ -260,7 +260,10 @@ function createRecordingJudge(): Judge & { groups: string[] } {
   };
 }
 
-/** Creates a temporary store with an ingestion config, by default `CONFIG`, extra files, and, when given, a state of these entries. */
+/**
+ * Creates a temporary store with an ingestion config, by default `CONFIG`, extra files, and, when given, a state of
+ * these entries.
+ */
 function createStore(
   options: {
     readonly config?: string;
