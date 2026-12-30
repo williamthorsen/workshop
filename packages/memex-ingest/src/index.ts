@@ -1,4 +1,6 @@
+export { type CommandOutcome, type CommandRunner } from './commit/CommandRunner.ts';
 export { type Committer } from './commit/Committer.ts';
+export { AFTER_COMMIT_TIMEOUT_MS, createCommandRunner } from './commit/createCommandRunner.ts';
 export { createGitCommitter } from './commit/createGitCommitter.ts';
 export { IngestCommitError } from './commit/IngestCommitError.ts';
 export { type IngestConfig, IngestConfigError, readIngestConfig } from './config/readIngestConfig.ts';
