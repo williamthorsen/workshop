@@ -668,6 +668,9 @@ importers:
       '@williamthorsen/toolbelt.packaging':
         specifier: 'catalog:'
         version: 0.10.2
+      '@williamthorsen/toolbelt.secrets':
+        specifier: 'catalog:'
+        version: 0.8.2
       ajv:
         specifier: 'catalog:'
         version: 8.21.0
