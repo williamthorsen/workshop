@@ -1,7 +1,4 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import { findPackageRoot } from '@williamthorsen/toolbelt.packaging';
+import { CORE_SCHEMAS } from '../generated/core-schemas.ts';
 
 /** The base URI of the version-1 schemas, under which each shipped schema's `$id` is its filename. */
 export const CORE_SCHEMA_BASE =
@@ -22,9 +19,12 @@ export type CoreSchemaName = CoreRecordType | 'common' | 'store';
 /** A JSON Schema, as a plain object. */
 export type JsonSchema = Record<string, unknown>;
 
-const SCHEMA_NAMES: readonly CoreSchemaName[] = ['common', 'store', ...CORE_RECORD_TYPES];
+/** The names of the shipped schemas. */
+export const CORE_SCHEMA_NAMES: readonly CoreSchemaName[] = ['common', 'store', ...CORE_RECORD_TYPES];
 
-const schemaCache = new Map<CoreSchemaName, JsonSchema>();
+const coreSchemaMap: ReadonlyMap<CoreSchemaName, JsonSchema> = new Map(
+  CORE_SCHEMA_NAMES.map((name) => [name, CORE_SCHEMAS[name]] as const),
+);
 
 /** Returns the `$id` of the shipped schema with the given name. */
 export function getCoreSchemaId(name: CoreSchemaName): string {
@@ -36,25 +36,7 @@ export function isCoreRecordType(recordType: string): recordType is CoreRecordTy
   return CORE_RECORD_TYPES.some((coreType) => coreType === recordType);
 }
 
-/** Reads the shipped version-1 schemas from the package's `schemas/v1/` directory, once per process. */
+/** Returns the shipped version-1 schemas, which the package embeds so that a bundler inlines them. */
 export function readCoreSchemas(): ReadonlyMap<CoreSchemaName, JsonSchema> {
-  if (schemaCache.size === 0) {
-    const directory = path.join(findPackageRoot(import.meta.url), 'schemas', 'v1');
-    for (const name of SCHEMA_NAMES) {
-      schemaCache.set(name, readSchemaFile(path.join(directory, `${name}.schema.json`)));
-    }
-  }
-  return schemaCache;
+  return coreSchemaMap;
 }
-
-// region | Helpers
-
-function readSchemaFile(filePath: string): JsonSchema {
-  const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`The schema at ${filePath} is not a JSON object.`);
-  }
-  return Object.fromEntries(Object.entries(parsed));
-}
-
-// endregion | Helpers

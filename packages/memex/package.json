@@ -58,6 +58,7 @@
   },
   "devDependencies": {
     "@williamthorsen/toolbelt.testing": "catalog:",
+    "esbuild": "catalog:",
     "json-schema-to-typescript": "catalog:",
     "prettier": "catalog:",
     "vite": "catalog:",
