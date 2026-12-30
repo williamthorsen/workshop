@@ -12,6 +12,7 @@ import { parseDuration } from './parseDuration.ts';
 export const CONFIG_PATH = 'ingest/config.yaml';
 
 const DEFAULT_READ_TIME_MAX_AGE = '1d';
+const DEFAULT_MAX_CONTEXT_RECORDS = 50;
 
 /** A store's ingestion config, with defaults applied. */
 export interface IngestConfig {
@@ -25,6 +26,36 @@ export interface IngestConfig {
   readonly excludeSenders: readonly string[];
   /** The age past which a run that finds nothing new still records its read times. */
   readonly readTimeMaxAgeMs: number;
+  /** The kinds that a run may write; empty when the config does not list any, and the run then writes nothing. */
+  readonly kinds: readonly ConfiguredKind[];
+  /** The type and kind of an evidence record; present whenever `kinds` is not empty. */
+  readonly evidence: { readonly recordType: string; readonly kind: string } | undefined;
+  readonly context: ContextConfig;
+}
+
+/** A writable kind as the config declares it, before it is checked against the store. */
+export interface ConfiguredKind {
+  readonly recordType: string;
+  readonly kind?: string;
+  readonly actions: readonly ('create' | 'update')[];
+  readonly guidance?: string;
+}
+
+/** What the run adds to a group's context. */
+export interface ContextConfig {
+  /** The most records in one group's context. */
+  readonly maxRecords: number;
+  /** The contact kind of an entity whose value matches a sender's address. */
+  readonly senderContact: string;
+  /** The records that reference the sender's entity and belong in the context. */
+  readonly linked: readonly LinkedRecords[];
+}
+
+/** Records of a type, and optionally a kind, whose listed fields equal the given values. */
+export interface LinkedRecords {
+  readonly recordType: string;
+  readonly kind?: string;
+  readonly fields: Readonly<Record<string, string | number | boolean>>;
 }
 
 /** An `ingest/config.yaml` that is missing, does not parse, or violates the config's schema. */
@@ -82,6 +113,25 @@ function toConfig(raw: RawIngestConfig): IngestConfig {
     excludeLabels: raw['exclude-labels'] ?? [],
     excludeSenders: raw['exclude-senders'] ?? [],
     readTimeMaxAgeMs,
+    kinds: (raw.kinds ?? []).map((entry) => ({
+      recordType: entry['record-type'],
+      actions: entry.actions,
+      ...(entry.kind !== undefined && { kind: entry.kind }),
+      ...(entry.guidance !== undefined && { guidance: entry.guidance }),
+    })),
+    evidence:
+      raw.evidence === undefined
+        ? undefined
+        : { recordType: raw.evidence['record-type'] ?? 'document', kind: raw.evidence.kind },
+    context: {
+      maxRecords: raw.context?.['max-records'] ?? DEFAULT_MAX_CONTEXT_RECORDS,
+      senderContact: raw.context?.['sender-contact'] ?? 'email',
+      linked: (raw.context?.linked ?? []).map((entry) => ({
+        recordType: entry['record-type'],
+        fields: entry.fields ?? {},
+        ...(entry.kind !== undefined && { kind: entry.kind }),
+      })),
+    },
   };
 }
 

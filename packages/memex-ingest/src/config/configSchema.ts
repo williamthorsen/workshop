@@ -6,13 +6,41 @@ export interface RawIngestConfig {
   readonly 'exclude-labels'?: readonly string[];
   readonly 'exclude-senders'?: readonly string[];
   readonly 'read-time-max-age'?: string;
+  readonly kinds?: readonly RawWritableKind[];
+  readonly evidence?: { readonly 'record-type'?: string; readonly kind: string };
+  readonly context?: {
+    readonly 'max-records'?: number;
+    readonly 'sender-contact'?: string;
+    readonly linked?: readonly RawLinkedRecords[];
+  };
 }
 
-/** The JSON Schema of `ingest/config.yaml`. Every level rejects keys that it does not declare. */
+/** A `kinds` entry as the file spells it. */
+export interface RawWritableKind {
+  readonly 'record-type': string;
+  readonly kind?: string;
+  readonly actions: readonly ('create' | 'update')[];
+  readonly guidance?: string;
+}
+
+/** A `context.linked` entry as the file spells it. */
+export interface RawLinkedRecords {
+  readonly 'record-type': string;
+  readonly kind?: string;
+  readonly fields?: Readonly<Record<string, string | number | boolean>>;
+}
+
+const NAME = { type: 'string', minLength: 1 } as const;
+
+/**
+ * The JSON Schema of `ingest/config.yaml`. Every level rejects keys that it does not declare. A run proposes entities
+ * rather than creating them, so an `entity` kind cannot allow `create`.
+ */
 export const CONFIG_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['start', 'budget'],
+  dependentRequired: { kinds: ['evidence'] },
   properties: {
     start: { type: 'string', format: 'date-time' },
     sources: {
@@ -27,5 +55,53 @@ export const CONFIG_SCHEMA = {
     'exclude-labels': { type: 'array', items: { type: 'string', minLength: 1 } },
     'exclude-senders': { type: 'array', items: { type: 'string', minLength: 1 } },
     'read-time-max-age': { type: 'string', pattern: '^[1-9][0-9]*[mhd]$' },
+    kinds: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['record-type', 'actions'],
+        properties: {
+          'record-type': NAME,
+          kind: NAME,
+          actions: { type: 'array', minItems: 1, uniqueItems: true, items: { enum: ['create', 'update'] } },
+          guidance: { type: 'string' },
+        },
+        anyOf: [
+          { properties: { 'record-type': { not: { const: 'entity' } } } },
+          { properties: { actions: { not: { type: 'array', contains: { const: 'create' } } } } },
+        ],
+      },
+    },
+    evidence: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['kind'],
+      properties: { 'record-type': NAME, kind: NAME },
+    },
+    context: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        'max-records': { type: 'integer', minimum: 1 },
+        'sender-contact': NAME,
+        linked: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['record-type'],
+            properties: {
+              'record-type': NAME,
+              kind: NAME,
+              fields: {
+                type: 'object',
+                additionalProperties: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }] },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 } as const;

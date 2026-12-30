@@ -4,7 +4,8 @@ import path from 'node:path';
 import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
-import type { Group, Judge } from '../../model/types.ts';
+import type { Judge } from '../../model/types.ts';
+import { createIngestStore } from '../../test-utils/createIngestStore.ts';
 import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
 import type { RunEffects } from '../run.ts';
 import { createRunEffects } from '../test-utils/createRunEffects.ts';
@@ -21,13 +22,13 @@ const FEED = renderFeed([
 const CHAT_ENTRY = { cursor: 'c-0', watermark: { time: '2026-12-01T00:00:00Z', items: [] }, 'read-at': null };
 
 describe('memex-ingest run', () => {
-  it('prints per source the items read, new, excluded, and judged, and a summary of what it wrote', async () => {
+  it('prints per source the counts of its items and outcomes, and a summary of what it wrote', async () => {
     using tree = createStore();
 
     await expect(runFeed(tree, ['--feed', '-'], { readStdin: () => Promise.resolve(FEED) })).resolves.toStrictEqual({
       exitCode: 0,
       stderr: 'memex-ingest run: 2 judge calls; wrote ingest/state.json\n',
-      stdout: 'chat\tcomplete\t1\t1\t0\t1\t\nmail\tcomplete\t2\t2\t1\t1\t\n',
+      stdout: 'chat\tcomplete\t1\t1\t0\t0\t1\t0\t0\t0\t\nmail\tcomplete\t2\t2\t1\t0\t1\t0\t0\t0\t\n',
     });
   });
 
@@ -40,12 +41,17 @@ describe('memex-ingest run', () => {
     expect(result.stderr).toBe('');
     expect(JSON.parse(result.stdout)).toStrictEqual({
       sources: [
-        { id: 'chat', status: 'complete', read: 1, new: 1, excluded: 0, judged: 1 },
-        { id: 'mail', status: 'complete', read: 2, new: 2, excluded: 1, judged: 1 },
+        { id: 'chat', status: 'complete', read: 1, new: 1, excluded: 0, recorded: 0, judged: 1 },
+        { id: 'mail', status: 'complete', read: 2, new: 2, excluded: 1, recorded: 0, judged: 1 },
       ],
       judgeCalls: 2,
       budgetExhausted: false,
       stateWritten: true,
+      writes: [],
+      proposals: [],
+      rejections: [],
+      contextOmitted: 0,
+      dryRun: false,
     });
   });
 
@@ -70,7 +76,7 @@ describe('memex-ingest run', () => {
     const result = await runFeed(tree, ['--feed', 'items.jsonl']);
 
     expect(result.exitCode).toBe(1);
-    expect(result.stdout).toContain('chat\tunreadable\t0\t0\t0\t0\ttoken expired\n');
+    expect(result.stdout).toContain('chat\tunreadable\t0\t0\t0\t0\t0\t0\t0\t0\ttoken expired\n');
     expect(result.stderr).toMatch(/memex-ingest run: could not read chat\n$/);
     expect(readState(tree)).toStrictEqual({
       version: 1,
@@ -125,6 +131,41 @@ describe('memex-ingest run', () => {
     expect(fs.readdirSync(path.join(tree.dir, 'ingest'))).toStrictEqual(['config.yaml']);
   });
 
+  it("names each record written, each proposal, and each rejected action with memex's findings", async () => {
+    using tree = createIngestStore({
+      files: { 'items.jsonl': renderFeed([buildFeedItem({ sender: 'bo@example.com' })]) },
+    });
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl'], { judge: createWritingJudge() });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe('mail\tcomplete\t1\t1\t0\t0\t1\t2\t1\t1\t\n');
+    const lines = result.stderr.split('\n');
+    expect(lines[0]).toMatch(
+      /^memex-ingest run: created document\/email records\/evidence\/\S+\.md \(evidence of m1\)$/,
+    );
+    expect(lines[1]).toMatch(/^memex-ingest run: created task\/payment records\/task\/pay-the-invoice--\S+\.md$/);
+    expect(lines.slice(2, 4)).toStrictEqual([
+      'memex-ingest run: proposed for mail/t1: no entity has the contact bo@example.com',
+      'memex-ingest run: rejected create for mail/t1: memex refused the record',
+    ]);
+    expect(lines[4]).toMatch(/^memex-ingest run: {3}status: /);
+    expect(lines.at(-2)).toBe('memex-ingest run: 1 judge call; wrote ingest/state.json');
+  });
+
+  it('under --dry-run, reports the writes and leaves the store and its state unchanged', async () => {
+    using tree = createIngestStore({ files: { 'items.jsonl': renderFeed([buildFeedItem()]) } });
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl', '--dry-run', '--json'], {
+      judge: createWritingJudge(),
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ dryRun: true, stateWritten: false, writes: [{}, {}] });
+    expect(tree.list('')).toStrictEqual(['ingest', 'items.jsonl', 'store.yaml']);
+    expect(tree.list('ingest')).toStrictEqual(['config.yaml']);
+  });
+
   it.each([
     { name: 'without --feed', args: [], message: /--feed is required/ },
     { name: 'for a feed path that does not exist', args: ['--feed', 'absent.jsonl'], message: /file not found/ },
@@ -150,7 +191,7 @@ function createRecordingJudge(): Judge & { groups: string[] } {
   const groups: string[] = [];
   return {
     groups,
-    judge: (group: Group) => {
+    judge: ({ group }) => {
       groups.push(`${group.source}/${group.id}`);
       return Promise.resolve([]);
     },
@@ -168,6 +209,20 @@ function createStore(
     ...(sources !== undefined && { 'ingest/state.json': `${JSON.stringify({ version: 1, sources })}\n` }),
     ...files,
   });
+}
+
+/** Returns a judge that creates a payment task resting on each group's first item, and one that memex refuses. */
+function createWritingJudge(): Judge {
+  const payment = { 'record-type': 'task', kind: 'payment', title: 'Pay the invoice', status: 'open' };
+  return {
+    judge: ({ group }) => {
+      const items = [group.items[0]?.id ?? ''];
+      return Promise.resolve([
+        { action: 'create', items, fields: payment },
+        { action: 'create', items, fields: { ...payment, title: 'Late', status: 'late' } },
+      ]);
+    },
+  };
 }
 
 /** Reads and parses the state file of a temporary store. */

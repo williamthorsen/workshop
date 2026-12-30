@@ -14,6 +14,9 @@ describe(parseIngestConfig, () => {
       excludeLabels: [],
       excludeSenders: [],
       readTimeMaxAgeMs: 86_400_000,
+      kinds: [],
+      evidence: undefined,
+      context: { maxRecords: 50, senderContact: 'email', linked: [] },
     });
 
     const config = parseIngestConfig(
@@ -37,7 +40,71 @@ describe(parseIngestConfig, () => {
     });
   });
 
+  it('reads the writable kinds, the evidence kind, and the context', () => {
+    const config = parseIngestConfig(
+      [
+        'start: 2026-12-01T00:00:00Z',
+        'budget: 5',
+        'kinds:',
+        '  - record-type: task',
+        '    kind: payment',
+        '    actions: [create, update]',
+        '    guidance: An invoice that asks for payment.',
+        '  - record-type: entity',
+        '    kind: person',
+        '    actions: [update]',
+        'evidence:',
+        '  kind: email',
+        'context:',
+        '  max-records: 10',
+        '  sender-contact: work-email',
+        '  linked:',
+        '    - record-type: task',
+        '      fields: { status: open }',
+      ].join('\n'),
+      FILE,
+    );
+
+    expect(config).toMatchObject({
+      kinds: [
+        {
+          recordType: 'task',
+          kind: 'payment',
+          actions: ['create', 'update'],
+          guidance: 'An invoice that asks for payment.',
+        },
+        { recordType: 'entity', kind: 'person', actions: ['update'] },
+      ],
+      evidence: { recordType: 'document', kind: 'email' },
+      context: {
+        maxRecords: 10,
+        senderContact: 'work-email',
+        linked: [{ recordType: 'task', fields: { status: 'open' } }],
+      },
+    });
+  });
+
   it.each([
+    [
+      'kinds without an evidence kind',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nkinds: [{ record-type: task, actions: [create] }]\n',
+      '/: must have property evidence when property kinds is present',
+    ],
+    [
+      'an entity kind that allows create',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nevidence: { kind: email }\nkinds: [{ record-type: entity, actions: [create] }]\n',
+      '/kinds/0/actions',
+    ],
+    [
+      'a kind without actions',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nevidence: { kind: email }\nkinds: [{ record-type: task, actions: [] }]\n',
+      '/kinds/0/actions',
+    ],
+    [
+      'a context bound of zero',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\ncontext: { max-records: 0 }\n',
+      '/context/max-records',
+    ],
     [
       'an unknown key',
       'start: 2026-12-01T00:00:00Z\nbudget: 5\nbugdet: 6\n',
