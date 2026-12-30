@@ -7,13 +7,14 @@ import type { RunEffects } from './run.ts';
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
-const AUTH_GMAIL_DESCRIPTION = `Grant memex-ingest read-only access to a Gmail mailbox and store the credential with which a run reads it.
+const AUTH_GMAIL_DESCRIPTION = `Grant memex-ingest read-only access to a Gmail mailbox and store the credential with
+which a run reads it.
 
-The command runs Google's OAuth flow for installed apps: It listens on a loopback port, prints Google's consent page
-and opens it in the browser, and waits up to 5 minutes for the redirect. It asks for the gmail.readonly scope alone.
-Once Google grants access, it checks that the granted mailbox is <account> and stores the OAuth client and the refresh
-token in the macOS keychain, under the service ${GMAIL_CREDENTIAL_SERVICE} with the lowercase address as the account,
-replacing any credential stored there. A consent to another account stores nothing.
+The command runs Google's OAuth flow for installed apps: It listens on a loopback port, prints the URL of Google's
+consent page and opens it in the browser, and waits up to 5 minutes for the redirect. It asks for the gmail.readonly
+scope alone. Once Google grants access, it checks that the granted mailbox is <account> and stores the OAuth client
+and the refresh token in the macOS keychain, under the service ${GMAIL_CREDENTIAL_SERVICE} with the lowercase address
+as the account, replacing any credential stored there. A consent to another account stores nothing.
 
 --client names the OAuth client's JSON, which Google Cloud console downloads for a client of type Desktop app.
 Without it, the command reuses the client of the credential already stored for <account>. The package README's

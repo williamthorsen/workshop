@@ -13,7 +13,7 @@ const { defineGroup } = createCli<RunEffects>();
 const ROOT = defineGroup({
   summary: 'Turn new items from external sources into records of a memex store.',
   epilog: `Exit codes:
-  0  Every source was read, or help or version was printed
+  0  Every source was read, auth gmail stored a credential, or help or version was printed
   1  A source could not be read, the state's lock is held, a feed file cannot be read, the ingest config, the
      state, or a feed is invalid, the store is not in a git work tree, ingest/state.json has uncommitted
      changes, a commit failed, or the model's API refused a judge call, such as for a missing credential;
