@@ -29,25 +29,23 @@ export interface StateLock {
   release(): Promise<void>;
 }
 
-/** A lock that another run holds, or one that this run cannot prove stale. */
+/** A lock that another run holds or is replacing, or one that this run cannot prove stale. */
 export class StateLockHeldError extends Error {
   override readonly name = 'StateLockHeldError';
 
   constructor(
     readonly file: string,
     readonly holder: LockHolder | undefined,
+    /** The reclaim lock of another run that is replacing a stale lock, when that is what refused this run. */
+    readonly reclaimFile?: string,
   ) {
-    super(
-      holder === undefined
-        ? `${file} exists and does not name its holder; remove it if no run is in progress`
-        : `${file} is held by pid ${holder.pid} on ${holder.host} since ${holder.startedAt}`,
-    );
+    super(describeHeldLock(file, holder, reclaimFile));
   }
 }
 
 /**
  * Acquires the state lock of the store at `storeDir`. A lock whose holder is on this host and not running is stale,
- * and is replaced; any other existing lock throws a `StateLockHeldError`.
+ * and is replaced by one run at a time; any other existing lock throws a `StateLockHeldError`.
  */
 export async function acquireStateLock(storeDir: string, effects: LockEffects): Promise<StateLock> {
   const file = path.join(storeDir, LOCK_PATH);
@@ -61,13 +59,25 @@ export async function acquireStateLock(storeDir: string, effects: LockEffects): 
   const stale = existing.holder.host === effects.host && !effects.isProcessRunning(existing.holder.pid);
   if (!stale) throw new StateLockHeldError(file, existing.holder);
 
-  // Remove the stale lock only while it is still the one that was read, so that a lock that another run created in
-  // the meantime survives.
-  const current = await readHolder(file);
-  if (current?.content === existing.content) await fs.rm(file, { force: true });
-  if (await tryCreate(file, content, effects.pid))
+  // Only the run that holds the reclaim lock replaces a stale lock, and it does so only while the lock is still the
+  // stale one that it read, so that two runs that find the same stale lock cannot both proceed.
+  const reclaimFile = `${file}${RECLAIM_SUFFIX}`;
+  if (!(await tryCreate(reclaimFile, content, effects.pid))) {
+    throw new StateLockHeldError(file, existing.holder, reclaimFile);
+  }
+  try {
+    const current = await readHolder(file);
+    if (current !== undefined && current.content !== existing.content) {
+      throw new StateLockHeldError(file, current.holder);
+    }
+    await fs.rm(file, { force: true });
+    if (!(await tryCreate(file, content, effects.pid))) {
+      throw new StateLockHeldError(file, (await readHolder(file))?.holder);
+    }
     return { reclaimed: existing.holder, release: () => releaseLock(file, content) };
-  throw new StateLockHeldError(file, (await readHolder(file))?.holder);
+  } finally {
+    await fs.rm(reclaimFile, { force: true });
+  }
 }
 
 /** Reports whether a process with the given pid is running on this machine. */
@@ -82,6 +92,15 @@ export function isProcessRunning(pid: number): boolean {
 }
 
 // region | Helpers
+
+/** Composes the message of a `StateLockHeldError`. */
+function describeHeldLock(file: string, holder: LockHolder | undefined, reclaimFile: string | undefined): string {
+  if (reclaimFile !== undefined) {
+    return `${file} is stale, and another run is replacing it; remove ${reclaimFile} if no run is in progress`;
+  }
+  if (holder === undefined) return `${file} exists and does not name its holder; remove it if no run is in progress`;
+  return `${file} is held by pid ${holder.pid} on ${holder.host} since ${holder.startedAt}`;
+}
 
 /** Parses a lock file's content, returning `undefined` for content that does not name a holder. */
 function parseHolder(content: string): LockHolder | undefined {
@@ -130,5 +149,8 @@ async function tryCreate(file: string, content: string, pid: number): Promise<bo
     await fs.rm(temporary, { force: true });
   }
 }
+
+/** The suffix of the lock that a run holds while it replaces a stale state lock. */
+const RECLAIM_SUFFIX = '.reclaim';
 
 // endregion | Helpers

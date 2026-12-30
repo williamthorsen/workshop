@@ -49,6 +49,36 @@ describe(acquireStateLock, () => {
 
     expect(lock.reclaimed).toMatchObject({ pid: 10, host: 'here' });
     expect(JSON.parse(readLock(tree.dir))).toMatchObject({ pid: 11 });
+    expect(tree.list('ingest')).toStrictEqual(['state.lock']);
+  });
+
+  it('refuses to reclaim a stale lock that another run is already replacing', async () => {
+    using tree = createTempTree({ 'store.yaml': '' });
+    await acquireStateLock(tree.dir, buildEffects({ pid: 10 }));
+    fs.writeFileSync(path.join(tree.dir, `${LOCK_PATH}.reclaim`), '{"pid":12}\n');
+
+    await expect(acquireStateLock(tree.dir, buildEffects({ pid: 11, isProcessRunning: () => false }))).rejects.toThrow(
+      `another run is replacing it; remove ${path.join(tree.dir, LOCK_PATH)}.reclaim`,
+    );
+    expect(JSON.parse(readLock(tree.dir))).toMatchObject({ pid: 10 });
+  });
+
+  it('leaves the lock of a run that replaced the stale lock after this run read it', async () => {
+    using tree = createTempTree({ 'store.yaml': '' });
+    await acquireStateLock(tree.dir, buildEffects({ pid: 10 }));
+    const lockFile = path.join(tree.dir, LOCK_PATH);
+    const replaced = `${JSON.stringify({ pid: 12, host: 'here', 'started-at': '2026-12-02T10:00:01.000Z' })}\n`;
+    // The liveness check runs between this run's read of the stale lock and its replacement of it.
+    const isProcessRunning = () => {
+      fs.writeFileSync(lockFile, replaced);
+      return false;
+    };
+
+    await expect(acquireStateLock(tree.dir, buildEffects({ pid: 11, isProcessRunning }))).rejects.toThrow(
+      'is held by pid 12',
+    );
+    expect(readLock(tree.dir)).toBe(replaced);
+    expect(tree.list('ingest')).toStrictEqual(['state.lock']);
   });
 
   it('never reclaims the lock of another host', async () => {

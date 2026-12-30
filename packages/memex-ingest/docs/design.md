@@ -100,7 +100,7 @@ A complete read that judged every group takes the read's cursor, a watermark at 
 
 ### Lock
 
-A run creates `ingest/state.lock` before it reads the state and removes it when it ends. The lock records the run's `pid`, `host`, and `started-at`. A second run refuses to start while the lock exists, unless its holder is on the same host and not running, in which case the run replaces it and reports the holder.
+A run creates `ingest/state.lock` before it reads the state and removes it when it ends. The lock records the run's `pid`, `host`, and `started-at`. A second run refuses to start while the lock exists, unless its holder is on the same host and not running, in which case the run replaces it and reports the holder. A run that replaces a stale lock holds `ingest/state.lock.reclaim` while it does, so that only one run replaces it; a reclaim lock left by a run that crashed refuses later runs until it is removed.
 
 ## CLI
 
