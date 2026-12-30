@@ -99,7 +99,7 @@ export async function exchangeCode(options: {
       body: form.toString(),
     });
   } catch (error) {
-    throw new GoogleOAuthError(undefined, `Google's token endpoint cannot be reached: ${describeError(error)}`, {
+    throw new GoogleOAuthError(undefined, `Google's token endpoint cannot be reached: ${describeError(error)}.`, {
       cause: error,
     });
   }
@@ -107,15 +107,14 @@ export async function exchangeCode(options: {
   if (!response.ok) {
     const code = readOptionalString(body, 'error');
     const description = readOptionalString(body, 'error_description') ?? response.statusText;
-    throw new GoogleOAuthError(
-      code,
-      `Google refused the code exchange (${response.status}${code === undefined ? '' : ` ${code}`}): ${description}`,
-    );
+    const status = `${response.status}${code === undefined ? '' : ` ${code}`}`;
+    const message = `Google refused the code exchange (${status})${description === '' ? '' : `: ${description}`}.`;
+    throw new GoogleOAuthError(code, message);
   }
   const accessToken = readOptionalString(body, 'access_token');
-  if (accessToken === undefined) throw new GoogleOAuthError(undefined, 'Google answered without an access token');
+  if (accessToken === undefined) throw new GoogleOAuthError(undefined, 'Google answered without an access token.');
   const refreshToken = readOptionalString(body, 'refresh_token');
-  if (refreshToken === undefined) throw new GoogleOAuthError(undefined, 'Google answered without a refresh token');
+  if (refreshToken === undefined) throw new GoogleOAuthError(undefined, 'Google answered without a refresh token.');
   return { accessToken, refreshToken };
 }
 

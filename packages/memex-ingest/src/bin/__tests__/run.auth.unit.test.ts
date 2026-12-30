@@ -150,7 +150,9 @@ describe('memex-ingest auth gmail', () => {
     const result = await authGmail([ACCOUNT, '--client', 'client.json'], google);
 
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('Google refused the code exchange (400 invalid_grant)');
+    expect(result.stderr).toContain(
+      'memex-ingest auth gmail: Google refused the code exchange (400 invalid_grant). Nothing was stored.\n',
+    );
     expect(readGmailCredential(google.store, ACCOUNT)).toBeUndefined();
   });
 
