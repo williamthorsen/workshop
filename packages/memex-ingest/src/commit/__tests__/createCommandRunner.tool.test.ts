@@ -38,6 +38,19 @@ describe(createCommandRunner, () => {
     expect(outcome.status).toBe('timed-out');
   });
 
+  it('kills a command that ignores SIGTERM once the grace period after the limit has passed', async () => {
+    using tree = createTempTree({});
+    const startedAt = Date.now();
+
+    const outcome = await createCommandRunner({ timeoutMs: 300, killGraceMs: 200 }).run(
+      [process.execPath, '-e', 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 10_000)'],
+      tree.dir,
+    );
+
+    expect(outcome.status).toBe('timed-out');
+    expect(Date.now() - startedAt).toBeLessThan(5000);
+  });
+
   it('reports a command that cannot start as errored', async () => {
     using tree = createTempTree({});
 
