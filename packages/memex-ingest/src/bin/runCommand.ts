@@ -7,25 +7,31 @@ import { writeOutput } from './writeOutput.ts';
 
 const { defineCommand } = createCli<RunEffects>();
 
-const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory over a feed: read each source that the
-feed names, keep the items that its watermark does not cover, drop the items of excluded senders and labels and
-those that already have an evidence record, pass each group of new items and its context to the judge within the
-budget that ingest/config.yaml sets, write the judge's records through memex, and write ingest/state.json. --source
-runs one source and leaves the state of the others unchanged. --dry-run writes the records into a temporary copy of
-the store and reports them, leaving the store and its state unchanged; it still calls the judge. The feed is JSON
-Lines, from a file or from stdin with --feed -; the package's docs/design.md states its format and the config.
+const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory over a feed: read each
+source that the feed names, keep the items that its watermark does not cover, drop the items of excluded senders and
+labels and those that already have an evidence record, pass each group of new items and its context to the judge within
+the budget that ingest/config.yaml sets, write the judge's records through memex, and write ingest/state.json. Each
+group that writes records is committed with the state as advanced through it, and nothing else, so the store must be in
+a git work tree; a state that advances after the last group is committed alone. An update to a record file with
+uncommitted changes is rejected, and a group whose files fail memex's validation is restored and judged again by the
+next run. --source runs one source and leaves the state of the others unchanged. --dry-run writes the records into a
+temporary copy of the store and reports them, leaving the store and its state unchanged and committing nothing; it still
+calls the judge. The feed is JSON Lines, from a file or from stdin with --feed -; the package's docs/design.md states
+its format and the config.
 
-Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran
-out, or unreadable), the items read, the new ones, those excluded, those already recorded, those judged, the records
-written, the proposals, the rejected actions, and its error, separated by tabs. Stderr names each record written,
-each proposal, and each rejected action with memex's findings, then states the judge calls and whether the state
-was written. --json prints the report alone: {"sources": [...], "judgeCalls", "budgetExhausted", "stateWritten",
-"writes": [...], "proposals": [...], "rejections": [...], "contextOmitted", "dryRun"}, and "lockReclaimed" when
-the run replaced a stale lock.
+Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran out,
+or unreadable), the items read, the new ones, those excluded, those already recorded, those judged, the records written,
+the proposals, the rejected actions, and its error, separated by tabs. Stderr names each record written, each proposal,
+each rejected action with memex's findings, each restored group with its findings, and each commit, then states the
+judge calls and whether the state was written. --json prints the report alone: {"sources": [...], "judgeCalls",
+"budgetExhausted", "stateWritten", "writes": [...], "proposals": [...], "rejections": [...], "commits": [...],
+"restorations": [...], "contextOmitted", "dryRun"}, and "lockReclaimed" when the run replaced a stale lock.
 
-A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A rejected action
-does not change the exit code. This release does not include a judge, so run exits 2 without reading the feed or
-touching the state.`;
+A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A store outside a git
+work tree or an ingest/state.json with uncommitted changes makes the run exit 1 before it judges anything, and a
+failed commit restores that group and the state and makes the run exit 1. A rejected action or a restored group does
+not change the exit code. This release does not include a judge, so run exits 2 without reading the feed or touching the
+state.`;
 
 const RUN_EPILOG = `Examples:
   memex-ingest run --feed items.jsonl

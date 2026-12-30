@@ -4,6 +4,7 @@ import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 import { describeError } from '@williamthorsen/toolbelt.errors';
 import { isMissingPathError } from '@williamthorsen/toolbelt.errors/candidate';
 
+import { IngestCommitError } from '../commit/IngestCommitError.ts';
 import { IngestConfigError } from '../config/readIngestConfig.ts';
 import { createFeedSources } from '../feed/createFeedSources.ts';
 import { FeedError } from '../feed/parseFeed.ts';
@@ -87,7 +88,12 @@ function displayFeed(feed: string): string {
 
 /** Reports whether an error is one that a run anticipates, which it reports without a stack. */
 function isAnticipated(error: unknown): error is Error {
-  return error instanceof IngestConfigError || error instanceof IngestStateError || error instanceof StateLockHeldError;
+  return (
+    error instanceof IngestCommitError ||
+    error instanceof IngestConfigError ||
+    error instanceof IngestStateError ||
+    error instanceof StateLockHeldError
+  );
 }
 
 /**

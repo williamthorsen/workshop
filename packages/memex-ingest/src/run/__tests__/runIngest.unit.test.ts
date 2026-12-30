@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
+import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import { createFeedSources } from '../../feed/createFeedSources.ts';
 import { LOCK_PATH, StateLockHeldError } from '../../lock/acquireStateLock.ts';
 import type { Judge, Source, SourceRead } from '../../model/types.ts';
@@ -44,6 +45,8 @@ describe(runIngest, () => {
       writes: [],
       proposals: [],
       rejections: [],
+      commits: [{ hash: expect.any(String), paths: ['ingest/state.json'] }],
+      restorations: [],
       contextOmitted: 0,
       dryRun: false,
     });
@@ -424,7 +427,13 @@ describe(runIngest, () => {
 
 // region | Helpers
 
-const EFFECTS: Partial<IngestEffects> = { pid: 1, host: 'here', now: () => NOW, isProcessRunning: () => true };
+const EFFECTS: Partial<IngestEffects> = {
+  pid: 1,
+  host: 'here',
+  now: () => NOW,
+  isProcessRunning: () => true,
+  committer: createFakeCommitter(),
+};
 
 /** Returns an item of source `mail` and group `t1` at 10:00 on 2 December 2026. */
 function buildItem(id: string) {

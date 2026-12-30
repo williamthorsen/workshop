@@ -5,23 +5,28 @@ import path from 'node:path';
 import { openStores, type StoreSet } from '@williamthorsen/memex';
 import { describeError } from '@williamthorsen/toolbelt.errors';
 
+import type { Committer } from '../commit/Committer.ts';
+import { createGitCommitter } from '../commit/createGitCommitter.ts';
+import { IngestCommitError } from '../commit/IngestCommitError.ts';
 import { CONFIG_PATH, type IngestConfig, readIngestConfig } from '../config/readIngestConfig.ts';
 import { resolveWritableKinds } from '../config/resolveWritableKinds.ts';
 import { acquireStateLock, isProcessRunning, type LockEffects, type LockHolder } from '../lock/acquireStateLock.ts';
-import type { Action, Group, Item, Judge, Source, SourceRead, SourceState, Watermark } from '../model/types.ts';
-import { readIngestState } from '../state/readIngestState.ts';
-import { advanceWatermark, isCovered, isListed, listInWatermark } from '../state/watermark.ts';
-import { writeIngestState } from '../state/writeIngestState.ts';
-import { applyActions } from './applyActions.ts';
+import type { Action, Group, Judge, Source, SourceState } from '../model/types.ts';
+import { readIngestState, readIngestStateText, STATE_PATH } from '../state/readIngestState.ts';
+import { restoreIngestStateText, serializeIngestState, writeIngestState } from '../state/writeIngestState.ts';
+import { advanceSources, collectEntries } from './advanceSources.ts';
+import { applyGroup } from './applyGroup.ts';
 import { gatherContext } from './gatherContext.ts';
 import { groupItems } from './groupItems.ts';
-import { isExcludedLabel } from './isExcludedLabel.ts';
-import { isExcludedSender } from './isExcludedSender.ts';
-import type { ProposalOutcome, RejectionOutcome, WriteOutcome } from './outcomes.ts';
+import type { CommitOutcome, ProposalOutcome, RejectionOutcome, RestorationOutcome, WriteOutcome } from './outcomes.ts';
 import { readAddress } from './readAddress.ts';
+import { readSourceRun, type SourceRun } from './readSourceRun.ts';
 
 /** What a run needs from the process and the machine; each defaults to the current process's. */
-export type IngestEffects = LockEffects;
+export interface IngestEffects extends LockEffects {
+  /** The store's version control, by default git in the store's directory. */
+  readonly committer?: Committer;
+}
 
 /** The inputs of one run. */
 export interface RunIngestOptions {
@@ -65,6 +70,10 @@ export interface IngestReport {
   readonly writes: readonly WriteOutcome[];
   readonly proposals: readonly ProposalOutcome[];
   readonly rejections: readonly RejectionOutcome[];
+  /** The commits that the run made, in order. */
+  readonly commits: readonly CommitOutcome[];
+  /** The groups whose files failed validation and were returned to their state before the group. */
+  readonly restorations: readonly RestorationOutcome[];
   /** The records, summed over the groups, that the context's bound left out. */
   readonly contextOmitted: number;
   /** Whether the run wrote its records into a copy of the store and left the store and its state unchanged. */
@@ -75,9 +84,11 @@ export interface IngestReport {
  * Runs the ingestion loop over the store at `storeDir`: Under the state's lock, it reads each source, keeps the items
  * that the source's watermark does not cover, drops the items of excluded senders and labels and those that already
  * have an evidence record, passes each group's new items and context to the judge in one call until the config's
- * budget is spent, applies the judge's actions through memex, writes the state, and reports per source. A run whose
- * config does not list writable kinds does not open the store and writes no records. A judge that throws ends the run
- * with its error and leaves the state file unchanged; the records of the groups before it stay written.
+ * budget is spent, applies the judge's actions through memex, commits each group that wrote records with the state
+ * as advanced through it, and reports per source. It refuses a store outside a git work tree or a state file with
+ * uncommitted changes, rejects an update to a record file with uncommitted changes, and restores a group whose files
+ * fail validation. A run whose config does not list writable kinds does not open the store and writes no records. A
+ * judge that throws, or a commit that fails, ends the run with its error, leaving the groups before it committed.
  */
 export async function runIngest(options: RunIngestOptions): Promise<IngestReport> {
   const effects: IngestEffects = {
@@ -98,64 +109,32 @@ export async function runIngest(options: RunIngestOptions): Promise<IngestReport
 
 // region | Helpers
 
-/** One source's read, with its new items split into those excluded and those to judge. */
-interface SourceRun {
-  readonly source: Source;
-  readonly previous: SourceState | undefined;
-  readonly start: Watermark;
-  readonly read: SourceRead;
-  readonly fresh: readonly Item[];
-  readonly excluded: readonly Item[];
-  /** The new items that already have an evidence record. */
-  readonly recorded: readonly Item[];
-}
-
-/** Computes a complete source's next entry, and whether every one of its groups was judged. */
-function advanceComplete(
-  run: SourceRun,
-  judgedGroups: ReadonlySet<Group>,
+/** Reports what the run did with each source, marking a complete one whose groups were not all settled as unfinished. */
+function buildSourceReports(
+  runs: readonly SourceRun[],
   groups: readonly Group[],
-  now: string,
-): { entry: SourceState; finished: boolean } {
-  const own = groups.filter((group) => group.source === run.source.id);
-  const unjudged = own.filter((group) => !judgedGroups.has(group));
-  const handled = [
-    ...run.excluded,
-    ...run.recorded,
-    ...own.filter((group) => judgedGroups.has(group)).flatMap((group) => group.items),
-  ];
-  const previousCursor = run.previous?.cursor ?? null;
-
-  const boundary = findOldest(unjudged.flatMap((group) => group.items));
-  if (boundary === undefined) {
-    const cursor = run.read.cursor === undefined ? previousCursor : run.read.cursor;
-    return { entry: { cursor, watermark: advanceWatermark(run.start, handled), readAt: now }, finished: true };
+  judgedGroups: ReadonlySet<Group>,
+  advanced: ReadonlyMap<string, { finished: boolean }>,
+): SourceReport[] {
+  const reports: SourceReport[] = [];
+  for (const run of runs) {
+    const judged = groups
+      .filter((group) => group.source === run.source.id && judgedGroups.has(group))
+      .reduce((count, group) => count + group.items.length, 0);
+    let status: SourceReport['status'] = run.read.status;
+    if (advanced.get(run.source.id)?.finished === false) status = 'unfinished';
+    reports.push({
+      id: run.source.id,
+      status,
+      read: run.read.status === 'unreadable' ? 0 : run.read.items.length,
+      new: run.fresh.length,
+      excluded: run.excluded.length,
+      recorded: run.recorded.length,
+      judged,
+      ...(run.read.error !== undefined && { error: run.read.error }),
+    });
   }
-  return {
-    entry: {
-      cursor: previousCursor,
-      watermark:
-        run.read.exact === true
-          ? listInWatermark(run.start, handled)
-          : advanceWatermark(run.start, handled, boundary.time),
-      readAt: run.previous?.readAt ?? null,
-    },
-    finished: false,
-  };
-}
-
-/** Returns the oldest of some items, or `undefined` when there are none. */
-function findOldest(items: readonly Item[]): Item | undefined {
-  let oldest: Item | undefined;
-  for (const item of items) {
-    if (oldest === undefined || Date.parse(item.time) < Date.parse(oldest.time)) oldest = item;
-  }
-  return oldest;
-}
-
-/** Reports whether an item already has an evidence record in the opened store. */
-function hasEvidence(stores: StoreSet | undefined, item: Item): boolean {
-  return stores !== undefined && stores.findByExternalRef(item.source, item.id, 'item').length > 0;
+  return reports;
 }
 
 /** Reports whether a source's entry lacks a read time, or has one older than the config's age. */
@@ -182,40 +161,6 @@ function proposeSenders(
       summary: `no entity has the contact ${sender.address}`,
       fields: { 'record-type': 'entity', contacts: [{ kind: contactKind, value: sender.address }] },
     }));
-}
-
-/** Reads one source, treating a `read` that throws as an unreadable read. */
-async function readSource(source: Source, entry: SourceState | undefined, start: Watermark): Promise<SourceRead> {
-  try {
-    return await source.read(entry, start);
-  } catch (error) {
-    return { status: 'unreadable', items: [], error: describeError(error) };
-  }
-}
-
-/**
- * Reads a source from its watermark and sorts the items that the watermark does not cover into the excluded ones and
- * those that already have an evidence record.
- */
-async function readSourceRun(
-  source: Source,
-  previous: SourceState | undefined,
-  config: IngestConfig,
-  stores: StoreSet | undefined,
-): Promise<SourceRun> {
-  const start: Watermark = previous?.watermark ?? {
-    time: config.sources[source.id]?.start ?? config.start,
-    items: [],
-  };
-  const read = await readSource(source, previous, start);
-  const returned = read.status === 'unreadable' ? [] : read.items;
-  const fresh = returned.filter((item) => (read.exact === true ? !isListed(start, item) : !isCovered(start, item)));
-  const excluded = fresh.filter(
-    (item) =>
-      isExcludedSender(item.sender, config.excludeSenders) || isExcludedLabel(item.labels, config.excludeLabels),
-  );
-  const recorded = fresh.filter((item) => !excluded.includes(item) && hasEvidence(stores, item));
-  return { source, previous, start, read, fresh, excluded, recorded };
 }
 
 /** Reports a group's proposals, and rejects its other actions, for a run that does not list writable kinds. */
@@ -257,28 +202,43 @@ async function runLocked(
   options: RunIngestOptions,
   effects: IngestEffects,
 ): Promise<Omit<IngestReport, 'lockReclaimed'>> {
+  const committer = effects.committer ?? createGitCommitter(options.storeDir);
+  if (!(await committer.isWorkTree())) {
+    throw new IngestCommitError(
+      `${options.storeDir} is not in a git work tree; a run commits its records and its state to the store's repository`,
+    );
+  }
+  if ((await committer.changedPaths([STATE_PATH])).length > 0) {
+    throw new IngestCommitError(`${STATE_PATH} has uncommitted changes; commit or discard them before a run`);
+  }
   const config = await readIngestConfig(options.storeDir);
   const dryRun = options.dryRun === true;
-  if (config.kinds.length === 0 || !dryRun) return runOver(options.storeDir, options, effects, config);
+  if (config.kinds.length === 0 || !dryRun) return runOver(options.storeDir, options, committer, effects, config);
   const copy = await fs.mkdtemp(path.join(os.tmpdir(), 'memex-ingest-dry-run-'));
   try {
     await fs.cp(options.storeDir, copy, { recursive: true, filter: (file) => path.basename(file) !== '.git' });
-    return await runOver(copy, options, effects, config);
+    return await runOver(copy, options, committer, effects, config);
   } finally {
     await fs.rm(copy, { recursive: true, force: true });
   }
 }
 
-/** Runs the loop, writing records into the store at `recordsDir` and the state into the store at `storeDir`. */
+/**
+ * Runs the loop, writing records into the store at `recordsDir` and the state into the store at `storeDir`, and,
+ * outside a dry run, commits each group that wrote records with the state as advanced through it.
+ */
 async function runOver(
   recordsDir: string,
   options: RunIngestOptions,
+  committer: Committer,
   effects: IngestEffects,
   config: IngestConfig,
 ): Promise<Omit<IngestReport, 'lockReclaimed'>> {
   const dryRun = options.dryRun === true;
   const state = await readIngestState(options.storeDir);
+  let committedState = await readIngestStateText(options.storeDir);
   const now = effects.now();
+  const nowText = now.toISOString();
   let stores = config.kinds.length === 0 ? undefined : await openStores([recordsDir]);
   const kinds =
     stores === undefined
@@ -291,10 +251,34 @@ async function runOver(
   const handledItems = new Set(runs.flatMap((run) => [...run.excluded, ...run.recorded]));
   const groups = groupItems(runs.flatMap((run) => run.fresh.filter((item) => !handledItems.has(item))));
   const judgedGroups = new Set<Group>();
+  const settledGroups = new Set<Group>();
   const writes: WriteOutcome[] = [];
   const proposals: ProposalOutcome[] = [];
   const rejections: RejectionOutcome[] = [];
+  const commits: CommitOutcome[] = [];
+  const restorations: RestorationOutcome[] = [];
   let contextOmitted = 0;
+
+  /** Writes the state, commits it with the files, and on failure restores the files and the state and throws. */
+  async function commitState(
+    files: readonly string[],
+    message: string,
+    onFailure: () => Promise<void>,
+  ): Promise<string> {
+    const next = { ...state, ...collectEntries(advanceSources(runs, settledGroups, groups, nowText)) };
+    const text = serializeIngestState(next);
+    await writeIngestState(options.storeDir, next, effects.pid);
+    try {
+      const hash = await committer.commit([...files, STATE_PATH], message);
+      committedState = text;
+      return hash;
+    } catch (error) {
+      await onFailure();
+      await restoreIngestStateText(options.storeDir, committedState);
+      throw new IngestCommitError(`${message}: the commit failed: ${describeError(error)}`, { cause: error });
+    }
+  }
+
   for (const group of groups) {
     if (judgedGroups.size >= config.budget) break;
     const context =
@@ -304,9 +288,13 @@ async function runOver(
     contextOmitted += context.omitted;
     if (stores === undefined || config.evidence === undefined) {
       reportWithoutWrites(group, actions, proposals, rejections);
+      settledGroups.add(group);
       continue;
     }
-    const applied = await applyActions({
+
+    const applied = await applyGroup({
+      recordsDir,
+      committer,
       stores,
       group,
       actions,
@@ -315,44 +303,39 @@ async function runOver(
       evidence: config.evidence,
       now,
     });
-    stores = applied.stores;
-    writes.push(...applied.writes);
     proposals.push(...applied.proposals);
     rejections.push(...applied.rejections);
-    if (applied.writes.some((write) => !write.evidence))
-      proposals.push(...proposeSenders(group, context.senders, config.context.senderContact));
+    if (applied.restoration !== undefined) {
+      restorations.push(applied.restoration);
+      continue;
+    }
+
+    stores = applied.stores;
+    writes.push(...applied.writes);
+    settledGroups.add(group);
+    const records = applied.writes.filter((write) => !write.evidence).length;
+    if (records > 0) proposals.push(...proposeSenders(group, context.senders, config.context.senderContact));
+    if (dryRun || applied.writes.length === 0) continue;
+
+    const files = applied.writes.map((write) => write.path);
+    const message = `memex-ingest: ${records} ${records === 1 ? 'record' : 'records'} from ${group.source} group ${group.id}`;
+    const hash = await commitState(files, message, applied.restore);
+    commits.push({ hash, source: group.source, group: group.id, paths: [...files, STATE_PATH] });
   }
 
-  const updates: Record<string, SourceState> = {};
-  const reports: SourceReport[] = [];
-  for (const run of runs) {
-    const judged = groups
-      .filter((group) => group.source === run.source.id && judgedGroups.has(group))
-      .reduce((count, group) => count + group.items.length, 0);
-    let status: SourceReport['status'] = run.read.status;
-    if (run.read.status === 'complete') {
-      const { entry, finished } = advanceComplete(run, judgedGroups, groups, now.toISOString());
-      updates[run.source.id] = entry;
-      if (!finished) status = 'unfinished';
-    }
-    reports.push({
-      id: run.source.id,
-      status,
-      read: run.read.status === 'unreadable' ? 0 : run.read.items.length,
-      new: run.fresh.length,
-      excluded: run.excluded.length,
-      recorded: run.recorded.length,
-      judged,
-      ...(run.read.error !== undefined && { error: run.read.error }),
-    });
-  }
+  const advanced = advanceSources(runs, settledGroups, groups, nowText);
+  const updates = collectEntries(advanced);
+  const reports = buildSourceReports(runs, groups, judgedGroups, advanced);
 
   const foundNew = runs.some((run) => run.fresh.length > 0);
   const readTimeStale = runs.some(
     (run) => run.read.status === 'complete' && isReadTimeStale(run.previous, config, now),
   );
   const stateWritten = !dryRun && Object.keys(updates).length > 0 && (foundNew || readTimeStale);
-  if (stateWritten) await writeIngestState(options.storeDir, { ...state, ...updates }, effects.pid);
+  if (stateWritten && serializeIngestState({ ...state, ...updates }) !== committedState) {
+    const message = 'memex-ingest: advance state';
+    commits.push({ hash: await commitState([], message, () => Promise.resolve()), paths: [STATE_PATH] });
+  }
 
   return {
     sources: reports,
@@ -362,6 +345,8 @@ async function runOver(
     writes,
     proposals,
     rejections,
+    commits,
+    restorations,
     contextOmitted,
     dryRun,
   };

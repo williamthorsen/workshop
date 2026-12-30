@@ -1,6 +1,6 @@
 # memex-ingest: design
 
-Status: The loop is implemented as the library export `runIngest`, with the context, the judge step, and the validated writes, with the feed source and the Gmail source, and the `memex-ingest` binary runs it over a feed as `run`, with `--dry-run`, and prints the state as `state show`. The commits and the after-commit command (#1208), the Claude judge, the `auth` command, running the Gmail source from the command line, and `run --item` are not. Until the commits exist, a run leaves its records and its state uncommitted in the working tree. The open questions at the end are the ones on which a decision is still needed.
+Status: The loop is implemented as the library export `runIngest`, with the context, the judge step, the validated writes, and the commits, with the feed source and the Gmail source, and the `memex-ingest` binary runs it over a feed as `run`, with `--dry-run`, and prints the state as `state show`. The after-commit command (#1213), the Claude judge, the `auth` command, running the Gmail source from the command line, and `run --item` are not. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -31,7 +31,7 @@ memex-ingest turns new items from an external source into records of a [memex](.
 3. **Context:** Gather the records that the config adds for each group, up to its stated bound.
 4. **Judge:** Make one model call per group, within the run's budget of calls, and receive its actions.
 5. **Validate and write:** Check each action against the writable kinds and the records that the context supplied, set the record's provenance from the items, and write it through memex.
-6. **Commit:** Commit the records with the state.
+6. **Commit:** Commit each group's records with the state as advanced through that group, as [Commits](#commits) states.
 7. **Report:** Print what the run wrote and what it proposes.
 
 ### Files in the store
@@ -47,6 +47,7 @@ Each seam is replaceable by a fake.
 - **`Source`:** `read(entry, start)` takes the source's state entry and the watermark with which the run filters its items, and returns items, a new cursor, whether the read was complete, and whether it is exact: whether its items are exactly those that the source added since the entry's cursor, whatever their times. The feed source reads items from a file or stdin, so that an agent or a script can fetch from a system that the package cannot reach; the [Gmail source](#gmail-source) reads a mailbox.
 - **`Judge`:** Takes a group, its context, and the writable kinds, and returns actions, as [Judge](#judge) states. Claude is the only implementation.
 - **`StoreSet`:** memex's store, as `openStores` returns it.
+- **`Committer`:** The store's version control, git in the store's directory by default: whether the store is in a work tree, which of some paths have uncommitted changes, and a commit of exactly some paths.
 
 ### Judge
 
@@ -71,6 +72,16 @@ Each item on which a written action rests gets one evidence record, of the confi
 A new item whose evidence record already exists counts as handled, like an excluded one, and is not judged. When no entity matches a sender of a group whose judgment led to a written record, the run proposes an entity with the sender's address as a contact.
 
 `--dry-run`, or `dryRun` in `runIngest`, copies the store, without `.git`, into a temporary directory, writes the records there, reports them, and removes the copy; the state is not written. A run whose config does not list `kinds` does not open the store: It reports the judge's proposals and rejects its other actions.
+
+### Commits
+
+A run refuses to start, before it reads any source, when the store is not in a git work tree or when `ingest/state.json` has uncommitted changes; a dry run, which checks the real store for uncommitted changes, refuses too. `state show` and the lock do not need git.
+
+For each group, the run rejects and reports an `update` whose record file has uncommitted changes, and copies the files of the other updates before it writes. After the group's writes, it validates the store through memex. When an error finding names one of the group's files, the run deletes the files that the group created, writes the copies back, and reports the group with the findings. A restored group stays unhandled, so the next run judges it again; it still counts against the budget, and the run goes on to the next group.
+
+Each other group that wrote records, evidence records included, is committed: its own files and `ingest/state.json` as advanced through that group, with `--only`, so that another staged change stays staged and out of the commit. The store's hooks run as for any commit. A group that wrote nothing does not commit, and its advance goes into the next commit. When the state that the run writes at its end differs from the last committed one, the run commits `ingest/state.json` alone.
+
+When a commit fails, the committer unstages its paths, and the run restores the group's files and the state as last committed and ends with the error. A judge that throws ends the run in the same way; the groups before it stay committed. A dry run makes no commits.
 
 ### Gmail source
 
@@ -147,7 +158,7 @@ The binary is `memex-ingest`.
 
 Each command works on the store that contains the working directory, which memex's `findStoreRoot` finds.
 
-- `run --feed <path|-> [--source <id>] [--json] [--dry-run] [--item <id>]`: Runs the loop over the sources that a feed names, or over the one that `--source` names, leaving the others' state unchanged, and reports per source, with each record written, each proposal, and each rejected action. `--dry-run` judges and reports the writes, leaving the store and the state unchanged, and `--item` with it explains the judgment of one item; `--item` is not implemented yet. A source that cannot be read makes the run exit 1 after the other sources run. Without a judge, `run` exits 2 before it reads the feed.
+- `run --feed <path|-> [--source <id>] [--json] [--dry-run] [--item <id>]`: Runs the loop over the sources that a feed names, or over the one that `--source` names, leaving the others' state unchanged, and reports per source, with each record written, each proposal, each rejected action, each restored group, and each commit. `--dry-run` judges and reports the writes, leaving the store and the state unchanged, and `--item` with it explains the judgment of one item; `--item` is not implemented yet. A source that cannot be read makes the run exit 1 after the other sources run, and a store outside a git work tree, a state file with uncommitted changes, or a failed commit makes it exit 1. Without a judge, `run` exits 2 before it reads the feed.
 - `state show [--json]`: Prints each source's cursor, watermark, and read time, without taking the lock.
 - `auth <source>`: Stores the credentials of a source.
 
@@ -189,12 +200,12 @@ Each command works on the store that contains the working directory, which memex
 | Excluded items count as handled                                                                                                      | Otherwise every run would read them again                                                                                                                   |
 | A source can declare a read exact, which the run filters by listed ids rather than by time                                           | A source whose cursor orders items differently from their times, such as Gmail's history, would otherwise lose an item that arrives late with an older time |
 | A budget stop moves the watermark to the oldest item of the first group not judged                                                   | The next run resumes where the budget stopped rather than judging the same groups again                                                                     |
-| A judge that throws ends the run and leaves the state unchanged                                                                      | The judge decides how an invalid model response is reported                                                                                                 |
+| A judge that throws ends the run and leaves the state as last committed                                                              | The judge decides how an invalid model response is reported, and the groups before it are already committed                                                 |
 | The config and feed are validated by JSON Schemas                                                                                    | A violation names its path, as memex's validation does                                                                                                      |
 | The state is written in a stable order with a trailing newline                                                                       | Its diffs stay small once runs commit it                                                                                                                    |
 | A group id is unique only within its source                                                                                          | Two sources can share a thread id without merging their groups                                                                                              |
 | `budget` has no default                                                                                                              | Each judge call spends model capacity, so a store states its limit                                                                                          |
-| The lock is a file in `ingest/`, not in the git directory                                                                            | A store need not be a git repository                                                                                                                        |
+| The lock is a file in `ingest/`, not in the git directory                                                                            | `state show` and the lock work outside git                                                                                                                  |
 | Scheduling is left to the user                                                                                                       | A run can be scheduled by any means                                                                                                                         |
 | A dry run writes into a temporary copy of the store, not through a validate-only mode of memex                                       | A later action's `closed-by` cites an evidence record created earlier in the run, which memex resolves only once the record exists                          |
 | The context is bounded by `max-records`, 50 by default, filled in priority order                                                     | The bound sets the cost of a judge call, and the group's own records matter most                                                                            |
@@ -206,6 +217,12 @@ Each command works on the store that contains the working directory, which memex
 | The config's kinds are checked against `store.yaml` when a run starts                                                                | A mistyped kind fails before any model call                                                                                                                 |
 | The evidence records of an action that memex refuses are removed                                                                     | An evidence record exists only for an item on which a written record rests                                                                                  |
 | A run whose config does not list `kinds` does not open the store                                                                     | A store without writable kinds cannot be written, and the run stays as cheap as before                                                                      |
+| A run needs a git work tree, a dry run included                                                                                      | Commits are the unit of a run, and a dry run checks the real store for uncommitted changes                                                                  |
+| A state file with uncommitted changes refuses the run before any source is read                                                      | Otherwise the run spends its budget on work that it cannot commit                                                                                           |
+| Each group is committed with the state as advanced through it                                                                        | A crash or a failed commit leaves the committed state at the last committed group                                                                           |
+| A group is restored from copies that the run takes before writing, not through `git checkout`                                        | It also works in a dry run's copy, and a file with uncommitted changes is never written, so the copy equals HEAD                                            |
+| Only an error finding on one of the group's own files restores it                                                                    | A warning, or a finding on another file, does not undo the run's work                                                                                       |
+| A failed commit restores the group and the state                                                                                     | The tree is left clean, so the next run is not refused                                                                                                      |
 
 ## Open questions
 

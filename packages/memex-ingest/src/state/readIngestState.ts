@@ -50,6 +50,16 @@ export async function readIngestState(storeDir: string): Promise<IngestState> {
   );
 }
 
+/** Reads the text of `ingest/state.json`, or returns `undefined` when the file does not exist. */
+export async function readIngestStateText(storeDir: string): Promise<string | undefined> {
+  try {
+    return await fs.readFile(path.join(storeDir, STATE_PATH), 'utf8');
+  } catch (error) {
+    if (isMissingPathError(error)) return undefined;
+    throw error;
+  }
+}
+
 // region | Helpers
 
 const validate = createValidator().compile<RawIngestState>(STATE_SCHEMA);

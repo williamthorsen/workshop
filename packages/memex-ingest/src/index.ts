@@ -1,3 +1,6 @@
+export { type Committer } from './commit/Committer.ts';
+export { createGitCommitter } from './commit/createGitCommitter.ts';
+export { IngestCommitError } from './commit/IngestCommitError.ts';
 export { type IngestConfig, IngestConfigError, readIngestConfig } from './config/readIngestConfig.ts';
 export { createFeedSources } from './feed/createFeedSources.ts';
 export { FeedError } from './feed/parseFeed.ts';
@@ -23,7 +26,13 @@ export type {
   WritableAction,
   WritableKind,
 } from './model/types.ts';
-export type { ProposalOutcome, RejectionOutcome, WriteOutcome } from './run/outcomes.ts';
+export type {
+  CommitOutcome,
+  ProposalOutcome,
+  RejectionOutcome,
+  RestorationOutcome,
+  WriteOutcome,
+} from './run/outcomes.ts';
 export {
   type IngestEffects,
   type IngestReport,

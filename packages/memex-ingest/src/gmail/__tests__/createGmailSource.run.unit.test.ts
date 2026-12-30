@@ -1,6 +1,7 @@
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
+import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import type { Judge } from '../../model/types.ts';
 import { type IngestEffects, runIngest } from '../../run/runIngest.ts';
 import { createGmailSource } from '../createGmailSource.ts';
@@ -74,6 +75,7 @@ const EFFECTS: Partial<IngestEffects> = {
   host: 'here',
   now: () => new Date('2026-12-02T12:00:00Z'),
   isProcessRunning: () => true,
+  committer: createFakeCommitter(),
 };
 
 /** Runs the loop once over a Gmail source of the fake mailbox, and returns each judged item as `group:id`. */

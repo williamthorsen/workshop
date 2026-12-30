@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
+import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import type { Judge } from '../../model/types.ts';
 import { createIngestStore } from '../../test-utils/createIngestStore.ts';
 import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
@@ -27,7 +28,9 @@ describe('memex-ingest run', () => {
 
     await expect(runFeed(tree, ['--feed', '-'], { readStdin: () => Promise.resolve(FEED) })).resolves.toStrictEqual({
       exitCode: 0,
-      stderr: 'memex-ingest run: 2 judge calls; wrote ingest/state.json\n',
+      stderr:
+        'memex-ingest run: committed 0000001 ingest/state.json\n' +
+        'memex-ingest run: 2 judge calls; wrote ingest/state.json\n',
       stdout: 'chat\tcomplete\t1\t1\t0\t0\t1\t0\t0\t0\t\nmail\tcomplete\t2\t2\t1\t0\t1\t0\t0\t0\t\n',
     });
   });
@@ -50,6 +53,8 @@ describe('memex-ingest run', () => {
       writes: [],
       proposals: [],
       rejections: [],
+      commits: [{ hash: expect.any(String), paths: ['ingest/state.json'] }],
+      restorations: [],
       contextOmitted: 0,
       dryRun: false,
     });
@@ -131,7 +136,7 @@ describe('memex-ingest run', () => {
     expect(fs.readdirSync(path.join(tree.dir, 'ingest'))).toStrictEqual(['config.yaml']);
   });
 
-  it("names each record written, each proposal, and each rejected action with memex's findings", async () => {
+  it("names each record written, proposal, rejected action with memex's findings, and commit", async () => {
     using tree = createIngestStore({
       files: { 'items.jsonl': renderFeed([buildFeedItem({ sender: 'bo@example.com' })]) },
     });
@@ -150,7 +155,24 @@ describe('memex-ingest run', () => {
       'memex-ingest run: rejected create for mail/t1: memex refused the record',
     ]);
     expect(lines[4]).toMatch(/^memex-ingest run: {3}status: /);
+    expect(lines[5]).toBe('memex-ingest run: committed 0000001 mail/t1');
     expect(lines.at(-2)).toBe('memex-ingest run: 1 judge call; wrote ingest/state.json');
+  });
+
+  it('if the state file has uncommitted changes, names it and exits 1 without judging', async () => {
+    using tree = createStore({ files: { 'items.jsonl': FEED } });
+    const judge = createRecordingJudge();
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl'], {
+      judge,
+      committer: createFakeCommitter({ changed: ['ingest/state.json'] }),
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe(
+      'memex-ingest run: ingest/state.json has uncommitted changes; commit or discard them before a run\n',
+    );
+    expect(judge.groups).toStrictEqual([]);
   });
 
   it('under --dry-run, reports the writes and leaves the store and its state unchanged', async () => {
