@@ -18,6 +18,7 @@ describe(parseIngestConfig, () => {
       kinds: [],
       evidence: undefined,
       context: { maxRecords: 50, senderContact: 'email', linked: [] },
+      judge: { model: 'claude-opus-5-5' },
     });
 
     const config = parseIngestConfig(
@@ -31,6 +32,7 @@ describe(parseIngestConfig, () => {
         'exclude-senders: [news@example.com, "@ads.example"]',
         'read-time-max-age: 12h',
         'after-commit: [git, push, --quiet]',
+        'judge: { model: claude-sonnet-5-5 }',
       ].join('\n'),
       FILE,
     );
@@ -40,6 +42,7 @@ describe(parseIngestConfig, () => {
       excludeSenders: ['news@example.com', '@ads.example'],
       readTimeMaxAgeMs: 43_200_000,
       afterCommit: ['git', 'push', '--quiet'],
+      judge: { model: 'claude-sonnet-5-5' },
     });
   });
 
@@ -124,6 +127,12 @@ describe(parseIngestConfig, () => {
       'an after-commit with an empty argument',
       'start: 2026-12-01T00:00:00Z\nbudget: 5\nafter-commit: [git, ""]\n',
       '/after-commit/1',
+    ],
+    ['an empty judge model', 'start: 2026-12-01T00:00:00Z\nbudget: 5\njudge: { model: "" }\n', '/judge/model'],
+    [
+      'an unknown key under judge',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\njudge: { effort: high }\n',
+      '/judge: must NOT have additional properties (effort)',
     ],
     [
       'an unknown key under a source',

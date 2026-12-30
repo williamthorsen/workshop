@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { AuthenticationError } from '@anthropic-ai/sdk';
 import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
@@ -55,6 +56,7 @@ describe('memex-ingest run', () => {
       rejections: [],
       commits: [{ hash: expect.any(String), paths: ['ingest/state.json'] }],
       restorations: [],
+      judgeFailures: [],
       contextOmitted: 0,
       dryRun: false,
     });
@@ -125,15 +127,53 @@ describe('memex-ingest run', () => {
     expect(result.stderr).toMatch(/^memex-ingest run: items\.jsonl: cannot be read: .*permission denied/);
   });
 
-  it('without a judge, exits 2 before reading the feed, and writes neither the state nor the lock', async () => {
-    using tree = createStore();
+  it("creates the judge for the config's model before it reads the feed", async () => {
+    using tree = createStore({
+      config: `${CONFIG}judge: { model: claude-sonnet-5-5 }\n`,
+      files: { 'items.jsonl': FEED },
+    });
+    const events: string[] = [];
+    const effects = createRunEffects(tree.dir, {
+      createJudge: (model) => {
+        events.push(`judge ${model}`);
+        return createRecordingJudge();
+      },
+      readFile: (file) => {
+        events.push('feed');
+        return fs.promises.readFile(file, 'utf8');
+      },
+    });
+
+    const result = await runWithBuffers(['run', '--feed', 'items.jsonl'], effects);
+
+    expect(result.exitCode).toBe(0);
+    expect(events).toStrictEqual(['judge claude-sonnet-5-5', 'feed']);
+  });
+
+  it('with an invalid judge config, exits 1 naming it, and writes neither the state nor the lock', async () => {
+    using tree = createStore({ config: `${CONFIG}judge: { model: "" }\n` });
     const effects = createRunEffects(tree.dir, { readStdin: () => Promise.reject(new Error('stdin was read')) });
 
     const result = await runWithBuffers(['run', '--feed', '-'], effects);
 
-    expect(result.exitCode).toBe(2);
-    expect(result.stderr).toMatch(/needs a judge/);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/config\.yaml is invalid:\n {2}\/judge\/model/);
     expect(fs.readdirSync(path.join(tree.dir, 'ingest'))).toStrictEqual(['config.yaml']);
+  });
+
+  it("when the model's API rejects the credential, exits 1 with the API's message", async () => {
+    using tree = createStore({ files: { 'items.jsonl': FEED } });
+    const rejected = new AuthenticationError(
+      401,
+      { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } },
+      undefined,
+      new Headers(),
+    );
+
+    const result = await runFeed(tree, ['--feed', 'items.jsonl'], { judge: { judge: () => Promise.reject(rejected) } });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/^memex-ingest run: .*invalid x-api-key/);
   });
 
   it("names each record written, proposal, rejected action with memex's findings, and commit", async () => {
@@ -220,14 +260,21 @@ function createRecordingJudge(): Judge & { groups: string[] } {
   };
 }
 
-/** Creates a temporary store with an ingestion config, extra files, and, when given, a state of these entries. */
+/**
+ * Creates a temporary store with an ingestion config, by default `CONFIG`, extra files, and, when given, a state of
+ * these entries.
+ */
 function createStore(
-  options: { readonly files?: Record<string, string>; readonly sources?: Record<string, unknown> } = {},
+  options: {
+    readonly config?: string;
+    readonly files?: Record<string, string>;
+    readonly sources?: Record<string, unknown>;
+  } = {},
 ): TempTree {
-  const { files = {}, sources } = options;
+  const { config = CONFIG, files = {}, sources } = options;
   return createTempTree({
     'store.yaml': '',
-    'ingest/config.yaml': CONFIG,
+    'ingest/config.yaml': config,
     ...(sources !== undefined && { 'ingest/state.json': `${JSON.stringify({ version: 1, sources })}\n` }),
     ...files,
   });
@@ -252,13 +299,17 @@ function readState(tree: TempTree): unknown {
   return JSON.parse(fs.readFileSync(path.join(tree.dir, 'ingest/state.json'), 'utf8'));
 }
 
-/** Runs `memex-ingest run` in the root of a temporary store with a recording judge and the given effects. */
+/**
+ * Runs `memex-ingest run` in the root of a temporary store with the given judge, by default a recording one, and the
+ * given effects.
+ */
 async function runFeed(
   tree: TempTree,
   args: readonly string[],
-  overrides: Partial<RunEffects> = {},
+  overrides: Partial<RunEffects> & { readonly judge?: Judge } = {},
 ): Promise<BufferedRun> {
-  return runWithBuffers(['run', ...args], createRunEffects(tree.dir, { judge: createRecordingJudge(), ...overrides }));
+  const { judge = createRecordingJudge(), ...effects } = overrides;
+  return runWithBuffers(['run', ...args], createRunEffects(tree.dir, { createJudge: () => judge, ...effects }));
 }
 
 // endregion | Helpers

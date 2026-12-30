@@ -43,6 +43,7 @@
     "prepare": "nmr-compile"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "catalog:",
     "@williamthorsen/memex": "workspace:^",
     "@williamthorsen/readout": "catalog:",
     "@williamthorsen/toolbelt.cli": "catalog:",

@@ -26,13 +26,14 @@ describe('memex-ingest binary', () => {
     });
   });
 
-  it('refuses run with exit 2, because the shipped entry supplies no judge, and leaves the state unchanged', () => {
-    using tree = createTempTree({ 'store.yaml': '', 'ingest/config.yaml': 'start: 2026-12-01T00:00:00Z\nbudget: 1\n' });
+  it("reads the judge's model from the config before run reads the feed, and leaves the state unchanged", () => {
+    const config = 'start: 2026-12-01T00:00:00Z\nbudget: 1\njudge: { model: "" }\n';
+    using tree = createTempTree({ 'store.yaml': '', 'ingest/config.yaml': config });
 
     const { status, stderr } = runBinary(PACKAGE_WRAPPER, ['run', '--feed', '-'], tree.dir);
 
-    expect(status).toBe(2);
-    expect(stderr).toMatch(/needs a judge/);
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/config\.yaml is invalid:\n {2}\/judge\/model/);
     expect(fs.readdirSync(path.join(tree.dir, 'ingest'))).toStrictEqual(['config.yaml']);
   });
 

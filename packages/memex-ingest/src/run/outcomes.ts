@@ -14,6 +14,15 @@ export interface WriteOutcome {
   readonly evidence: boolean;
 }
 
+/** A group whose judgment returned output that is not a valid list of actions, which the run left unhandled. */
+export interface JudgmentFailureOutcome {
+  readonly source: string;
+  readonly group: string;
+  readonly items: readonly string[];
+  /** What was wrong with the output. */
+  readonly reason: string;
+}
+
 /** A record that a run reports without writing it, proposed by the judge or by the run itself. */
 export interface ProposalOutcome {
   readonly origin: 'judge' | 'run';

@@ -9,6 +9,7 @@ import { IngestCommitError } from '../../commit/IngestCommitError.ts';
 import { createFakeCommandRunner, type FakeCommandRunner } from '../../commit/test-utils/createFakeCommandRunner.ts';
 import { createFakeCommitter, type FakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import { createFeedSources } from '../../feed/createFeedSources.ts';
+import { JudgeOutputError } from '../../judge/JudgeOutputError.ts';
 import type { Action, Judge, JudgeRequest } from '../../model/types.ts';
 import { STATE_PATH } from '../../state/readIngestState.ts';
 import { createIngestStore, renderRecordFile, WRITING_CONFIG } from '../../test-utils/createIngestStore.ts';
@@ -141,6 +142,33 @@ describe('runIngest commits', () => {
     validate.mockRestore();
     await run(tree.dir, [buildFeedItem()], judge, committer);
     expect(judge.requests).toHaveLength(2);
+  });
+
+  it('reports a group whose judgment output is invalid, commits the other groups, and judges it again next run', async () => {
+    using tree = createIngestStore();
+    const committer = createFakeCommitter();
+    const items = [...TWO_GROUPS, buildFeedItem({ id: 'm3', group: 't3', time: '2026-12-02T11:00:00Z' })];
+    let failing = true;
+    const judge = createJudge(({ group }) => {
+      if (failing && group.id === 't2') throw new JudgeOutputError('the reply is not JSON');
+      return [{ action: 'create', items: group.items.map((item) => item.id), fields: PAYMENT }];
+    });
+
+    const report = await run(tree.dir, items, judge, committer);
+
+    expect(report.judgeFailures).toStrictEqual([
+      { source: 'mail', group: 't2', items: ['m2'], reason: 'the reply is not JSON' },
+    ]);
+    expect(report.judgeCalls).toBe(3);
+    expect(report.sources[0]).toMatchObject({ status: 'unfinished', judged: 3 });
+    expect(committer.commits.map((commit) => commit.message)).toStrictEqual([
+      'memex-ingest: 1 record from mail group t1',
+      'memex-ingest: 1 record from mail group t3',
+    ]);
+
+    failing = false;
+    await run(tree.dir, items, judge, committer);
+    expect(judge.requests.slice(3).map((request) => request.group.id)).toStrictEqual(['t2']);
   });
 
   it('restores the group and the state when its commit fails, and ends the run', async () => {

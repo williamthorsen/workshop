@@ -47,6 +47,7 @@ describe(runIngest, () => {
       rejections: [],
       commits: [{ hash: expect.any(String), paths: ['ingest/state.json'] }],
       restorations: [],
+      judgeFailures: [],
       contextOmitted: 0,
       dryRun: false,
     });
