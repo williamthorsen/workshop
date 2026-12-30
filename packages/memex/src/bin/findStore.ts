@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { UsageError } from '@williamthorsen/toolbelt.cli/candidate';
 
+import { findStoreRoot } from '../store/findStoreRoot.ts';
 import { MANIFEST_PATH } from '../store/readManifest.ts';
 
 /**
@@ -10,9 +8,7 @@ import { MANIFEST_PATH } from '../store/readManifest.ts';
  * ends with `remedy` when none does.
  */
 export function findContainingStore(cwd: string, remedy: string): string {
-  for (let dir = cwd; ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, MANIFEST_PATH))) return dir;
-    if (path.dirname(dir) === dir) break;
-  }
+  const root = findStoreRoot(cwd);
+  if (root !== undefined) return root;
   throw new UsageError(`neither ${cwd} nor any directory above it contains ${MANIFEST_PATH}; ${remedy}`);
 }
