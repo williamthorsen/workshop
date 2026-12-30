@@ -81,7 +81,7 @@ For each group, the run rejects and reports an `update` whose record file has un
 
 Each other group that wrote records, evidence records included, is committed: its own files and `ingest/state.json` as advanced through that group, with `--only`, so that another staged change stays staged and out of the commit. The store's hooks run as for any commit. A group that wrote nothing does not commit, and its advance goes into the next commit. When the state that the run writes at its end differs from the last committed one, the run commits `ingest/state.json` alone.
 
-When a commit fails, the run restores the group's files and the state as last committed, and ends with the error. A judge that throws ends the run in the same way; the groups before it stay committed. A dry run makes no commits.
+When a commit fails, the committer unstages its paths, and the run restores the group's files and the state as last committed and ends with the error. A judge that throws ends the run in the same way; the groups before it stay committed. A dry run makes no commits.
 
 ### Gmail source
 

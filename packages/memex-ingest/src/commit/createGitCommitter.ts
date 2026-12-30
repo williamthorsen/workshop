@@ -6,7 +6,8 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 /**
  * Returns a `Committer` that runs git in the store's root. A commit names its paths with `--only`, so another staged
- * change stays staged and out of it, and the repository's hooks run as for any commit.
+ * change stays staged and out of it, and the repository's hooks run as for any commit. A failed commit unstages its
+ * paths.
  */
 export function createGitCommitter(storeDir: string): Committer {
   return {
@@ -36,7 +37,17 @@ export function createGitCommitter(storeDir: string): Committer {
 
     async commit(paths, message) {
       await runGit(storeDir, ['add', '--', ...paths]);
-      await runGit(storeDir, ['commit', '--quiet', '--only', '--message', message, '--', ...paths]);
+      try {
+        await runGit(storeDir, ['commit', '--quiet', '--only', '--message', message, '--', ...paths]);
+      } catch (error) {
+        // Return the paths' index entries to HEAD, so that a failed commit leaves nothing of the run staged.
+        try {
+          await runGit(storeDir, ['reset', '--quiet', '--', ...paths]);
+        } catch {
+          // The commit's error is the one to report.
+        }
+        throw error;
+      }
       return (await runGit(storeDir, ['rev-parse', 'HEAD'])).trim();
     },
   };

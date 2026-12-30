@@ -66,6 +66,21 @@ describe(createGitCommitter, () => {
       /^git commit failed in /,
     );
   });
+
+  it('unstages its paths when a hook refuses the commit, and leaves another staged change staged', async () => {
+    using tree = createRepository();
+    fs.writeFileSync(tree.resolve('.git/hooks/pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    fs.writeFileSync(tree.resolve('store/records/clean.md'), 'run edit\n');
+    fs.writeFileSync(tree.resolve('store/records/new.md'), 'new\n');
+    fs.writeFileSync(tree.resolve('store/records/staged.md'), 'someone else\n');
+    git(tree, 'add', 'store/records/staged.md');
+
+    await expect(
+      createGitCommitter(tree.resolve('store')).commit(['records/clean.md', 'records/new.md'], 'Refused'),
+    ).rejects.toThrow(/^git commit failed in /);
+
+    expect(readGit(tree, 'diff', '--cached', '--name-only')).toBe('store/records/staged.md');
+  });
 });
 
 // region | Helpers
