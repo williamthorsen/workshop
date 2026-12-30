@@ -9,6 +9,7 @@ export { FeedError } from './feed/parseFeed.ts';
 export { type GmailFetch } from './gmail/createGmailClient.ts';
 export { createGmailSource, type GmailSourceOptions } from './gmail/createGmailSource.ts';
 export { GmailApiError, type GmailEndpoint } from './gmail/GmailApiError.ts';
+export { type ClaudeJudgeOptions, createClaudeJudge } from './judge/createClaudeJudge.ts';
 export { JudgeOutputError } from './judge/JudgeOutputError.ts';
 export { type LockHolder, StateLockHeldError } from './lock/acquireStateLock.ts';
 export type {
