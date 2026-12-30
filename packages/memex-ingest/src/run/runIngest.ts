@@ -144,6 +144,23 @@ function advanceComplete(
   };
 }
 
+/**
+ * Computes the next entry of each source whose read was complete, treating a group outside `settled` as not judged;
+ * the entries of the other sources stay as they are.
+ */
+function advanceSources(
+  runs: readonly SourceRun[],
+  settled: ReadonlySet<Group>,
+  groups: readonly Group[],
+  now: string,
+): Map<string, { entry: SourceState; finished: boolean }> {
+  const advanced = new Map<string, { entry: SourceState; finished: boolean }>();
+  for (const run of runs) {
+    if (run.read.status === 'complete') advanced.set(run.source.id, advanceComplete(run, settled, groups, now));
+  }
+  return advanced;
+}
+
 /** Returns the oldest of some items, or `undefined` when there are none. */
 function findOldest(items: readonly Item[]): Item | undefined {
   let oldest: Item | undefined;
@@ -323,18 +340,15 @@ async function runOver(
       proposals.push(...proposeSenders(group, context.senders, config.context.senderContact));
   }
 
-  const updates: Record<string, SourceState> = {};
+  const advanced = advanceSources(runs, judgedGroups, groups, now.toISOString());
+  const updates = Object.fromEntries(advanced.entries().map(([id, { entry }]) => [id, entry]));
   const reports: SourceReport[] = [];
   for (const run of runs) {
     const judged = groups
       .filter((group) => group.source === run.source.id && judgedGroups.has(group))
       .reduce((count, group) => count + group.items.length, 0);
     let status: SourceReport['status'] = run.read.status;
-    if (run.read.status === 'complete') {
-      const { entry, finished } = advanceComplete(run, judgedGroups, groups, now.toISOString());
-      updates[run.source.id] = entry;
-      if (!finished) status = 'unfinished';
-    }
+    if (advanced.get(run.source.id)?.finished === false) status = 'unfinished';
     reports.push({
       id: run.source.id,
       status,
