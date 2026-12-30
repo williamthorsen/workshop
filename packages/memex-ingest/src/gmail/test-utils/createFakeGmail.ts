@@ -42,11 +42,18 @@ export const FAKE_LABELS = [
   { id: 'Label_1', name: 'Receipts' },
 ];
 
+/** The address of the fake mailbox unless `createFakeGmail` is given another. */
+export const FAKE_EMAIL_ADDRESS = 'me@example.com';
+
 /**
  * Creates a fake Gmail mailbox. A request without the expected bearer token answers 401, and each list endpoint
  * serves `pageSize` ids per page, so that a test exercises paging with a few messages.
  */
-export function createFakeGmail({ token = FAKE_ACCESS_TOKEN, pageSize = 100 } = {}): FakeGmail {
+export function createFakeGmail({
+  token = FAKE_ACCESS_TOKEN,
+  pageSize = 100,
+  emailAddress = FAKE_EMAIL_ADDRESS,
+} = {}): FakeGmail {
   const messages = new Map<string, FakeMessage>();
   const history: { readonly id: number; readonly messageId: string }[] = [];
   const failures = new Map<GmailEndpoint, { status: number; afterCalls: number }>();
@@ -68,7 +75,7 @@ export function createFakeGmail({ token = FAKE_ACCESS_TOKEN, pageSize = 100 } = 
       if (failure.afterCalls <= 0) return respond(failure.status, { error: { message: 'injected failure' } });
       failure.afterCalls -= 1;
     }
-    if (endpoint === 'profile') return respond(200, { historyId: String(current) });
+    if (endpoint === 'profile') return respond(200, { emailAddress, historyId: String(current) });
     if (endpoint === 'labels') return respond(200, { labels: FAKE_LABELS });
     if (endpoint === 'history') return serveHistory(url);
     if (endpoint === 'messages.list') return serveList(url);

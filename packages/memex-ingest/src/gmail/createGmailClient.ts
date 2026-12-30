@@ -32,8 +32,8 @@ export interface GmailRawMessage {
 
 /** The calls that the Gmail source makes. */
 export interface GmailClient {
-  /** Returns the mailbox's current history id. */
-  getProfile(): Promise<{ readonly historyId: string }>;
+  /** Returns the mailbox's address and its current history id. */
+  getProfile(): Promise<{ readonly emailAddress: string; readonly historyId: string }>;
   listLabels(): Promise<readonly { readonly id: string; readonly name: string }[]>;
   /** Returns one page of the ids of messages added since a history id; Gmail answers 404 for an expired one. */
   listHistory(startHistoryId: string, pageToken?: string): Promise<GmailIdPage>;
@@ -59,7 +59,10 @@ export function createGmailClient(options: GmailClientOptions): GmailClient {
   return {
     async getProfile() {
       const body = await request('profile', 'profile');
-      return { historyId: readString(readField(body, 'historyId'), 'profile', 'historyId') };
+      return {
+        emailAddress: readString(readField(body, 'emailAddress'), 'profile', 'emailAddress'),
+        historyId: readString(readField(body, 'historyId'), 'profile', 'historyId'),
+      };
     },
     async listLabels() {
       const body = await request('labels', 'labels');
