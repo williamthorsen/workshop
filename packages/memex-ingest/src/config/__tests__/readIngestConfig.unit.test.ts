@@ -46,6 +46,32 @@ describe(parseIngestConfig, () => {
     });
   });
 
+  it('reads a Gmail source beside a start override', () => {
+    const config = parseIngestConfig(
+      [
+        'start: 2026-12-01T00:00:00Z',
+        'budget: 5',
+        'sources:',
+        '  mail:',
+        '    type: gmail',
+        '    account: Me@Example.com',
+        '    start: 2026-11-01T00:00:00Z',
+        '  inbox:',
+        '    type: gmail',
+        '    account: other@example.com',
+        '  feed:a:',
+        '    start: 2026-10-01T00:00:00Z',
+      ].join('\n'),
+      FILE,
+    );
+
+    expect(config.sources).toStrictEqual({
+      mail: { type: 'gmail', account: 'Me@Example.com', start: '2026-11-01T00:00:00Z' },
+      inbox: { type: 'gmail', account: 'other@example.com' },
+      'feed:a': { start: '2026-10-01T00:00:00Z' },
+    });
+  });
+
   it('reads the writable kinds, the evidence kind, and the context', () => {
     const config = parseIngestConfig(
       [
@@ -138,6 +164,26 @@ describe(parseIngestConfig, () => {
       'an unknown key under a source',
       'start: 2026-12-01T00:00:00Z\nbudget: 5\nsources:\n  a:\n    from: x\n',
       '/sources/a',
+    ],
+    [
+      'a source type without an account',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nsources:\n  mail:\n    type: gmail\n',
+      '/sources/mail: must have property account when property type is present',
+    ],
+    [
+      'a source account without a type',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nsources:\n  mail:\n    account: me@example.com\n',
+      '/sources/mail: must have property type when property account is present',
+    ],
+    [
+      'an unknown source type',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nsources:\n  mail:\n    type: imap\n    account: me@example.com\n',
+      '/sources/mail/type',
+    ],
+    [
+      'a source account that is not an address',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nsources:\n  mail:\n    type: gmail\n    account: me at example\n',
+      '/sources/mail/account',
     ],
   ])('rejects %s, naming the path', (_label, text, violation) => {
     expect(() => parseIngestConfig(text, FILE)).toThrow(IngestConfigError);

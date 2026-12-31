@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SourceState, Watermark } from '../../model/types.ts';
+import {
+  createFakeGoogleToken,
+  FAKE_CLIENT,
+  FAKE_REFRESH_TOKEN,
+} from '../../oauth/test-utils/createFakeGoogleToken.ts';
+import { createMemorySecretStore } from '../../test-utils/createMemorySecretStore.ts';
 import { createGmailSource } from '../createGmailSource.ts';
+import { createGmailTokenProvider } from '../createGmailTokenProvider.ts';
+import { writeGmailCredential } from '../gmailCredential.ts';
 import { createFakeGmail, FAKE_ACCESS_TOKEN, type FakeGmail } from '../test-utils/createFakeGmail.ts';
 
 const START: Watermark = { time: '2026-12-01T00:00:00Z', items: [] };
@@ -135,6 +143,43 @@ describe(createGmailSource, () => {
     const read = await createSource(gmail).read(undefined, START);
 
     expect(read).toMatchObject({ status: 'unreadable', items: [], error: expect.stringContaining('401') });
+  });
+
+  it.each([
+    ['unreadable when Google refuses a refresh partway through a read', 400, 'unreadable', 'auth gmail'],
+    ['incomplete when the token endpoint fails partway through a read', 503, 'incomplete', '503'],
+  ])('is %s', async (_label, status, expected, message) => {
+    const gmail = createFakeGmail();
+    const cursor = gmail.historyId();
+    for (const id of ['m1', 'm2', 'm3']) gmail.addMessage({ id, time: '2026-12-02T10:00:00Z' });
+    const token = createFakeGoogleToken({ accessToken: FAKE_ACCESS_TOKEN, expiresInSeconds: 3600 });
+    const clock = { now: 0 };
+    const store = createMemorySecretStore();
+    writeGmailCredential(store, 'me@example.com', { ...FAKE_CLIENT, refreshToken: FAKE_REFRESH_TOKEN });
+    let gmailCalls = 0;
+    const source = createGmailSource({
+      id: 'mail',
+      getAccessToken: createGmailTokenProvider({
+        account: 'me@example.com',
+        openStore: () => store,
+        fetch: token.fetch,
+        now: () => clock.now,
+      }),
+      // Expire the token and break its refresh once the read has listed the messages.
+      fetch: (url, init) => {
+        gmailCalls += 1;
+        if (gmailCalls === 3) {
+          clock.now = 3_600_000;
+          token.refuse('invalid_grant', status);
+        }
+        return gmail.fetch(url, init);
+      },
+    });
+
+    const read = await source.read(buildEntry(cursor), START);
+
+    expect(read).toMatchObject({ status: expected, error: expect.stringContaining(message) });
+    expect(token.requests).toHaveLength(2);
   });
 
   it('is unreadable when the token cannot be obtained', async () => {

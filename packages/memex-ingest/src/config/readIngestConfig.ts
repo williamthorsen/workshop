@@ -5,7 +5,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 import { parse } from 'yaml';
 
 import { createValidator, formatValidationErrors } from '../schemas/createValidator.ts';
-import { CONFIG_SCHEMA, type RawIngestConfig } from './configSchema.ts';
+import { CONFIG_SCHEMA, type RawIngestConfig, type RawSourceEntry } from './configSchema.ts';
 import { parseDuration } from './parseDuration.ts';
 
 /** The path of the ingestion config, relative to the store's directory. */
@@ -21,7 +21,8 @@ const DEFAULT_MAX_CONTEXT_RECORDS = 50;
 export interface IngestConfig {
   /** The time from which a source without a state entry starts, unless `sources` overrides it. */
   readonly start: string;
-  readonly sources: Readonly<Record<string, { readonly start?: string }>>;
+  /** Per source id, a start override for a feed source, or a Gmail source that the run reads. */
+  readonly sources: Readonly<Record<string, SourceConfig>>;
   /** The most judge calls that one run makes. */
   readonly budget: number;
   /** Labels, matched ignoring case, whose items are never judged. */
@@ -37,6 +38,22 @@ export interface IngestConfig {
   readonly evidence: { readonly recordType: string; readonly kind: string } | undefined;
   readonly context: ContextConfig;
   readonly judge: JudgeConfig;
+}
+
+/** A `sources` entry: a start override for a feed source, or a Gmail source. */
+export type SourceConfig = StartOverride | GmailSourceConfig;
+
+/** A `sources` entry that overrides the start of a source that another set, such as a feed, supplies. */
+export interface StartOverride {
+  readonly type?: undefined;
+  readonly start?: string;
+}
+
+/** A Gmail mailbox that the run reads with the credential that `auth gmail` stored for `account`. */
+export interface GmailSourceConfig {
+  readonly type: 'gmail';
+  readonly account: string;
+  readonly start?: string;
 }
 
 /** A writable kind as the config declares it, before it is checked against the store. */
@@ -119,7 +136,7 @@ function toConfig(raw: RawIngestConfig): IngestConfig {
   if (readTimeMaxAgeMs === undefined) throw new Error(`unreadable duration: ${maxAge}`);
   return {
     start: raw.start,
-    sources: raw.sources ?? {},
+    sources: Object.fromEntries(Object.entries(raw.sources ?? {}).map(([id, entry]) => [id, toSourceConfig(entry)])),
     budget: raw.budget,
     excludeLabels: raw['exclude-labels'] ?? [],
     excludeSenders: raw['exclude-senders'] ?? [],
@@ -146,6 +163,15 @@ function toConfig(raw: RawIngestConfig): IngestConfig {
     },
     judge: { model: raw.judge?.model ?? DEFAULT_JUDGE_MODEL },
   };
+}
+
+/** Converts a validated `sources` entry to its typed form. */
+function toSourceConfig(entry: RawSourceEntry): SourceConfig {
+  const start = entry.start === undefined ? {} : { start: entry.start };
+  if (entry.type === undefined) return start;
+  // The schema's `dependentRequired` makes `account` present whenever `type` is.
+  if (entry.account === undefined) throw new Error('a gmail source without an account');
+  return { type: entry.type, account: entry.account, ...start };
 }
 
 const validate = createValidator().compile<RawIngestConfig>(CONFIG_SCHEMA);

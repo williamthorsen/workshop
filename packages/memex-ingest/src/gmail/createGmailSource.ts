@@ -3,6 +3,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 import type { Item, Source, SourceRead, SourceState, Watermark } from '../model/types.ts';
 import { createGmailClient, type GmailClient, type GmailFetch, type GmailIdPage } from './createGmailClient.ts';
 import { GmailApiError } from './GmailApiError.ts';
+import { GmailCredentialError } from './GmailCredentialError.ts';
 import { readMessageText } from './readMessageText.ts';
 
 /** What a Gmail source needs: its source id, an access token for the mailbox, and optionally the `fetch` to use. */
@@ -123,8 +124,9 @@ async function fetchItems(
   return failure === undefined ? { items } : { items, error: failure.error };
 }
 
-/** Reports whether an error is Gmail refusing the access token. */
+/** Reports whether an error is Gmail refusing the access token, or a credential that cannot mint one. */
 function isAuthorizationFailure(error: unknown): boolean {
+  if (error instanceof GmailCredentialError) return true;
   return error instanceof GmailApiError && (error.status === 401 || error.status === 403);
 }
 

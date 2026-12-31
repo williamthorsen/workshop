@@ -1,7 +1,7 @@
 /** The keys of `ingest/config.yaml` as the file spells them. */
 export interface RawIngestConfig {
   readonly start: string;
-  readonly sources?: Readonly<Record<string, { readonly start?: string }>>;
+  readonly sources?: Readonly<Record<string, RawSourceEntry>>;
   readonly budget: number;
   readonly 'exclude-labels'?: readonly string[];
   readonly 'exclude-senders'?: readonly string[];
@@ -15,6 +15,13 @@ export interface RawIngestConfig {
     readonly 'sender-contact'?: string;
     readonly linked?: readonly RawLinkedRecords[];
   };
+}
+
+/** A `sources` entry as the file spells it: a start override, or a Gmail source when it names a `type`. */
+export interface RawSourceEntry {
+  readonly start?: string;
+  readonly type?: 'gmail';
+  readonly account?: string;
 }
 
 /** A `kinds` entry as the file spells it. */
@@ -36,7 +43,8 @@ const NAME = { type: 'string', minLength: 1 } as const;
 
 /**
  * The JSON Schema of `ingest/config.yaml`. Every level rejects keys that it does not declare. A run proposes entities
- * rather than creating them, so an `entity` kind cannot allow `create`.
+ * rather than creating them, so an `entity` kind cannot allow `create`. A `sources` entry without `type` overrides the
+ * start of a feed source, and `type` and `account` each require the other.
  */
 export const CONFIG_SCHEMA = {
   type: 'object',
@@ -50,7 +58,13 @@ export const CONFIG_SCHEMA = {
       additionalProperties: {
         type: 'object',
         additionalProperties: false,
-        properties: { start: { type: 'string', format: 'date-time' } },
+        dependentRequired: { type: ['account'], account: ['type'] },
+        properties: {
+          start: { type: 'string', format: 'date-time' },
+          type: { enum: ['gmail'] },
+          // `auth gmail` verifies the address against Google, so the schema checks only its shape.
+          account: { type: 'string', pattern: '^[^\\s@]+@[^\\s@]+$' },
+        },
       },
     },
     budget: { type: 'integer', minimum: 1 },

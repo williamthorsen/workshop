@@ -3,7 +3,14 @@ export { type Committer } from './commit/Committer.ts';
 export { AFTER_COMMIT_TIMEOUT_MS, createCommandRunner } from './commit/createCommandRunner.ts';
 export { createGitCommitter } from './commit/createGitCommitter.ts';
 export { IngestCommitError } from './commit/IngestCommitError.ts';
-export { type IngestConfig, IngestConfigError, readIngestConfig } from './config/readIngestConfig.ts';
+export {
+  type GmailSourceConfig,
+  type IngestConfig,
+  IngestConfigError,
+  readIngestConfig,
+  type SourceConfig,
+  type StartOverride,
+} from './config/readIngestConfig.ts';
 export { createFeedSources } from './feed/createFeedSources.ts';
 export { FeedError } from './feed/parseFeed.ts';
 export { type GmailFetch } from './gmail/createGmailClient.ts';

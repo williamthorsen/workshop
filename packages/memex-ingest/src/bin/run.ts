@@ -14,13 +14,14 @@ const ROOT = defineGroup({
   summary: 'Turn new items from external sources into records of a memex store.',
   epilog: `Exit codes:
   0  Every source was read, auth gmail stored a credential, or help or version was printed
-  1  A source could not be read, the state's lock is held, a feed file cannot be read, the ingest config, the
-     state, or a feed is invalid, the store is not in a git work tree, ingest/state.json has uncommitted
-     changes, a commit failed, or the model's API refused a judge call, such as for a missing credential;
-     for auth gmail, the client file is invalid, Google did not grant access to the account, or the keychain
-     could not be reached
+  1  A source could not be read, including a Gmail source without a usable credential, the state's lock is
+     held, a feed file cannot be read, the ingest config, the state, or a feed is invalid, the store is not
+     in a git work tree, ingest/state.json has uncommitted changes, a commit failed, or the model's API
+     refused a judge call, such as for a missing credential; for auth gmail, the client file is invalid,
+     Google did not grant access to the account, or the keychain could not be reached
   2  Usage error, such as a directory without store.yaml above it, a feed or client path that does not exist,
-     or auth gmail without a client file or a stored client`,
+     run without --feed in a store that does not configure a Gmail source, a feed that names a configured
+     Gmail source, a --source that no source has, or auth gmail without a client file or a stored client`,
   commands: {
     auth: authGroup,
     run: runCommand,
@@ -54,9 +55,12 @@ export interface RunEffects extends IngestEffects {
   readonly cwd: () => string;
   /** Creates the judge that decides what each group of new items means, for the model that the config names. */
   readonly createJudge: (model: string) => Judge;
-  /** Opens the keychain in which `auth gmail` stores credentials; throws `SecretStoreError` off macOS. */
+  /**
+   * Opens the keychain in which `auth gmail` stores credentials and from which `run` reads them; throws
+   * `SecretStoreError` off macOS.
+   */
   readonly createStore: () => WritableSecretStore;
-  /** Reaches Google's token endpoint and the Gmail API. */
+  /** Reaches Google's token endpoint and the Gmail API, for `auth gmail` and for the Gmail sources of `run`. */
   readonly fetch: HttpFetch;
   /** Starts the loopback listener that receives the redirect of Google's consent. */
   readonly listenForRedirect: (options: ListenForRedirectOptions) => Promise<RedirectListener>;
