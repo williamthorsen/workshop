@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.5.4",
+    "date": "2026-12-31",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrade eslint-config-typescript and json-schema-to-typescript to their latest majors (#1226)",
+            "body": "Upgrades `@williamthorsen/eslint-config-typescript` to 25.0.0 and `json-schema-to-typescript` to 18.3.0, and adapts the source to each new version. Applies the autofix of the newly enabled `no-unnecessary-type-annotations` rule, which removes redundant type annotations across the packages, and removes a compile option that `json-schema-to-typescript` 18 dropped while leaving memex's generated types unchanged.",
+            "hash": "bc0fcab57be27068247b69ab7da18f449adedbcb"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.5.3",
     "date": "2026-12-08",
     "sections": [

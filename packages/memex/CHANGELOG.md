@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2026-12-31
+
+### 🪦 Removed
+
+- 🚨 **Breaking:** Removes the deprecated flat command names `memex init`, `check`, `fix`, `new`, `get`, `list`, `referrers`, and `find`, which now exit with a usage error (exit 2) instead of running the noun-first command. (#1222)
+
+### 📦 Dependencies
+
+- Upgrades `json-schema-to-typescript` from 17.0.2 to 18.3.0 and removes the `format` option, which version 18 dropped, from `renderCoreRecordTypes`; the regenerated `core-records.ts` is identical. (#1226)
+
 ## 0.4.0 — 2026-12-30
 
 ### 🎉 Features

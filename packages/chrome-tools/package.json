@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/chrome-tools",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "private": false,
   "description": "Launch and manage Chrome debug sessions",
   "keywords": [

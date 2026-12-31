@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.0 — 2026-12-31
+
+### 🎉 Features
+
+- Install an agent in launchd's user domain (#1224)
+
+  Adds a `user`-domain option to `@williamthorsen/launchd-agent`, which lets a consumer install a per-user agent on a macOS account without a GUI login session, such as one used only over SSH. The other functions now look for an agent in both the `gui` and the `user` domain. An agent installed by version 0.6 or earlier is reloaded once at its next `installAgent`.
+
+### 📦 Dependencies
+
+- Upgrade eslint-config-typescript and json-schema-to-typescript to their latest majors (#1226)
+
+  Upgrades `@williamthorsen/eslint-config-typescript` to 25.0.0 and `json-schema-to-typescript` to 18.3.0, and adapts the source to each new version. Applies the autofix of the newly enabled `no-unnecessary-type-annotations` rule, which removes redundant type annotations across the packages, and removes a compile option that `json-schema-to-typescript` 18 dropped while leaving memex's generated types unchanged.
+
 ## 0.4.2 — 2026-12-30
 
 ### 📦 Dependencies

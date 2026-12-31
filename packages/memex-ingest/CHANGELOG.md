@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.1 — 2026-12-31
+
+### 📦 Dependencies
+
+- Bumped `@williamthorsen/memex` to 0.5.0
+
 ## 0.2.0 — 2026-12-31
 
 ### 🎉 Features

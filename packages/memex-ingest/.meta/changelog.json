@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.2.1",
+    "date": "2026-12-31",
+    "sections": [
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [{ "description": "Bumped `@williamthorsen/memex` to 0.5.0" }]
+      }
+    ]
+  },
+  {
     "version": "0.2.0",
     "date": "2026-12-31",
     "sections": [

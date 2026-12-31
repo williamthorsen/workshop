@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-31",
+    "sections": [
+      {
+        "title": "🪦 Removed",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Removes the deprecated flat command names `memex init`, `check`, `fix`, `new`, `get`, `list`, `referrers`, and `find`, which now exit with a usage error (exit 2) instead of running the noun-first command. (#1222)",
+            "breaking": true,
+            "migration": "Replace `memex init`, `check`, and `fix` with `memex store init`, `store check`, and `store fix`, and replace `memex new`, `get`, `list`, `referrers`, and `find` with `memex record create`, `record view`, `record list`, `record referrers`, and `record find`; `get` and `new` are renamed to `view` and `create`, not only moved.",
+            "hash": "390ede020a24f1d542c1e1de78f77c22b06a2836",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "📦 Dependencies",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Upgrades `json-schema-to-typescript` from 17.0.2 to 18.3.0 and removes the `format` option, which version 18 dropped, from `renderCoreRecordTypes`; the regenerated `core-records.ts` is identical. (#1226)",
+            "hash": "bc0fcab57be27068247b69ab7da18f449adedbcb",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.4.0",
     "date": "2026-12-30",
     "sections": [

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.7.0 — 2026-12-31
+
+### 🎉 Features
+
+- Adds an optional `domain` field to `AgentSpec`, either `gui` (the default) or `user`, which selects the launchd domain into which `installAgent` loads the agent and lets it install an agent on an account that does not have a GUI login session, such as one used only over SSH. (#1224)
+- Makes `readAgentState`, `restartAgent`, and `uninstallAgent` find an agent in whichever of the `gui` and `user` domains holds it, and adds a `domain` field to a loaded `AgentState` that names that domain. (#1224)
+- Adds `LimitLoadToSessionType` to every plist that `renderPlist` writes, which confines the agent to its spec's domain and causes `installAgent` to reload an agent installed by version 0.6 or earlier once. (#1224)
+
 ## 0.6.0 — 2026-12-30
 
 ### 🎉 Features
