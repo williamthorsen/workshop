@@ -26,7 +26,7 @@
     "@williamthorsen/eslint-config-typescript": "24.1.0",
     "@williamthorsen/nmr": "catalog:",
     "@williamthorsen/release-kit": "18.9.1",
-    "@williamthorsen/strict-lint": "17.0.0",
+    "@williamthorsen/strict-lint": "17.1.0",
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.vitest": "catalog:",
     "@williamthorsen/tsconfig": "0.14.1",
