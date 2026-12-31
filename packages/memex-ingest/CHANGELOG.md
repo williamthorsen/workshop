@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.0 — 2026-12-31
+
+### 🎉 Features
+
+- Adds `createClaudeJudge`, which judges each group of new items in one Claude call, with the system prompt cached and the reply constrained by a JSON schema to a list of actions. (#1217)
+- Makes `memex-ingest run` judge each group with Claude, using the model that the new `judge.model` key of `ingest/config.yaml` names (`claude-opus-5-5` by default) and a credential from `ANTHROPIC_API_KEY` or an `ant auth login` profile, and exit 1 with the API's message when a call fails. (#1217)
+- Adds a `judgeFailures` list to the `memex-ingest run` report, which names each group for which the judge throws `JudgeOutputError`, as the Claude judge does for a refusal, a truncated reply, or output that is not a valid list of actions, and makes `run` print that group on stderr and leave its items for the next run rather than end the run. (#1217)
+- Adds the `run-memex-ingest` agent skill to the `@williamthorsen/memex-ingest` package, which writes a store's `ingest/config.yaml` from its `store.yaml`, checks the config without a model call, runs an ingestion only with the developer's approval, and maps a run's report and exit code to a cause and a next step. (#1218)
+- Adds the `memex-ingest auth gmail <account> [--client <path>]` command, which runs Google's OAuth flow for installed apps with the `gmail.readonly` scope, checks that the granted mailbox is `<account>`, and stores the OAuth client and refresh token in the macOS keychain under the service `memex-ingest.gmail`. (#1220)
+- Adds Gmail sources to `memex-ingest run`, which reads each mailbox that a `sources` entry in `ingest/config.yaml` declares with `type: gmail` and an `account`, refreshes the mailbox's access token from the credential that `memex-ingest auth gmail` stored, and does not need `--feed` when such a source is configured. (#1221)
+- Extends the `run-memex-ingest` agent skill to cover Gmail sources: authorizing each mailbox with `memex-ingest auth gmail`, a config check that does not read any configured mailbox, and a diagnosis of a Gmail source's failures. (#1221)
+
 ## 0.1.0 — 2026-12-30
 
 ### 🎉 Features
