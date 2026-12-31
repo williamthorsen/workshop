@@ -13,7 +13,7 @@ export interface UninstallOutcome {
  * the plist, when the bootout fails while launchd still holds the agent.
  */
 export async function uninstallAgent(label: string): Promise<UninstallOutcome> {
-  const serviceTarget = buildServiceTarget(label);
+  const serviceTarget = buildServiceTarget(label, 'gui');
   const bootout = await runLaunchctl(['bootout', serviceTarget]);
   if (bootout.exitCode !== 0 && (await runLaunchctl(['print', serviceTarget])).exitCode === 0) {
     throw new Error(`launchctl bootout failed while launchd still holds ${label}: ${bootout.output.trim()}`);

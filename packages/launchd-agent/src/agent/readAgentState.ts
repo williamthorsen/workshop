@@ -10,7 +10,7 @@ export type AgentState =
 
 /** Reads whether launchd holds the agent and, when it does, its running pid and last exit code. */
 export async function readAgentState(label: string): Promise<AgentState> {
-  const { exitCode, output } = await runLaunchctl(['print', buildServiceTarget(label)]);
+  const { exitCode, output } = await runLaunchctl(['print', buildServiceTarget(label, 'gui')]);
   if (exitCode !== 0) return { loaded: false };
 
   const isRunning = /^\s*state = running$/m.test(output);

@@ -6,7 +6,7 @@ import { buildServiceTarget } from './agent-targets.ts';
  * process exits.
  */
 export async function restartAgent(label: string): Promise<void> {
-  const { exitCode, output } = await runLaunchctl(['kickstart', '-k', buildServiceTarget(label)]);
+  const { exitCode, output } = await runLaunchctl(['kickstart', '-k', buildServiceTarget(label, 'gui')]);
   if (exitCode !== 0) {
     throw new Error(`launchctl kickstart failed: ${output.trim()}`);
   }

@@ -14,7 +14,7 @@ const BOOTOUT_TIMEOUT_MS = 10_000;
  * fails with only launchctl's generic advice to retry as root.
  */
 export async function replaceLoadedAgent(label: string, plistPath: string): Promise<void> {
-  const serviceTarget = buildServiceTarget(label);
+  const serviceTarget = buildServiceTarget(label, 'gui');
 
   // A bootout that fails found nothing loaded, which is the state that the wait below looks for anyway.
   await runLaunchctl(['bootout', serviceTarget]);
@@ -25,7 +25,7 @@ export async function replaceLoadedAgent(label: string, plistPath: string): Prom
     await setTimeout(BOOTOUT_POLL_MS);
   }
 
-  const bootstrap = await runLaunchctl(['bootstrap', buildDomainTarget(), plistPath]);
+  const bootstrap = await runLaunchctl(['bootstrap', buildDomainTarget('gui'), plistPath]);
   if (bootstrap.exitCode !== 0) {
     throw new Error(`launchctl bootstrap failed: ${bootstrap.output.trim()}`);
   }

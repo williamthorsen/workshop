@@ -51,8 +51,34 @@ describe(readAgentSpec, () => {
 
     expect(spec).toStrictEqual({
       ...buildSpec(),
+      domain: 'gui',
       environment: { NODE_ENV: 'production', PATH: '/usr/bin:/bin:/usr/sbin:/sbin' },
     });
+  });
+
+  it.each([
+    ['gui', 'Aqua'],
+    ['user', 'Background'],
+  ] as const)('returns the %s domain of a plist confined to %s', async (domain, sessionType) => {
+    const plist = renderPlist(buildSpec({ domain }));
+    await writeFile(findTestPlistPath(), plist);
+
+    const spec = await readAgentSpec(LABEL);
+
+    expect(plist).toContain(`<string>${sessionType}</string>`);
+    expect(spec?.domain).toBe(domain);
+    expect(spec && renderPlist(spec)).toBe(plist);
+  });
+
+  it('omits the domain of a plist that does not set LimitLoadToSessionType', async () => {
+    await writeFile(
+      findTestPlistPath(),
+      replace(/<key>LimitLoadToSessionType<\/key>\n\s*<string>Aqua<\/string>\n/, ''),
+    );
+
+    const spec = await readAgentSpec(LABEL);
+
+    expect(spec).toStrictEqual({ ...buildSpec(), environment: { PATH: '/usr/bin:/bin:/usr/sbin:/sbin' } });
   });
 
   it('round-trips arguments and variables that need escaping', async () => {
@@ -90,6 +116,7 @@ describe(readAgentSpec, () => {
       replace(/<key>PATH<\/key>\n\s*<string>[^<]*<\/string>/, '<key>PATH</key><true/>'),
       /PATH/,
     ],
+    ['an unknown session type', replace('<string>Aqua</string>', '<string>System</string>'), /LimitLoadToSessionType/],
     ['log paths in two directories', replace('/logs/stderr.log', '/other/stderr.log'), /one directory/],
     ['an empty log directory', replace('/tmp/logs/stdout.log', '/stdout.log'), /one directory/],
     [

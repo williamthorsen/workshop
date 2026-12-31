@@ -1,4 +1,4 @@
-export { findPlistPath } from './agent/agent-targets.ts';
+export { type AgentDomain, findPlistPath } from './agent/agent-targets.ts';
 export { installAgent, type InstallOutcome } from './agent/installAgent.ts';
 export { readAgentSpec } from './agent/readAgentSpec.ts';
 export { type AgentState, readAgentState } from './agent/readAgentState.ts';

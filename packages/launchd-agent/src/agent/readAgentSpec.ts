@@ -5,13 +5,14 @@ import { describeError, isError } from '@williamthorsen/toolbelt.errors';
 import { type AgentCalendarTime, CALENDAR_FIELDS } from '../plist/calendar-times.ts';
 import { parsePlist, type PlistDict, type PlistValue } from '../plist/parsePlist.ts';
 import type { AgentSpec, AgentTrigger } from '../plist/renderPlist.ts';
-import { findPlistPath } from './agent-targets.ts';
+import { type AgentDomain, findDomainForSessionType, findPlistPath } from './agent-targets.ts';
 
 /** The top-level keys that `renderPlist` writes. */
 const PLIST_KEYS = new Set([
   'EnvironmentVariables',
   'KeepAlive',
   'Label',
+  'LimitLoadToSessionType',
   'ProgramArguments',
   'RunAtLoad',
   'StandardErrorPath',
@@ -23,7 +24,8 @@ const PLIST_KEYS = new Set([
 /**
  * Reads the installed agent's plist back into the spec that renders it, or resolves with `undefined` when the plist
  * does not exist. The spec's `environment` holds every variable that the plist sets, `PATH` included, so it can differ
- * from the spec that was installed and still render the same plist. Rejects, naming the path, when the plist cannot be
+ * from the spec that was installed and still render the same plist. Its `domain` is the one to which the plist's
+ * `LimitLoadToSessionType` confines the agent, and is absent when the plist does not set the key. Rejects, naming the path, when the plist cannot be
  * read or contains anything that `renderPlist` does not write, such as a binary plist, an unknown key, or two trigger
  * keys.
  */
@@ -59,7 +61,9 @@ function buildSpec(root: PlistValue): AgentSpec {
   const programArguments = requireStringList(plist['ProgramArguments'], '`ProgramArguments`');
   if (programArguments.length === 0) throw new Error('`ProgramArguments` must name a program.');
 
+  const domain = readDomain(plist);
   return {
+    ...(domain !== undefined && { domain }),
     environment: requireStringDict(plist['EnvironmentVariables'], '`EnvironmentVariables`'),
     label: requireString(plist['Label'], '`Label`'),
     logDir: readLogDir(plist),
@@ -86,6 +90,16 @@ function readCalendarTime(value: PlistValue): AgentCalendarTime {
     time[field] = fieldValue;
   }
   return time;
+}
+
+/** Maps the plist's `LimitLoadToSessionType` to the domain to which it confines the agent. */
+function readDomain(plist: PlistDict): AgentDomain | undefined {
+  const sessionType = plist['LimitLoadToSessionType'];
+  if (sessionType === undefined) return undefined;
+
+  const domain = typeof sessionType === 'string' ? findDomainForSessionType(sessionType) : undefined;
+  if (domain === undefined) throw new Error('`LimitLoadToSessionType` must be "Aqua" or "Background".');
+  return domain;
 }
 
 /** Returns the directory that contains both log files, which must be `stdout.log` and `stderr.log` in one directory. */
