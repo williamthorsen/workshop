@@ -1,5 +1,4 @@
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 
 import { type RawData, WebSocketServer } from 'ws';
 
@@ -121,7 +120,7 @@ function parseCommand(data: RawData): { id: unknown; method: string; params: Rec
 
 /** Returns the port on which a listening server accepts connections. */
 function readPort(server: http.Server): number {
-  const address: AddressInfo | string | null = server.address();
+  const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('The fake endpoint is not listening.');
 
   return address.port;

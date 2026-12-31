@@ -12,7 +12,7 @@ import type { Closure } from '../../schemas/closure-schemas.ts';
  * a reader with a fault and nothing to attach it to.
  */
 export function findDanglingReferences(closure: Closure): Array<Violation> {
-  const violations: Array<Violation> = findGraphDanglingReferences(closure);
+  const violations = findGraphDanglingReferences(closure);
   const artifactIds = collectIds(closure.artifacts);
   const requireKnown = createRequireKnown(violations);
 

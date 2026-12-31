@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ResolveKind, SourceSpec } from '../../schemas/catalog-schemas.ts';
-import { enumerateSource, type SourceArtifact } from '../enumerateSource.ts';
+import { enumerateSource } from '../enumerateSource.ts';
 import { buildSource } from '../test-utils/buildSource.ts';
 
 const rulebookKind: ResolveKind = {
@@ -178,7 +178,7 @@ describe('artifact digests', () => {
 
 /** Collects the slugs the source contains across `kinds`, in enumeration order. */
 async function collectSlugs(source: SourceSpec, kinds: ReadonlyArray<ResolveKind>): Promise<Array<string>> {
-  return (await enumerateSource(source, kinds)).map((artifact: SourceArtifact) => artifact.slug);
+  return (await enumerateSource(source, kinds)).map((artifact) => artifact.slug);
 }
 
 /** Reads the digest of the source's single artifact of `kind`, failing the test when it contains none. */

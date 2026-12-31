@@ -13,7 +13,6 @@ import {
   type RdyResult,
   type RdyStagedChecklist,
   type Severity,
-  type SkipDiagnosis,
   type SkippedResult,
 } from '../kits/types.ts';
 import { describeValue } from '../portable/describe-value.ts';
@@ -125,7 +124,7 @@ export async function runRdy(
   // The run passes when no failed result has severity at or above the failure threshold.
   const passed = results.every((r) => !(r.status === 'failed' && meetsThreshold(r.severity, failOn)));
 
-  const diagnoses: SkipDiagnosis[] | undefined =
+  const diagnoses =
     options.shouldDiagnose === true
       ? await diagnoseSkips(orderByResult(results, run.pendingDiagnoses), run.provenance)
       : undefined;

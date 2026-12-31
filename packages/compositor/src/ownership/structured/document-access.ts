@@ -116,7 +116,7 @@ function openJsonDocument(content: string): { readonly document: DocumentAccess 
   return {
     document: {
       readCollection(path) {
-        let cursor: unknown = root;
+        let cursor = root;
         for (const key of path) {
           if (cursor === undefined || cursor === null) {
             return { state: 'absent' };

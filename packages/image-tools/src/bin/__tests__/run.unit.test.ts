@@ -6,7 +6,7 @@ import { buildRunEffects } from '../test-utils/build-run-effects.ts';
 
 const VERSION = '9.9.9';
 
-const EFFECTS: RunEffects = buildRunEffects({ resolveVersion: () => VERSION });
+const EFFECTS = buildRunEffects({ resolveVersion: () => VERSION });
 
 describe(run, () => {
   describe('help and version', () => {

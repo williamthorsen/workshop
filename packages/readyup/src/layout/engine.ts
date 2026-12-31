@@ -19,7 +19,7 @@ const richColorEngine = createLayoutEngine(richColorFormatter);
  * anything rendering without one -- a test formatting a report directly, say -- gets one style rather
  * than one that changes with the terminal under which it happens to run.
  */
-let active: LayoutEngine = engines.rich;
+let active = engines.rich;
 
 /** The style to which `active` is bound. */
 let activeStyle: OutputStyle = 'rich';

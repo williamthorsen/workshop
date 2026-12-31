@@ -35,7 +35,7 @@ export async function checkCandidate(
     context.schemas,
   );
   const { fields } = entry.record;
-  const findings: Finding[] = checkRecordEntry(context.manifest, context.schemas, entry);
+  const findings = checkRecordEntry(context.manifest, context.schemas, entry);
   const ulids = entry.occurrences
     .map((occurrence) => (occurrence.parsed?.form === 'stem' ? occurrence.parsed.ulid : undefined))
     .filter((ulid) => ulid !== undefined);

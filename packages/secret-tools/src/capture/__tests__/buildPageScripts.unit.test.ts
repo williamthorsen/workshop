@@ -127,7 +127,7 @@ function createPage(elements: Record<string, FakeElement[]>) {
  * context, whose prototypes `toStrictEqual` compares.
  */
 async function evaluateAsyncIn(page: Record<string, unknown>, expression: string): Promise<unknown> {
-  const settled: unknown = await evaluateIn(page, expression);
+  const settled = await evaluateIn(page, expression);
 
   return structuredClone(settled);
 }

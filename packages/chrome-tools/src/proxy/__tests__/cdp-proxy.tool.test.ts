@@ -31,7 +31,7 @@ describe(startCdpProxy, () => {
   });
 
   it.skipIf(proxy === undefined)('creates a target from Target.createTarget sent without background', async () => {
-    const version: unknown = await (await fetch(`http://127.0.0.1:${proxy?.port ?? ''}/json/version`)).json();
+    const version = await (await fetch(`http://127.0.0.1:${proxy?.port ?? ''}/json/version`)).json();
     const socketUrl = readString(version, 'webSocketDebuggerUrl');
     const socket = new WebSocket(socketUrl);
     await once(socket, 'open');
@@ -49,7 +49,7 @@ describe(startCdpProxy, () => {
   it.skipIf(proxy === undefined)('opens /json/new and answers with its /json/list entry', async () => {
     const port = proxy?.port ?? '';
     const response = await fetch(`http://127.0.0.1:${port}/json/new?data:text/html,json-new`, { method: 'PUT' });
-    const entry: unknown = await response.json();
+    const entry = await response.json();
     expect(entry).toMatchObject({ type: 'page', url: 'data:text/html,json-new' });
     expect(readString(entry, 'webSocketDebuggerUrl')).toContain(`127.0.0.1:${port}/devtools/page/`);
     await expect(listPageIds(port)).resolves.toContain(readString(entry, 'id'));
@@ -60,7 +60,7 @@ describe(startCdpProxy, () => {
 
 /** Returns the IDs of the browser's page targets, as `/json/list` reports them through the proxy. */
 async function listPageIds(port: string): Promise<string[]> {
-  const targets: unknown = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   if (!Array.isArray(targets)) return [];
   return targets.filter((target) => readString(target, 'type') === 'page').map((target) => readString(target, 'id'));
 }

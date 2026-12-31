@@ -45,7 +45,7 @@ export function extractJsonPaths(obj: Record<string, unknown>, paths: JsonPathSp
     }
 
     // Reconstruct the nested structure in the result.
-    let target: Record<string, unknown> = result;
+    let target = result;
     for (let i = 0; i < keys.length - 1; i++) {
       const segment = keys[i];
       assert.ok(segment !== undefined);

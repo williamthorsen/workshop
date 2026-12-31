@@ -194,7 +194,7 @@ function buildItem(options: Omit<Parameters<typeof createFakeItem>[0], 'credenti
 
 /** Returns a list of an item's objects, such as its fields or sections. */
 function readList(item: FakeItem, key: 'fields' | 'sections'): Array<Record<string, unknown>> {
-  const list: unknown = item[key];
+  const list = item[key];
 
   return Array.isArray(list) ? list.filter((entry): entry is Record<string, unknown> => typeof entry === 'object') : [];
 }

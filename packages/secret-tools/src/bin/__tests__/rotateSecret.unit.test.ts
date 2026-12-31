@@ -1,7 +1,7 @@
 import { SecretStoreError } from '@williamthorsen/toolbelt.secrets/candidate';
 import { describe, expect, it } from 'vitest';
 
-import { createFakeConsumerClis, type FakeConsumerClis } from '../../consumers/test-utils/createFakeConsumerClis.ts';
+import { createFakeConsumerClis } from '../../consumers/test-utils/createFakeConsumerClis.ts';
 import type { Credential, IssuerRoute, RouteResult } from '../../issuers/issuerRoute.ts';
 import { createOnePasswordStore, type OnePasswordStore } from '../../onepassword/createOnePasswordStore.ts';
 import { applySecretMetadata } from '../../onepassword/secretMetadata.ts';
@@ -232,7 +232,7 @@ function createWorld({
         },
       }
     : opened;
-  const clis: FakeConsumerClis = createFakeConsumerClis();
+  const clis = createFakeConsumerClis();
   const calls: string[] = [];
   const storedAtProof: { consumerCalls?: number; credential?: Credential; value?: string } = {};
   const route: IssuerRoute = {

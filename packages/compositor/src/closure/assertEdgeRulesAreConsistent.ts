@@ -33,7 +33,7 @@ export function assertEdgeRulesAreConsistent(
   kinds: ReadonlyArray<KindDescriptor>,
 ): void {
   const kindIds = collectIds(kinds);
-  const violations: Array<Violation> = findRepeatedClaims(rules);
+  const violations = findRepeatedClaims(rules);
   const requireKnown = createRequireKnown(violations);
 
   for (const [index, rule] of rules.entries()) {

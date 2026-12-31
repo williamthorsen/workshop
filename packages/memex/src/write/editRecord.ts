@@ -152,7 +152,7 @@ function locateScalar(document: Document, edit: FrontmatterEdit): Splice | undef
 /** Returns the child of a sequence or a map that a pointer segment names, or `undefined` for any other node. */
 function readChild(node: unknown, segment: string): Node | undefined {
   if (isSeq(node)) {
-    const item: unknown = node.items[Number(segment)];
+    const item = node.items[Number(segment)];
     return isNode(item) ? item : undefined;
   }
   if (isMap(node)) {
