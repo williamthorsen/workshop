@@ -20,16 +20,6 @@ describe('memex store check', () => {
     });
   });
 
-  it('runs under its deprecated name, memex check, with a warning on stderr', async () => {
-    using tree = createTempTree(storeFiles('valid'));
-
-    await expect(check(tree, ['.'], 'valid', ['check'])).resolves.toStrictEqual({
-      exitCode: 0,
-      stderr: 'memex check is deprecated; use memex store check\nmemex store check: .: 0 errors, 0 warnings\n',
-      stdout: '',
-    });
-  });
-
   it('prints each finding by its file and fails when one is an error', async () => {
     using tree = createTempTree(storeFiles('store', { [INVALID]: renderRecord({ id: IDS.b, 'created-at': 'soon' }) }));
 
@@ -158,22 +148,16 @@ describe('memex store check', () => {
 // region | Helpers
 
 /**
- * Runs `memex store check`, or the command that names it, with the given arguments from a directory of the tree, by
- * default its root.
+ * Runs `memex store check` with the given arguments from a directory of the tree, by default its root.
  */
-function check(
-  tree: TempTree,
-  args: readonly string[],
-  cwd = '.',
-  command: readonly string[] = ['store', 'check'],
-): Promise<BufferedRun> {
+function check(tree: TempTree, args: readonly string[], cwd = '.'): Promise<BufferedRun> {
   const effects: RunEffects = {
     cwd: () => tree.resolve(cwd),
     now: () => new Date('2026-01-01T00:00:00Z'),
     readStdin: () => Promise.reject(new Error('Unexpected stdin read')),
     resolveVersion: () => '0.0.0',
   };
-  return runWithBuffers([...command, ...args], effects);
+  return runWithBuffers(['store', 'check', ...args], effects);
 }
 
 /** Returns the files of a valid store at the given directory of a tree, with any extra records. */
