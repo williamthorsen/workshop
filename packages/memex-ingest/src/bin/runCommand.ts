@@ -7,17 +7,17 @@ import { writeOutput } from './writeOutput.ts';
 
 const { defineCommand } = createCli<RunEffects>();
 
-const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory: read each Gmail
-source that ingest/config.yaml declares and each source that a feed names, keep the items that its watermark does not
-cover, drop the items of excluded senders and labels and those that already have an evidence record, pass each group of
-new items and its context to the judge within the budget that ingest/config.yaml sets, write the judge's records through
-memex, and write ingest/state.json. A Gmail source is a sources entry with the keys type: gmail, account, and an optional
-start; it reads the mailbox with the credential that auth gmail stored for the account, and the package's docs/design.md
-states the config. --feed is optional when the config declares a Gmail source. Each group that writes records is
-committed with the state as advanced through it, and nothing else, so the store must be in a git work tree; a state that
-advances after the last group is committed alone. The after-commit command that ingest/config.yaml sets runs in the
-store after each commit. An update to a record file with uncommitted changes is rejected, and a group whose files fail
-memex's validation is restored and judged again by the next run. The judge is Claude, with the model that
+const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory: read each Gmail source
+that ingest/config.yaml declares and each source that a feed names, keep the items that its watermark does not cover,
+drop the items of excluded senders and labels and those that already have an evidence record, pass each group of new
+items and its context to the judge within the budget that ingest/config.yaml sets, write the judge's records through
+memex, and write ingest/state.json. A Gmail source is a sources entry with the keys type: gmail, account, and an
+optional start; it reads the mailbox with the credential that auth gmail stored for the account, and the package's
+docs/design.md states the config. --feed is optional when the config declares a Gmail source. Each group that writes
+records is committed with the state as advanced through it, and nothing else, so the store must be in a git work tree; a
+state that advances after the last group is committed alone. The after-commit command that ingest/config.yaml sets runs
+in the store after each commit. An update to a record file with uncommitted changes is rejected, and a group whose files
+fail memex's validation is restored and judged again by the next run. The judge is Claude, with the model that
 ingest/config.yaml sets under judge.model, and its credential is ANTHROPIC_API_KEY or an ant auth login profile; a group
 whose judgment is not a valid list of actions is reported and judged again by the next run. --source runs one source,
 Gmail or the feed's, reads no other source, and leaves the state of the others unchanged. --dry-run writes the records
@@ -35,13 +35,12 @@ report alone: {"sources": [...], "judgeCalls", "budgetExhausted", "stateWritten"
 "lockReclaimed" when the run replaced a stale lock.
 
 A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A Gmail source whose
-credential is missing or unusable, or whose refresh token Google refuses, cannot be read, and its error names memex-ingest
-auth gmail <account>. A store outside a git
-work tree or an ingest/state.json with uncommitted changes makes the run exit 1 before it judges anything, and a failed
-commit restores that group and the state and makes the run exit 1. An after-commit command that fails keeps its commit
-and makes the run exit 1, leaving the groups after it for the next run. A rejected action, a restored group, or a
-judgment failure does not change the exit code. An error of the model's API, such as a missing credential, ends the run
-and exits 1, leaving the groups before it committed.`;
+credential is missing or unusable, or whose refresh token Google refuses, cannot be read, and its error names
+memex-ingest auth gmail <account>. A store outside a git work tree or an ingest/state.json with uncommitted changes
+makes the run exit 1 before it judges anything, and a failed commit restores that group and the state and makes the run
+exit 1. An after-commit command that fails keeps its commit and makes the run exit 1, leaving the groups after it for
+the next run. A rejected action, a restored group, or a judgment failure does not change the exit code. An error of the
+model's API, such as a missing credential, ends the run and exits 1, leaving the groups before it committed.`;
 
 const RUN_EPILOG = `Examples:
   memex-ingest run

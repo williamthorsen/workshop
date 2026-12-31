@@ -116,7 +116,7 @@ describe(createGmailTokenProvider, () => {
     await expect(request).rejects.not.toThrow('auth gmail');
   });
 
-  it("throws the store's error without the advice when the keychain cannot be reached, and reads it again later", async () => {
+  it("throws the store's error without the advice when the keychain is unreachable, and reads it again later", async () => {
     let reachable = false;
     const store = seededStore();
     const getAccessToken = createProvider({
