@@ -23,7 +23,7 @@ vi.mock('../readAgentState.ts', () => ({ readAgentState: vi.fn() }));
 vi.mock('../replaceLoadedAgent.ts', () => ({ replaceLoadedAgent: vi.fn() }));
 
 const HOMEBREW_BIN = '/opt/homebrew/bin';
-const LOADED = { lastExitCode: undefined, loaded: true, pid: 123 } as const;
+const LOADED = { domain: 'gui', lastExitCode: undefined, loaded: true, pid: 123 } as const;
 
 describe(installAgent, () => {
   beforeEach(async () => {

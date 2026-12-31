@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runLaunchctl } from '../../launchctl/runLaunchctl.ts';
 import { buildLaunchctlRun } from '../../test-utils/buildLaunchctlRun.ts';
+import { createLaunchdFake } from '../../test-utils/createLaunchdFake.ts';
 import { uninstallAgent } from '../uninstallAgent.ts';
 
 const { homeDir } = vi.hoisted(() => ({ homeDir: { path: '' } }));
@@ -56,6 +57,19 @@ describe(uninstallAgent, () => {
     await expect(uninstallAgent(label)).rejects.toThrow('Boot-out failed: 5: Input/output error');
     await expect(stat(plistPath)).resolves.toBeDefined();
   });
+
+  it.each([[['gui'] as const], [['user'] as const], [['gui', 'user'] as const]])(
+    'boots the agent out of every domain that holds it: %j',
+    async (held) => {
+      const plistPath = await writePlist();
+      const launchd = createLaunchdFake(held);
+      vi.mocked(runLaunchctl).mockImplementation(launchd.run);
+
+      await expect(uninstallAgent(label)).resolves.toStrictEqual({ wasLoaded: true });
+      expect(launchd.domains.size).toBe(0);
+      await expect(stat(plistPath)).rejects.toThrow('ENOENT');
+    },
+  );
 
   it('succeeds when the plist is already gone', async () => {
     vi.mocked(runLaunchctl).mockResolvedValue(buildLaunchctlRun(113));
