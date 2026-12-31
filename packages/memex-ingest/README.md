@@ -13,7 +13,7 @@ const report = await runIngest({ storeDir: '.', sources: createFeedSources(feedT
 
 `storeDir` is a store whose `ingest/config.yaml` sets at least `start` and `budget`. `feedText` is a JSON Lines feed of items. `judge` is the Claude judge, or any object with a `judge({ group, context, kinds })` method that returns `create`, `update`, and `propose` actions, as the [design](docs/design.md#judge) states. The config's `kinds` key lists what a run may write; the [design](docs/design.md#formats) states the config, feed, and state formats.
 
-`createGmailSource` reads a Gmail mailbox through the Gmail API. Its caller supplies an OAuth access token with the `gmail.readonly` scope; `memex-ingest run` does not read a mailbox yet:
+`createGmailSource` reads a Gmail mailbox through the Gmail API. Its caller supplies an OAuth access token with the `gmail.readonly` scope; `memex-ingest run` mints those tokens itself, as [Reading Gmail](#reading-gmail) states:
 
 ```ts
 import { createGmailSource, runIngest } from '@williamthorsen/memex-ingest';
@@ -26,7 +26,7 @@ The [design](docs/design.md#gmail-source) states what the source reads and what 
 
 ## Running from the command line
 
-The package installs a `memex-ingest` command, which works on the store that contains the working directory. `state show` prints where each source resumes, so that a fetcher knows what to fetch; `run` runs the loop over a feed that the fetcher writes to a file or pipes in:
+The package installs a `memex-ingest` command, which works on the store that contains the working directory. `run` runs the loop over the [Gmail sources](#reading-gmail) that `ingest/config.yaml` declares and over a feed that a fetcher writes to a file or pipes in. `state show` prints where each source resumes, so that a fetcher knows what to fetch:
 
 ```bash
 memex-ingest state show --json | jq -r '.sources[] | select(.id == "mail") | .cursor'
@@ -58,6 +58,17 @@ memex-ingest auth gmail me@example.com --client ~/Downloads/client_secret.json
 ```
 
 A later run of the command for the same address reuses the stored client, so `--client` is needed only once. `memex-ingest auth gmail --help` states what the command stores and how it fails.
+
+Declare the mailbox as a source in `ingest/config.yaml`, and `memex-ingest run` reads it with the stored credential, without a feed:
+
+```yaml
+sources:
+  mail:
+    type: gmail
+    account: me@example.com
+```
+
+The [design](docs/design.md#config) states the keys of a source.
 
 ## Agent skill
 
