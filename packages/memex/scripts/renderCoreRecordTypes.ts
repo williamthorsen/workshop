@@ -34,7 +34,6 @@ export async function renderCoreRecordTypes(): Promise<string> {
         additionalProperties: true,
         bannerComment: '',
         declareExternallyReferenced: false,
-        format: false,
         strictIndexSignatures: false,
       }),
     );
