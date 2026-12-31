@@ -8,8 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveHomebrewBin } from '../../homebrew/resolveHomebrewBin.ts';
 import type { AgentCalendarTime } from '../../plist/calendar-times.ts';
 import { type AgentSpec, renderPlist } from '../../plist/renderPlist.ts';
+import type { AgentDomain } from '../agent-targets.ts';
 import { installAgent } from '../installAgent.ts';
-import { readAgentState } from '../readAgentState.ts';
+import { readDomainState } from '../readAgentState.ts';
 import { replaceLoadedAgent } from '../replaceLoadedAgent.ts';
 
 const { homeDir } = vi.hoisted(() => ({ homeDir: { path: '' } }));
@@ -19,18 +20,17 @@ vi.mock('node:os', async (importOriginal) => ({
   homedir: () => homeDir.path,
 }));
 vi.mock('../../homebrew/resolveHomebrewBin.ts', () => ({ resolveHomebrewBin: vi.fn() }));
-vi.mock('../readAgentState.ts', () => ({ readAgentState: vi.fn() }));
+vi.mock('../readAgentState.ts', () => ({ readDomainState: vi.fn() }));
 vi.mock('../replaceLoadedAgent.ts', () => ({ replaceLoadedAgent: vi.fn() }));
 
 const HOMEBREW_BIN = '/opt/homebrew/bin';
-const LOADED = { domain: 'gui', lastExitCode: undefined, loaded: true, pid: 123 } as const;
 
 describe(installAgent, () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     homeDir.path = await mkdtemp(path.join(tmpdir(), 'launchd-agent-'));
     vi.mocked(resolveHomebrewBin).mockResolvedValue(HOMEBREW_BIN);
-    vi.mocked(readAgentState).mockResolvedValue({ loaded: false });
+    holdIn();
   });
 
   afterEach(async () => {
@@ -45,7 +45,7 @@ describe(installAgent, () => {
     expect(changed).toBe(true);
     expect(plistPath).toBe(findTestPlistPath());
     await expect(readFile(plistPath, 'utf8')).resolves.toContain('/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin');
-    expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath);
+    expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath, 'gui');
   });
 
   it('creates the log directory', async () => {
@@ -59,7 +59,7 @@ describe(installAgent, () => {
   it('leaves a loaded agent whose plist matches untouched and reports no change', async () => {
     const spec = buildSpec();
     const plistPath = await writeExistingPlist(renderPlist(spec, { homebrewBin: HOMEBREW_BIN }));
-    vi.mocked(readAgentState).mockResolvedValue(LOADED);
+    holdIn('gui');
 
     await expect(installAgent(spec)).resolves.toStrictEqual({ changed: false, plistPath });
 
@@ -73,26 +73,64 @@ describe(installAgent, () => {
 
     await expect(installAgent(spec)).resolves.toStrictEqual({ changed: true, plistPath });
 
-    expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath);
+    expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath, 'gui');
     await expect(stat(plistPath)).resolves.toSatisfy((stats: Stats) => stats.mtimeMs === 0);
   });
 
   it('rewrites and replaces a loaded agent whose plist differs', async () => {
     const spec = buildSpec();
     const plistPath = await writeExistingPlist(renderPlist(spec, { homebrewBin: '/usr/local/bin' }));
-    vi.mocked(readAgentState).mockResolvedValue(LOADED);
+    holdIn('gui');
 
     await expect(installAgent(spec)).resolves.toStrictEqual({ changed: true, plistPath });
 
     await expect(readFile(plistPath, 'utf8')).resolves.toBe(renderPlist(spec, { homebrewBin: HOMEBREW_BIN }));
-    expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath);
-    expect(readAgentState).not.toHaveBeenCalled();
+    expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath, 'gui');
+    expect(readDomainState).not.toHaveBeenCalled();
+  });
+
+  it('writes a user spec confined to the Background session type and loads it into the user domain', async () => {
+    const spec = buildSpec({ domain: 'user' });
+
+    const { plistPath } = await installAgent(spec);
+
+    await expect(readFile(plistPath, 'utf8')).resolves.toContain(
+      '<key>LimitLoadToSessionType</key>\n  <string>Background</string>',
+    );
+    expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath, 'user');
+  });
+
+  it.each([
+    ['gui', ['user']],
+    ['user', ['gui']],
+    ['gui', ['gui', 'user']],
+  ] as const)(
+    'moves a %s agent whose plist matches but that %j holds, without rewriting the plist',
+    async (domain, held) => {
+      const spec = buildSpec({ domain });
+      const plistPath = await writeExistingPlist(renderPlist(spec, { homebrewBin: HOMEBREW_BIN }));
+      holdIn(...held);
+
+      await expect(installAgent(spec)).resolves.toStrictEqual({ changed: true, plistPath });
+
+      expect(replaceLoadedAgent).toHaveBeenCalledWith(spec.label, plistPath, domain);
+      await expect(stat(plistPath)).resolves.toSatisfy((stats: Stats) => stats.mtimeMs === 0);
+    },
+  );
+
+  it('leaves a user agent whose plist matches and that only the user domain holds untouched', async () => {
+    const spec = buildSpec({ domain: 'user' });
+    const plistPath = await writeExistingPlist(renderPlist(spec, { homebrewBin: HOMEBREW_BIN }));
+    holdIn('user');
+
+    await expect(installAgent(spec)).resolves.toStrictEqual({ changed: false, plistPath });
+    expect(replaceLoadedAgent).not.toHaveBeenCalled();
   });
 
   it('removes a written plist when the replacement fails, so that the next install retries it', async () => {
     const spec = buildSpec();
     await writeExistingPlist(renderPlist(spec, { homebrewBin: '/usr/local/bin' }));
-    vi.mocked(readAgentState).mockResolvedValue(LOADED);
+    holdIn('gui');
     vi.mocked(replaceLoadedAgent).mockRejectedValueOnce(new Error('launchd still held dev.example.agent'));
 
     await expect(installAgent(spec)).rejects.toThrow('launchd still held');
@@ -173,6 +211,15 @@ function buildSpec(overrides: Partial<AgentSpec> = {}): AgentSpec {
 /** Returns where `installAgent` writes the default spec's plist under the temporary home. */
 function findTestPlistPath(): string {
   return path.join(homeDir.path, 'Library/LaunchAgents/dev.example.agent.plist');
+}
+
+/** Makes launchd hold the agent in the given domains alone. */
+function holdIn(...domains: AgentDomain[]): void {
+  vi.mocked(readDomainState).mockImplementation((_label, domain) =>
+    Promise.resolve(
+      domains.includes(domain) ? { domain, lastExitCode: undefined, loaded: true, pid: 123 } : { loaded: false },
+    ),
+  );
 }
 
 /** Writes a plist as though an earlier install left it, with its mtime at the epoch so that a rewrite shows. */
