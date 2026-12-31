@@ -1,3 +1,3 @@
 /** The version that readyup declares, reported wherever a runner, report, or kit stamp names its own version. */
-export const VERSION: string = resolveSelfVersion(import.meta.url);
+export const VERSION = resolveSelfVersion(import.meta.url);
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';

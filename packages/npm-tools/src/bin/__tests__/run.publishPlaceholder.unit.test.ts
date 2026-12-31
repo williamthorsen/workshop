@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { createTextBuffer } from '@williamthorsen/toolbelt.cli/candidate';
-import { createTempTree, type TempTree } from '@williamthorsen/toolbelt.testing/candidate';
+import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
 import { describe, expect, it } from 'vitest';
 
 import type { FindVersionOutcome, PublishOutcome, WhoamiOutcome } from '../../npm/createNpmClient.ts';
@@ -171,7 +171,7 @@ interface HarnessSettings {
 
 /** Creates stub effects whose npm finds a free name and a logged-in session unless the settings say otherwise. */
 function createHarness(settings: HarnessSettings = {}): Harness {
-  const tree: TempTree = createTempTree({ 'tmp/': '' });
+  const tree = createTempTree({ 'tmp/': '' });
   const createdDirs: string[] = [];
   const events: string[] = [];
   const stderr = createTextBuffer();

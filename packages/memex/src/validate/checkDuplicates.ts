@@ -92,8 +92,8 @@ function readIdentifiers(entry: RecordEntry): string[] {
   return identifiers
     .map((item: unknown) => {
       if (typeof item !== 'object' || item === null) return undefined;
-      const scheme: unknown = 'scheme' in item ? item.scheme : undefined;
-      const value: unknown = 'value' in item ? item.value : undefined;
+      const scheme = 'scheme' in item ? item.scheme : undefined;
+      const value = 'value' in item ? item.value : undefined;
       return typeof scheme === 'string' && typeof value === 'string' ? `${scheme}:${value}` : undefined;
     })
     .filter((identifier) => identifier !== undefined);

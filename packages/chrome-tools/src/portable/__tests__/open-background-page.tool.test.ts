@@ -24,7 +24,7 @@ describe(openBackgroundPage, () => {
     });
 
     const response = await fetch(`http://127.0.0.1:${port}/json/list`);
-    const targets: unknown = await response.json();
+    const targets = await response.json();
     expect(Array.isArray(targets)).toBe(true);
     // The browser also lists its own UI as targets of type browser_ui; /json/list puts the newest page first
     const pages = Array.isArray(targets) ? targets.filter((target) => isPageTarget(target)) : [];

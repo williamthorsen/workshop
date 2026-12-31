@@ -11,7 +11,7 @@ import { describeOutcome } from './describeOutcome.ts';
  * entirely from the structured result; chezmoi's own output never reaches stdout.
  */
 export function formatReport(result: OverlayResult): string {
-  const lines: string[] = listEntries(result);
+  const lines = listEntries(result);
   if (result.entries.length > 0) {
     lines.push('');
   }

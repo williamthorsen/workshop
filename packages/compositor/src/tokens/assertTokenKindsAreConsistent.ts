@@ -35,7 +35,7 @@ export function assertTokenKindsAreConsistent(
   kinds: ReadonlyArray<KindDescriptor>,
 ): void {
   const kindIds = collectIds(kinds);
-  const violations: Array<Violation> = findDuplicateIds([['tokenKinds', tokenKinds]]);
+  const violations = findDuplicateIds([['tokenKinds', tokenKinds]]);
   const requireKnown = createRequireKnown(violations);
 
   for (const [index, tokenKind] of tokenKinds.entries()) {

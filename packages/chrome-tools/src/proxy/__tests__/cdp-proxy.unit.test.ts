@@ -128,7 +128,7 @@ describe(startCdpProxy, () => {
         method: 'PUT',
       });
       expect(response.status).toBe(200);
-      const entry: unknown = await response.json();
+      const entry = await response.json();
       expect(entry).toMatchObject({
         id: 'T2',
         webSocketDebuggerUrl: `ws://127.0.0.1:${proxy.port}/devtools/page/T2`,

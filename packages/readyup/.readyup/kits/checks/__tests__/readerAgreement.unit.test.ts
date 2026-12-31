@@ -7,7 +7,6 @@ import { makeFixture } from '@williamthorsen/toolbelt.vitest';
 import { describe, expect, it as baseIt } from 'vitest';
 
 import { computeHash } from '../../../../src/check-utils/hashing.ts';
-import type { RdyResult } from '../../../../src/kits/types.ts';
 import { readManifest } from '../../../../src/manifest/readManifest.ts';
 import { checkDrift } from '../../../../src/verify/checkDrift.ts';
 import { pickResult, runChecklist } from '../../test-utils/checklist-results.ts';
@@ -82,7 +81,7 @@ describe('recorded-hash readers', () => {
 async function readsAsFresh(entry: { name: string; path: string; targetHash: string }): Promise<Verdicts> {
   const verify = checkDrift(entry, path.dirname(FIXTURE_MANIFEST_PATH)).kind === 'ok';
 
-  const results: RdyResult[] = await runChecklist(await loadOwnKit('default'), 'freshness');
+  const results = await runChecklist(await loadOwnKit('default'), 'freshness');
   const kit = pickResult(results, 'Its bundle').status === 'passed';
 
   return { kit, verify };

@@ -95,7 +95,7 @@ function parseManifest(name: string, raw: string): unknown {
  * The key has no default, because a default location would claim a directory name in every producer's package root.
  */
 function readContentPath(name: string, manifest: unknown, keyPath: ReadonlyArray<string>): string {
-  let current: unknown = manifest;
+  let current = manifest;
   for (const key of keyPath) {
     if (typeof current !== 'object' || current === null) {
       current = undefined;

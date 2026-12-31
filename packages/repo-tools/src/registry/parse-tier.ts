@@ -93,7 +93,7 @@ function readEntry(node: YAMLMap): EntryFields | string {
 
   /** Returns an optional string field, recording a problem when it is present and not a string. */
   function readString(key: string): string | undefined {
-    const value: unknown = node.get(key);
+    const value = node.get(key);
     if (value === undefined || value === null) return undefined;
     if (typeof value === 'string') return value;
     problems.push(`'${key}' is not a string`);
@@ -128,7 +128,7 @@ function readExempt(node: unknown): ExemptRepo[] | string {
     if (typeof repo !== 'string' || !/^[^\s/]+\/[^\s/]+$/.test(repo)) {
       return `exempt: ${String(repo)} is not an owner/name path`;
     }
-    const reason: unknown = isScalar(pair.value) ? pair.value.value : pair.value;
+    const reason = isScalar(pair.value) ? pair.value.value : pair.value;
     if (typeof reason !== 'string' || reason.trim() === '') return `exempt: ${repo} does not state a reason`;
     const earlier = seen.get(repo.toLowerCase());
     if (earlier !== undefined) return `exempt: ${earlier} and ${repo} name the same repo`;
