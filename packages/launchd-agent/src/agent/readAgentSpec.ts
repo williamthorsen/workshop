@@ -25,9 +25,9 @@ const PLIST_KEYS = new Set([
  * Reads the installed agent's plist back into the spec that renders it, or resolves with `undefined` when the plist
  * does not exist. The spec's `environment` holds every variable that the plist sets, `PATH` included, so it can differ
  * from the spec that was installed and still render the same plist. Its `domain` is the one to which the plist's
- * `LimitLoadToSessionType` confines the agent, and is absent when the plist does not set the key. Rejects, naming the path, when the plist cannot be
- * read or contains anything that `renderPlist` does not write, such as a binary plist, an unknown key, or two trigger
- * keys.
+ * `LimitLoadToSessionType` confines the agent, and is absent when the plist does not set the key. Rejects, naming the
+ * path, when the plist cannot be read or contains anything that `renderPlist` does not write, such as a binary plist,
+ * an unknown key, or two trigger keys.
  */
 export async function readAgentSpec(label: string): Promise<AgentSpec | undefined> {
   const plistPath = findPlistPath(label);
