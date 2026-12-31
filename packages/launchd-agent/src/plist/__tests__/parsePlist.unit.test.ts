@@ -16,6 +16,7 @@ describe(parsePlist, () => {
     expect(parsePlist(plist)).toStrictEqual({
       EnvironmentVariables: { EMPTY: '', PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TOKENS: 'a<b>&c' },
       Label: 'dev.example.agent',
+      LimitLoadToSessionType: 'Aqua',
       ProgramArguments: ['/usr/bin/true', ''],
       RunAtLoad: true,
       StandardErrorPath: '/tmp/logs/stderr.log',

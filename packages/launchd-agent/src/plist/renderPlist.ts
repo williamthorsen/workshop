@@ -1,7 +1,13 @@
+import { type AgentDomain, findSessionType } from '../agent/agent-targets.ts';
 import { type AgentCalendarTime, CALENDAR_FIELDS, listCalendarTimes } from './calendar-times.ts';
 
 /** What launchd needs to know to run an agent. */
 export interface AgentSpec {
+  /**
+   * The launchd domain that loads the agent, `gui` by default. The plist confines the agent to the domain's session
+   * type, so that launchd never loads it into the other domain.
+   */
+  domain?: AgentDomain;
   /** Variables set in the agent's environment. A `PATH` entry replaces the default `PATH` entirely. */
   environment?: Readonly<Record<string, string>>;
   /** The launchd label, which also names the plist file and addresses the agent in launchctl. */
@@ -42,7 +48,7 @@ const PLIST_DOCTYPE =
  * default, because launchd supplies a minimal environment that does not name Homebrew.
  */
 export function renderPlist(spec: AgentSpec, options: RenderPlistOptions = {}): string {
-  const { label, logDir, programArguments, trigger } = spec;
+  const { domain = 'gui', label, logDir, programArguments, trigger } = spec;
   const argumentLines = programArguments.map((argument) => `    <string>${escapeXml(argument)}</string>`);
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -54,6 +60,8 @@ ${PLIST_DOCTYPE}
 ${renderEnvironment(spec, options)}  </dict>
 ${renderKeepAlive(trigger)}  <key>Label</key>
   <string>${escapeXml(label)}</string>
+  <key>LimitLoadToSessionType</key>
+  <string>${findSessionType(domain)}</string>
   <key>ProgramArguments</key>
   <array>
 ${argumentLines.join('\n')}

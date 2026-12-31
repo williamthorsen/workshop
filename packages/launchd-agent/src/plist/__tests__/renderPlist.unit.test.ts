@@ -51,6 +51,23 @@ describe(renderPlist, () => {
     expect(plist).not.toContain('/usr/local/bin');
   });
 
+  it('confines an agent without a domain to the Aqua session type of the gui domain', () => {
+    expect(renderPlist(spec, { homebrewBin })).toContain(
+      [
+        `  <string>${spec.label}</string>`,
+        '  <key>LimitLoadToSessionType</key>',
+        '  <string>Aqua</string>',
+        '  <key>ProgramArguments</key>',
+      ].join('\n'),
+    );
+  });
+
+  it('confines an agent in the user domain to the Background session type', () => {
+    expect(renderPlist({ ...spec, domain: 'user' }, { homebrewBin })).toContain(
+      '<key>LimitLoadToSessionType</key>\n  <string>Background</string>',
+    );
+  });
+
   it('sends each stream to its own log file under the log directory', () => {
     const plist = renderPlist(spec, { homebrewBin });
 

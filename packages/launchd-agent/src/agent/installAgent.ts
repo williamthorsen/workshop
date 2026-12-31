@@ -4,8 +4,8 @@ import path from 'node:path';
 import { resolveHomebrewBin } from '../homebrew/resolveHomebrewBin.ts';
 import { CALENDAR_FIELDS, listCalendarTimes } from '../plist/calendar-times.ts';
 import { type AgentSpec, type AgentTrigger, renderPlist } from '../plist/renderPlist.ts';
-import { findAgentsDir, findPlistPath } from './agent-targets.ts';
-import { readAgentState } from './readAgentState.ts';
+import { AGENT_DOMAINS, type AgentDomain, findAgentsDir, findPlistPath } from './agent-targets.ts';
+import { readDomainState } from './readAgentState.ts';
 import { replaceLoadedAgent } from './replaceLoadedAgent.ts';
 
 /** What `installAgent` did: the plist's path, and whether it wrote the plist or loaded the agent. */
@@ -16,9 +16,9 @@ export interface InstallOutcome {
 
 /**
  * Brings the agent up to date with the spec: writes the plist when it differs from the one on disk, and bootstraps it
- * when the plist was written or launchd does not hold the agent, replacing whatever was loaded under the same label.
- * Leaves an agent whose plist already matches and that launchd holds untouched. Rejects a spec that launchd could not
- * run before writing anything.
+ * into the spec's domain when the plist was written or that domain alone does not hold the agent, replacing whatever
+ * either domain had loaded under the same label. Leaves an agent whose plist already matches and that only the spec's
+ * domain holds untouched. Rejects a spec that launchd could not run before writing anything.
  */
 export async function installAgent(spec: AgentSpec): Promise<InstallOutcome> {
   assertSpecIsInstallable(spec);
@@ -27,15 +27,16 @@ export async function installAgent(spec: AgentSpec): Promise<InstallOutcome> {
   await mkdir(spec.logDir, { recursive: true });
   await mkdir(findAgentsDir(), { recursive: true });
 
+  const domain = spec.domain ?? 'gui';
   const plist = renderPlist(spec, { homebrewBin: await resolveHomebrewBin() });
   const isPlistCurrent = (await readExistingPlist(plistPath)) === plist;
-  if (isPlistCurrent && (await readAgentState(spec.label)).loaded) {
+  if (isPlistCurrent && (await isLoadedOnlyIn(spec.label, domain))) {
     return { changed: false, plistPath };
   }
 
   if (!isPlistCurrent) await writeFile(plistPath, plist);
   try {
-    await replaceLoadedAgent(spec.label, plistPath);
+    await replaceLoadedAgent(spec.label, plistPath, domain);
   } catch (error) {
     // Remove a plist that launchd may not have loaded, so that the next install sees a difference and retries.
     if (!isPlistCurrent) await rm(plistPath, { force: true });
@@ -84,6 +85,16 @@ function assertSpecIsInstallable({ label, programArguments, trigger }: AgentSpec
   }
 
   assertCalendarIsInstallable(label, trigger);
+}
+
+/** Reports whether the domain holds the agent and the other domain does not. */
+async function isLoadedOnlyIn(label: string, domain: AgentDomain): Promise<boolean> {
+  if (!(await readDomainState(label, domain)).loaded) return false;
+
+  for (const otherDomain of AGENT_DOMAINS) {
+    if (otherDomain !== domain && (await readDomainState(label, otherDomain)).loaded) return false;
+  }
+  return true;
 }
 
 /** Reads the plist on disk, or returns `undefined` when it cannot be read, which makes the install rewrite it. */

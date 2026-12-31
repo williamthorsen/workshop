@@ -174,7 +174,7 @@ describe('expiry-check uninstall', () => {
 describe('expiry-check status', () => {
   it('reports a healthy check and exits 0', async () => {
     const harness = createOnePasswordHarness({
-      agentState: { lastExitCode: 0, loaded: true, pid: undefined },
+      agentState: { domain: 'gui', lastExitCode: 0, loaded: true, pid: undefined },
       existingFiles: [HARNESS_AGENT_PROGRAM.program.path],
       installedProgram: INSTALLED_PROGRAM,
       lastCompleted: new Date(HARNESS_NOW.getTime() - DAY),
