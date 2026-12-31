@@ -14,15 +14,24 @@ export interface FakeGoogleToken {
   readonly fetch: TokenFetch;
   /** The forms of the requests made so far, in order. */
   readonly requests: URLSearchParams[];
-  /** Makes every later exchange answer with an OAuth error. */
+  /** Makes every later request answer with an OAuth error. */
   refuse(error: string, status?: number): void;
+  /** Makes later requests succeed again after `refuse`. */
+  accept(): void;
 }
 
 /**
  * Creates a fake token endpoint that exchanges `FAKE_CODE` from `FAKE_CLIENT`, with a verifier and a redirect URI, for
- * the given access token and `FAKE_REFRESH_TOKEN`, and answers `invalid_grant` for anything else.
+ * the given access token and `FAKE_REFRESH_TOKEN`, refreshes `FAKE_REFRESH_TOKEN` from `FAKE_CLIENT` for the access
+ * token alone, and answers `invalid_grant` for anything else. Each access token is valid for `expiresInSeconds`.
  */
-export function createFakeGoogleToken({ accessToken }: { readonly accessToken: string }): FakeGoogleToken {
+export function createFakeGoogleToken({
+  accessToken,
+  expiresInSeconds = 3599,
+}: {
+  readonly accessToken: string;
+  readonly expiresInSeconds?: number;
+}): FakeGoogleToken {
   const requests: URLSearchParams[] = [];
   let refusal: { readonly error: string; readonly status: number } | undefined;
 
@@ -33,25 +42,31 @@ export function createFakeGoogleToken({ accessToken }: { readonly accessToken: s
       const form = new URLSearchParams(init.body);
       requests.push(form);
       if (refusal !== undefined) return Promise.resolve(respond(refusal.status, { error: refusal.error }));
-      const accepted =
+      const fromClient =
+        form.get('client_id') === FAKE_CLIENT.clientId && form.get('client_secret') === FAKE_CLIENT.clientSecret;
+      const exchange =
         form.get('grant_type') === 'authorization_code' &&
         form.get('code') === FAKE_CODE &&
-        form.get('client_id') === FAKE_CLIENT.clientId &&
-        form.get('client_secret') === FAKE_CLIENT.clientSecret &&
         Boolean(form.get('code_verifier')) &&
         Boolean(form.get('redirect_uri'));
-      if (!accepted) return Promise.resolve(respond(400, { error: 'invalid_grant', error_description: 'Bad Request' }));
+      const refresh = form.get('grant_type') === 'refresh_token' && form.get('refresh_token') === FAKE_REFRESH_TOKEN;
+      if (!fromClient || !(exchange || refresh)) {
+        return Promise.resolve(respond(400, { error: 'invalid_grant', error_description: 'Bad Request' }));
+      }
       return Promise.resolve(
         respond(200, {
           access_token: accessToken,
-          refresh_token: FAKE_REFRESH_TOKEN,
-          expires_in: 3599,
+          ...(exchange && { refresh_token: FAKE_REFRESH_TOKEN }),
+          expires_in: expiresInSeconds,
           token_type: 'Bearer',
         }),
       );
     },
     refuse(error, status = 400) {
       refusal = { error, status };
+    },
+    accept() {
+      refusal = undefined;
     },
   };
 }

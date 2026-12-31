@@ -10,6 +10,7 @@ import {
   GMAIL_READONLY_SCOPE,
   GOOGLE_AUTHORIZATION_URL,
   parseClientFile,
+  refreshAccessToken,
 } from '../googleOAuth.ts';
 import { GoogleOAuthError } from '../GoogleOAuthError.ts';
 import {
@@ -98,7 +99,11 @@ describe(exchangeCode, () => {
     });
 
     await expect(exchange).rejects.toThrow(GoogleOAuthError);
-    await expect(exchange).rejects.toMatchObject({ code: 'invalid_client', message: /refused.*401 invalid_client/ });
+    await expect(exchange).rejects.toMatchObject({
+      code: 'invalid_client',
+      status: 401,
+      message: /refused the code exchange.*401 invalid_client/,
+    });
   });
 
   it('throws when Google answers without a refresh token', async () => {
@@ -115,6 +120,35 @@ describe(exchangeCode, () => {
     await expect(
       exchangeCode({ fetch, client: FAKE_CLIENT, code: FAKE_CODE, verifier: 'v', redirectUri: REDIRECT_URI }),
     ).rejects.toThrow("Google's token endpoint cannot be reached: fetch failed");
+  });
+});
+
+describe(refreshAccessToken, () => {
+  it('posts the refresh token and client, and returns the access token and its lifetime', async () => {
+    const token = createFakeGoogleToken({ accessToken: 'access', expiresInSeconds: 1200 });
+
+    await expect(
+      refreshAccessToken({ fetch: token.fetch, client: FAKE_CLIENT, refreshToken: FAKE_REFRESH_TOKEN }),
+    ).resolves.toStrictEqual({ accessToken: 'access', expiresInSeconds: 1200 });
+    expect(token.requests[0]?.get('grant_type')).toBe('refresh_token');
+  });
+
+  it('throws GoogleOAuthError with the status when the refresh is refused', async () => {
+    const token = createFakeGoogleToken({ accessToken: 'access' });
+    token.refuse('invalid_grant');
+
+    await expect(
+      refreshAccessToken({ fetch: token.fetch, client: FAKE_CLIENT, refreshToken: FAKE_REFRESH_TOKEN }),
+    ).rejects.toMatchObject({ code: 'invalid_grant', status: 400, message: /refused the token refresh/ });
+  });
+
+  it.each([
+    ['an access token', { expires_in: 3599 }, 'without an access token'],
+    ['its lifetime', { access_token: 'access' }, "without the access token's lifetime"],
+  ])('throws when Google answers without %s', async (_label, body, message) => {
+    const fetch = () => Promise.resolve(Response.json(body));
+
+    await expect(refreshAccessToken({ fetch, client: FAKE_CLIENT, refreshToken: 'r' })).rejects.toThrow(message);
   });
 });
 

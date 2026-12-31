@@ -28,11 +28,17 @@ export interface Pkce {
   readonly state: string;
 }
 
-/** The subset of `fetch` with which the code exchange POSTs a form; the global `fetch` satisfies it. */
+/** The subset of `fetch` with which a token request POSTs a form; the global `fetch` satisfies it. */
 export type TokenFetch = (
   url: string,
   init: { readonly method: 'POST'; readonly headers: Record<string, string>; readonly body: string },
 ) => Promise<Response>;
+
+/** An access token that a refresh minted, and the seconds for which Google states that it is valid. */
+export interface RefreshedToken {
+  readonly accessToken: string;
+  readonly expiresInSeconds: number;
+}
 
 /** The tokens that a code exchange returns. */
 export interface OAuthTokens {
@@ -91,26 +97,7 @@ export async function exchangeCode(options: {
     client_id: options.client.clientId,
     client_secret: options.client.clientSecret,
   });
-  let response;
-  try {
-    response = await options.fetch(GOOGLE_TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: form.toString(),
-    });
-  } catch (error) {
-    throw new GoogleOAuthError(undefined, `Google's token endpoint cannot be reached: ${describeError(error)}.`, {
-      cause: error,
-    });
-  }
-  const body = await readJsonBody(response);
-  if (!response.ok) {
-    const code = readOptionalString(body, 'error');
-    const description = readOptionalString(body, 'error_description') ?? response.statusText;
-    const status = `${response.status}${code === undefined ? '' : ` ${code}`}`;
-    const message = `Google refused the code exchange (${status})${description === '' ? '' : `: ${description}`}.`;
-    throw new GoogleOAuthError(code, message);
-  }
+  const body = await requestToken(options.fetch, form, 'code exchange');
   const accessToken = readOptionalString(body, 'access_token');
   if (accessToken === undefined) throw new GoogleOAuthError(undefined, 'Google answered without an access token.');
   const refreshToken = readOptionalString(body, 'refresh_token');
@@ -142,6 +129,31 @@ export function parseClientFile(text: string): OAuthClient {
   return { clientId, clientSecret };
 }
 
+/**
+ * Mints an access token from a refresh token at Google's token endpoint. Throws `GoogleOAuthError` when the endpoint
+ * cannot be reached, refuses the refresh, or answers without an access token or its lifetime.
+ */
+export async function refreshAccessToken(options: {
+  readonly fetch: TokenFetch;
+  readonly client: OAuthClient;
+  readonly refreshToken: string;
+}): Promise<RefreshedToken> {
+  const form = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: options.refreshToken,
+    client_id: options.client.clientId,
+    client_secret: options.client.clientSecret,
+  });
+  const body = await requestToken(options.fetch, form, 'token refresh');
+  const accessToken = readOptionalString(body, 'access_token');
+  if (accessToken === undefined) throw new GoogleOAuthError(undefined, 'Google answered without an access token.');
+  const expiresIn = isRecord(body) ? body['expires_in'] : undefined;
+  if (typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+    throw new GoogleOAuthError(undefined, "Google answered without the access token's lifetime.");
+  }
+  return { accessToken, expiresInSeconds: expiresIn };
+}
+
 // region | Helpers
 
 /** Returns a response's JSON body, or `undefined` for a body that is not JSON. */
@@ -157,6 +169,35 @@ async function readJsonBody(response: Response): Promise<unknown> {
 function readOptionalString(value: unknown, key: string): string | undefined {
   const field = isRecord(value) ? value[key] : undefined;
   return typeof field === 'string' && field !== '' ? field : undefined;
+}
+
+/**
+ * POSTs a form to Google's token endpoint and returns the JSON body of a 2xx response. Throws `GoogleOAuthError`, with
+ * the HTTP status of a refusal, when the endpoint cannot be reached or does not answer 2xx; `operation` names the
+ * request in the message.
+ */
+async function requestToken(tokenFetch: TokenFetch, form: URLSearchParams, operation: string): Promise<unknown> {
+  let response;
+  try {
+    response = await tokenFetch(GOOGLE_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+    });
+  } catch (error) {
+    throw new GoogleOAuthError(undefined, `Google's token endpoint cannot be reached: ${describeError(error)}.`, {
+      cause: error,
+    });
+  }
+  const body = await readJsonBody(response);
+  if (!response.ok) {
+    const code = readOptionalString(body, 'error');
+    const description = readOptionalString(body, 'error_description') ?? response.statusText;
+    const status = `${response.status}${code === undefined ? '' : ` ${code}`}`;
+    const message = `Google refused the ${operation} (${status})${description === '' ? '' : `: ${description}`}.`;
+    throw new GoogleOAuthError(code, message, { status: response.status });
+  }
+  return body;
 }
 
 // endregion | Helpers
