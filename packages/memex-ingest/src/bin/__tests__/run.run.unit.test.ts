@@ -107,6 +107,14 @@ describe('memex-ingest run', () => {
     expect(judge.groups).toStrictEqual([]);
   });
 
+  it('with an empty feed, reads nothing and exits 0', async () => {
+    using tree = createStore();
+
+    const result = await runFeed(tree, ['--feed', '-']);
+
+    expect(result).toMatchObject({ exitCode: 0, stdout: '' });
+  });
+
   it('if the feed has an invalid line, names it and exits 1', async () => {
     using tree = createStore({ files: { 'items.jsonl': `${FEED}{"source": "mail"}\n` } });
 
@@ -229,12 +237,17 @@ describe('memex-ingest run', () => {
   });
 
   it.each([
-    { name: 'without --feed', args: [], message: /--feed is required/ },
+    {
+      name: 'without --feed in a store that does not configure a Gmail source',
+      args: [],
+      message: /--feed is required when ingest\/config\.yaml does not configure a Gmail source/,
+    },
     { name: 'for a feed path that does not exist', args: ['--feed', 'absent.jsonl'], message: /file not found/ },
     {
       name: 'for a source that the feed does not name',
       args: ['--feed', 'items.jsonl', '--source', 'sms'],
-      message: /--source sms: the feed does not name this source; it names chat, mail/,
+      message:
+        /--source sms: neither the feed nor ingest\/config\.yaml has a source with this id; the sources are chat, mail/,
     },
   ])('$name, exits 2', async ({ args, message }) => {
     using tree = createStore({ files: { 'items.jsonl': FEED } });

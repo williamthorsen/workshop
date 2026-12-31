@@ -3,7 +3,7 @@ import { serializeReadout } from '@williamthorsen/readout';
 import type { IngestReport, SourceReport } from '../run/runIngest.ts';
 import { STATE_PATH } from '../state/readIngestState.ts';
 import { EXIT_FAILED, EXIT_OK } from './exitCodes.ts';
-import type { RunFeedResult } from './runFeed.ts';
+import type { RunSourcesResult } from './runSources.ts';
 import type { RenderedOutput } from './writeOutput.ts';
 
 /**
@@ -12,7 +12,7 @@ import type { RenderedOutput } from './writeOutput.ts';
  * report alone on stdout. A run in which a source could not be read exits 1 and names those sources on stderr in either
  * form.
  */
-export function renderRun(result: RunFeedResult, options: { readonly json: boolean }): RenderedOutput {
+export function renderRun(result: RunSourcesResult, options: { readonly json: boolean }): RenderedOutput {
   if (result.kind === 'failed') {
     return { exitCode: EXIT_FAILED, stderr: `memex-ingest run: ${result.message}\n`, stdout: '' };
   }
