@@ -138,6 +138,27 @@ describe('memex-ingest run over a configured Gmail source', () => {
     expect(google.token.requests).toHaveLength(0);
   });
 
+  it("passes the run-memex-ingest skill's config check without a judge call, the keychain, or Google", async () => {
+    using tree = createStore({ files: { 'check.jsonl': '{"source":"config-check","status":"complete"}\n' } });
+
+    const result = await runIn(tree, ['--feed', 'check.jsonl', '--source', 'config-check', '--dry-run', '--json'], {
+      createStore: () => {
+        throw new Error('the check opened the keychain');
+      },
+      fetch: () => {
+        throw new Error('the check reached Google');
+      },
+      judge: {
+        judge: () => {
+          throw new Error('the check called the judge');
+        },
+      },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({ judgeCalls: 0, dryRun: true });
+  });
+
   it('does not count an id that has only a start override as a source', async () => {
     using tree = createStore({ config: `${CONFIG}  feed-only:\n    start: 2026-11-01T00:00:00Z\n` });
 
