@@ -60,25 +60,16 @@ describe(run, () => {
     for (const flag of ['--dir', '--from', '--json', '--kind', '--slug', '--title']) expect(stdout).toContain(flag);
   });
 
-  it.each([
-    ['check', 'store check'],
-    ['find', 'record find'],
-    ['fix', 'store fix'],
-    ['get', 'record view'],
-    ['init', 'store init'],
-    ['list', 'record list'],
-    ['new', 'record create'],
-    ['referrers', 'record referrers'],
-  ])('runs %s as the deprecated name of memex %s, without listing it in the root help', async (name, path) => {
-    const deprecated = await runWithBuffers([name, '--help']);
-    const current = await runWithBuffers([...path.split(' '), '--help']);
-    const root = await runWithBuffers(['--help']);
+  it.each(['check', 'find', 'fix', 'get', 'init', 'list', 'new', 'referrers'])(
+    'rejects the removed flat name %s as a usage error',
+    async (name) => {
+      const { exitCode, stderr, stdout } = await runWithBuffers([name, '--help']);
 
-    expect(deprecated.exitCode).toBe(0);
-    expect(deprecated.stdout).toBe(current.stdout);
-    expect(deprecated.stderr).toContain(`memex ${path}`);
-    expect(root.stdout).not.toMatch(new RegExp(`^  ${name} `, 'm'));
-  });
+      expect(exitCode).toBe(2);
+      expect(stdout).toBe('');
+      expect(stderr).toMatch(/^memex: /);
+    },
+  );
 
   it('rejects an unknown command as a usage error', async () => {
     const { exitCode, stderr, stdout } = await runWithBuffers(['chek']);
