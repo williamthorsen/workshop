@@ -1,6 +1,6 @@
 # memex-ingest: design
 
-Status: The loop is implemented as the library export `runIngest`, with the context, the Claude judge, the validated writes, and the commits, with the feed source and the Gmail source, and the `memex-ingest` binary runs it as `run` over the Gmail sources that the config declares and over a feed, with `--dry-run`, and prints the state as `state show`. `auth gmail` stores the credential with which `run` reads a mailbox; `run --item` is not implemented. The open questions at the end are the ones on which a decision is still needed.
+Status: The loop is implemented as the library export `runIngest`, with the context, the triage through a local decision model, the Claude judge, the validated writes, and the commits, with the feed source and the Gmail source, and the `memex-ingest` binary runs it as `run` over the Gmail sources that the config declares and over a feed, with `--dry-run`, and prints the state as `state show`. `auth gmail` stores the credential with which `run` reads a mailbox; `run --item` is not implemented. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -29,14 +29,15 @@ memex-ingest turns new items from an external source into records of a [memex](.
 1. **Source:** Read the items that are new since the source's cursor.
 2. **Prefilter:** Drop the items of excluded senders and labels, which are never sent to the model.
 3. **Context:** Gather the records that the config adds for each group, up to its stated bound.
-4. **Judge:** Make one model call per group, within the run's budget of calls, and receive its actions.
-5. **Validate and write:** Check each action against the writable kinds and the records that the context supplied, set the record's provenance from the items, and write it through memex.
-6. **Commit:** Commit each group's records with the state as advanced through that group, as [Commits](#commits) states.
-7. **Report:** Print what the run wrote and what it proposes.
+4. **Triage:** When the config declares `triage`, ask a local decision model how likely the group is to lead to a record, and skip a group scored below the threshold, as [Triage](#triage) states.
+5. **Judge:** Make one model call per group, within the run's budget of calls, and receive its actions.
+6. **Validate and write:** Check each action against the writable kinds and the records that the context supplied, set the record's provenance from the items, and write it through memex.
+7. **Commit:** Commit each group's records with the state as advanced through that group, as [Commits](#commits) states.
+8. **Report:** Print what the run wrote, what it proposes, and what the triage skipped.
 
 ### Files in the store
 
-- `ingest/config.yaml`: The sources, the writable kinds, the context bound, the budget, the excluded senders and labels, the age below which a run that finds nothing new leaves a read time unwritten, and the command that runs after each commit. [Config](#config) states the keys implemented so far.
+- `ingest/config.yaml`: The sources, the writable kinds, the context bound, the triage, the budget, the excluded senders and labels, the age below which a run that finds nothing new leaves a read time unwritten, and the command that runs after each commit. [Config](#config) states the keys implemented so far.
 - `ingest/state.json`: Per source, a cursor, a watermark, and a read time, as [State](#state) states.
 - `ingest/state.lock`: Present while a run holds the state, as [Lock](#lock) states.
 
@@ -45,6 +46,7 @@ memex-ingest turns new items from an external source into records of a [memex](.
 Each seam is replaceable by a fake.
 
 - **`Source`:** `read(entry, start)` takes the source's state entry and the watermark with which the run filters its items, and returns items, a new cursor, whether the read was complete, and whether it is exact: whether its items are exactly those that the source added since the entry's cursor, whatever their times. The feed source reads items from a file or stdin, so that an agent or a script can fetch from a system that the package cannot reach; the [Gmail source](#gmail-source) reads a mailbox.
+- **`Triage`:** Takes what the judge takes, and returns the group's score or the failure that left it unscored, as [Triage](#triage) states. A decision model through [decision-tools](../../decision-tools/docs/design.md)' client is the only implementation.
 - **`Judge`:** Takes a group, its context, and the writable kinds, and returns actions, as [Judge](#judge) states. Claude is the only implementation.
 - **`StoreSet`:** memex's store, as `openStores` returns it.
 - **`Committer`:** The store's version control, git in the store's directory by default: whether the store is in a work tree, which of some paths have uncommitted changes, and a commit of exactly some paths.
@@ -71,6 +73,27 @@ A judge that throws `JudgeOutputError` marks the group's output as not a valid l
 ### Context
 
 A group's context holds, in priority order: the evidence records whose external refs name the group, the records that cite them, the entities whose contact of the `sender-contact` kind equals a sender's address, ignoring case, and the records of a `context.linked` entry that reference those entities. Each tier is ordered newest first by `created-at`, a record appears once, at its first tier, and the context stops at `max-records`, 50 by default, which can cut a tier partway. The report counts the records that the bound left out.
+
+### Triage
+
+`createDecisionTriage({ client, maxChars })` asks a decision-model server, through the client of [decision-tools](../../decision-tools/docs/design.md#client), one yes-no question about each group: "Should this exchange lead to a new or changed record of one of the writable kinds?" The group's score is the probability of yes. The run skips a group whose score is strictly below `triage.threshold`: It does not call the judge, the group does not count against `budget`, and the group counts as handled, so the watermark moves past it. A skip is permanent, so the report states each skipped group with its score, and the triage's model and threshold, for an audit of the threshold.
+
+- **State:** The line `Writable kinds of the store:`, a line per writable kind with its guidance, then the context's records and the group's items as JSON, delimited as `<context>` and `<items>`. `triage.max-chars` bounds the items' text, summed over the items: The newest items are kept whole, the oldest kept item may be cut at its end, and older items are dropped.
+- **Failure:** When the client reports the server unreachable, a refusal, such as a state longer than the server accepts, or a malformed answer, the run reports the failure and judges the group. A failure does not change the exit code.
+- **Calibration:** The threshold holds for one model, one question, and one layout of the state, so the question and the layout are fixed in code, and a change to either invalidates a configured threshold. decision-tools' [calibration](../../decision-tools/docs/design.md#calibration) derives a threshold from labelled examples.
+
+The budget check runs before the triage: Once the judge has made `budget` calls, later groups are neither triaged nor judged. A dry run triages too, because the triage calls only the local server.
+
+The prefilter runs before the triage, so an `exclude-labels` entry removes automated mail before the decision model sees it:
+
+```yaml
+exclude-labels: [CATEGORY_PROMOTIONS, CATEGORY_SOCIAL, CATEGORY_FORUMS]
+triage:
+  endpoint: http://127.0.0.1:8765/v1/systemone
+  model: openjev
+  threshold: 0.05
+  max-chars: 5000
+```
 
 ### Writes
 
@@ -151,6 +174,11 @@ A source that the feed names without a source line is complete and keeps its cur
 | `context.sender-contact` | no             | The contact kind of an entity that matches a sender's address, default `email`                                                                                                                                                                                                 |
 | `context.linked`         | no             | `{ record-type, kind?, fields? }` entries: the records of that type and kind, with each listed field equal to its scalar value, that reference a sender's entity                                                                                                               |
 | `judge.model`            | no             | The Claude model that judges each group, default `claude-opus-5-5`                                                                                                                                                                                                             |
+| `triage`                 | no             | `{ endpoint, model, threshold, max-chars }`, each required: the [triage](#triage) that runs before the judge. It requires `kinds`                                                                                                                                              |
+| `triage.endpoint`        | with `triage`  | The full URL of the decision-model server's `/v1/systemone` route, which `thor-decide status` prints                                                                                                                                                                           |
+| `triage.model`           | with `triage`  | The model against which `threshold` was calibrated, which the report names; the run does not send it to the server                                                                                                                                                             |
+| `triage.threshold`       | with `triage`  | A number from 0 to 1: the probability of yes below which a group is skipped. It does not have a default                                                                                                                                                                        |
+| `triage.max-chars`       | with `triage`  | The most characters of the group's item text in the state, a positive integer                                                                                                                                                                                                  |
 
 Every other key is rejected. A `sources` entry without `type` overrides the start of a source that a feed names. A Gmail source's id must not be one that a feed names. A source's cursor is a Gmail history id, so a Gmail source takes an id without a state entry, or one whose stored cursor came from a Gmail source: Gmail answers an id that it does not know with 404, on which the read lists from the watermark, but a malformed one may answer 400, which leaves every read incomplete.
 
@@ -180,7 +208,7 @@ The binary is `memex-ingest`.
 
 Each command works on the store that contains the working directory, which memex's `findStoreRoot` finds.
 
-- `run [--feed <path|->] [--source <id>] [--json] [--dry-run] [--item <id>]`: Runs the loop over the Gmail sources that the config declares and the sources that a feed names, in code-point order of their ids, or over the one that `--source` names, reading no other source and leaving the others' state unchanged, and reports per source, with each record written, each proposal, each rejected action, each restored group, each judgment failure, and each commit. `--dry-run` judges and reports the writes, leaving the store and the state unchanged, and `--item` with it explains the judgment of one item; `--item` is not implemented yet. A run without `--feed` in a store that does not configure a Gmail source, a feed that names a configured Gmail source's id, or a `--source` that neither set contains makes it exit 2; an empty feed is valid. A source that cannot be read makes the run exit 1 after the other sources run, and a store outside a git work tree, a state file with uncommitted changes, a failed commit, or an error of the model's API makes it exit 1.
+- `run [--feed <path|->] [--source <id>] [--json] [--dry-run] [--item <id>]`: Runs the loop over the Gmail sources that the config declares and the sources that a feed names, in code-point order of their ids, or over the one that `--source` names, reading no other source and leaving the others' state unchanged, and reports per source, with each group that the triage skipped, with its score, or could not score, each record written, each proposal, each rejected action, each restored group, each judgment failure, and each commit. `--dry-run` judges and reports the writes, leaving the store and the state unchanged, and `--item` with it explains the judgment of one item; `--item` is not implemented yet. A run without `--feed` in a store that does not configure a Gmail source, a feed that names a configured Gmail source's id, or a `--source` that neither set contains makes it exit 2; an empty feed is valid. A source that cannot be read makes the run exit 1 after the other sources run, and a store outside a git work tree, a state file with uncommitted changes, a failed commit, or an error of the model's API makes it exit 1.
 - `state show [--json]`: Prints each source's cursor, watermark, and read time, without taking the lock.
 - `auth gmail <account> [--client <path>]`: Runs Google's OAuth flow for installed apps (a loopback redirect on `127.0.0.1`, PKCE, the `gmail.readonly` scope, and offline access with forced consent) and stores the credential in the macOS keychain, as [Gmail credential](#gmail-credential) states. `--client` reads the client JSON that Google Cloud console downloads for a desktop client; without it, the command reuses the stored client. It stores nothing unless Google grants access to `<account>`. A `--client` path that does not exist, or a missing client, makes it exit 2; an invalid client file, a failed or refused consent, or a keychain that cannot be reached makes it exit 1.
 
@@ -264,6 +292,17 @@ Each command works on the store that contains the working directory, which memex
 | Only a missing or unusable credential, or a refused refresh, advises `auth gmail`                                                          | Authorizing again does not fix a network failure, a rate limit, or a locked keychain                                                                                   |
 | `--source` selects from the Gmail sources and the feed's alike, and reads only that source                                                 | A check of the config can run one placeholder feed source without reaching Google or calling the judge                                                                 |
 | A Gmail 401 or 403 after a successful refresh does not advise `auth gmail`                                                                 | A 403 can mean a disabled API or a quota, and the message contains Gmail's explanation                                                                                 |
+| Triage is a stage of its own between Context and Judge, not a second `Judge`                                                               | A skipped group is not a judgment, and it must not count against `budget`                                                                                              |
+| The triage calls decision-tools' client over HTTP                                                                                          | The models run in Python, and memex-ingest stays free of a model runtime                                                                                               |
+| A triage failure sends the group to the judge                                                                                              | A stopped server must not skip mail; the report tells a stopped server from a broken one                                                                               |
+| `triage.threshold` does not have a default                                                                                                 | A threshold holds for one model and one set of inputs, so each store calibrates its own                                                                                |
+| The triage question and the layout of its state are fixed in code, not config keys                                                         | A threshold was calibrated against them, and changing either invalidates it                                                                                            |
+| `triage.max-chars` bounds the items' text, keeping the newest items                                                                        | Memory grows with prompt length, and the #1192 spike measured the threshold with this cut                                                                              |
+| `triage` requires `kinds`                                                                                                                  | The question asks about the writable kinds, and a run without them writes nothing                                                                                      |
+| `triage.model` is reported, not sent to the server                                                                                         | The server's route neither takes nor reports a model, and an audit of a skip needs to know which model scored it                                                       |
+| The budget check runs before the triage                                                                                                    | The watermark stops at the oldest unsettled group, so triaging past the budget would not move it                                                                       |
+| A skipped group counts as handled                                                                                                          | Otherwise every run would score it again; the report keeps each skip and its score for a later re-judgment                                                             |
+| The per-source line of `run` does not count skips; stderr and `--json` do                                                                  | A script that reads the line by position keeps working                                                                                                                 |
 
 ## Open questions
 
