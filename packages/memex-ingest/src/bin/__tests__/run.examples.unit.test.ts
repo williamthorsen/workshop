@@ -118,6 +118,58 @@ describe('memex-ingest run --examples', () => {
   });
 });
 
+describe('memex-ingest run --examples --verdicts', () => {
+  it('labels each group by its recorded verdict without creating a judge', async () => {
+    const verdicts = [
+      { group: 't1', actions: [] },
+      { group: 't2', contextIds: [], actions: [PROPOSAL], ms: 900 },
+    ];
+    using tree = createStore({ 'verdicts.jsonl': verdicts.map((line) => `${JSON.stringify(line)}\n`).join('') });
+
+    const result = await runFeed(tree, ['--examples', 'examples.jsonl', '--verdicts', 'verdicts.jsonl', '--dry-run'], {
+      createJudge: () => {
+        throw new Error('a judge was created');
+      },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(readExamples(tree).map(({ id, label }) => ({ id, label }))).toStrictEqual([
+      { id: 'mail/t1/m1', label: false },
+      { id: 'mail/t2/m2', label: true },
+    ]);
+  });
+
+  it.each([
+    ['without --dry-run', ['--examples', 'examples.jsonl']],
+    ['without --examples', ['--dry-run']],
+  ])('exits 2 %s', async (_case, flags) => {
+    using tree = createStore({ 'verdicts.jsonl': '' });
+
+    const result = await runFeed(tree, ['--verdicts', 'verdicts.jsonl', ...flags]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('--verdicts verdicts.jsonl: requires --examples and --dry-run');
+  });
+
+  it('exits 1 for a group without a recorded verdict, keeping the examples before it', async () => {
+    using tree = createStore({ 'verdicts.jsonl': `${JSON.stringify({ group: 't1', actions: [] })}\n` });
+
+    const result = await runFeed(tree, ['--examples', 'examples.jsonl', '--verdicts', 'verdicts.jsonl', '--dry-run']);
+
+    expect(result).toMatchObject({ exitCode: 1, stderr: 'memex-ingest run: no recorded verdict for mail/t2\n' });
+    expect(readExamples(tree).map((example) => example.id)).toStrictEqual(['mail/t1/m1']);
+  });
+
+  it('exits 1 for a verdicts file that is invalid', async () => {
+    using tree = createStore({ 'verdicts.jsonl': '{"group": "t1"}\n' });
+
+    const result = await runFeed(tree, ['--examples', 'examples.jsonl', '--verdicts', 'verdicts.jsonl', '--dry-run']);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/^memex-ingest run: verdicts\.jsonl: line 1 is invalid: /);
+  });
+});
+
 // region | Helpers
 
 /** Returns a judge that counts its calls and proposes a task for group `t2` alone. */

@@ -13,8 +13,10 @@ import { createFeedSources } from '../feed/createFeedSources.ts';
 import { FeedError } from '../feed/parseFeed.ts';
 import { createGmailSource } from '../gmail/createGmailSource.ts';
 import { createGmailTokenProvider } from '../gmail/createGmailTokenProvider.ts';
+import { createReplayJudge, MissingVerdictError } from '../judge/createReplayJudge.ts';
+import { parseVerdicts, VerdictsFileError } from '../judge/parseVerdicts.ts';
 import { StateLockHeldError } from '../lock/acquireStateLock.ts';
-import type { Source } from '../model/types.ts';
+import type { Judge, Source } from '../model/types.ts';
 import { type IngestReport, runIngest, type TriageOptions } from '../run/runIngest.ts';
 import { IngestStateError } from '../state/readIngestState.ts';
 import { compareCodePoints } from '../text/compareCodePoints.ts';
@@ -33,6 +35,8 @@ export interface RunSourcesOptions {
   readonly dryRun: boolean;
   /** The examples file's path, relative to the working directory, when the run records calibration examples. */
   readonly examples: string | undefined;
+  /** A file of recorded verdicts, relative to the working directory, that the run replays in place of the judge. */
+  readonly verdicts: string | undefined;
   readonly effects: RunEffects;
 }
 
@@ -76,20 +80,24 @@ export interface RunSourcesFailure {
  * before the feed, so an invalid config never takes the state's lock, and a given feed is read and validated even
  * when `source` selects a Gmail source. With `examples`, the run does not triage: It reads and validates the examples
  * file and writes it back before it reads any source, then merges each judged group's example into it by id and
- * writes it again.
+ * writes it again. With `verdicts`, which requires `examples` and `dryRun`, the run replays the recorded actions of
+ * each group in place of the judge, and never reaches the model's API.
  */
 export async function runSources(options: RunSourcesOptions): Promise<RunSourcesResult> {
   const { dryRun, effects, examples: examplesPath, feed, source } = options;
+  checkVerdictsUsage(options);
   const storeDir = findIngestStore(effects.cwd(), 'run');
   let config;
-  let judge;
   try {
     config = await readIngestConfig(storeDir);
-    judge = effects.createJudge(config.judge.model);
   } catch (error) {
     if (isAnticipated(error)) return { kind: 'failed', message: error.message };
     throw error;
   }
+
+  const created = await createRunJudge(options.verdicts, config, effects);
+  if (created.kind === 'failed') return created;
+  const { judge } = created;
 
   const examples = await openExamples(examplesPath, config, effects);
   if (examples?.kind === 'failed') return examples;
@@ -136,6 +144,14 @@ export async function runSources(options: RunSourcesOptions): Promise<RunSources
 
 // region | Helpers
 
+/** Throws a `UsageError` for `verdicts` without both `examples` and `dryRun`, the only run that may replay verdicts. */
+function checkVerdictsUsage(options: RunSourcesOptions): void {
+  if (options.verdicts === undefined || (options.examples !== undefined && options.dryRun)) return;
+  throw new UsageError(
+    `--verdicts ${options.verdicts}: requires --examples and --dry-run, because replayed verdicts only build examples`,
+  );
+}
+
 /**
  * Creates a source for each Gmail source that the config declares, with a token provider that reads the account's
  * credential from the keychain on the source's first request.
@@ -164,6 +180,39 @@ function createConfiguredTriage(config: IngestConfig, effects: RunEffects): Tria
   };
 }
 
+/**
+ * Creates the run's judge: a replay of the verdicts file at `verdictsPath` when one is given, or the judge that
+ * `createJudge` makes for the config's model. A verdicts path that does not exist is a usage error, and a file that
+ * cannot be read or is invalid is a failure of the run.
+ */
+async function createRunJudge(
+  verdictsPath: string | undefined,
+  config: IngestConfig,
+  effects: RunEffects,
+): Promise<RunSourcesFailure | { readonly kind: 'judge'; readonly judge: Judge }> {
+  if (verdictsPath === undefined) {
+    try {
+      return { kind: 'judge', judge: effects.createJudge(config.judge.model) };
+    } catch (error) {
+      if (isAnticipated(error)) return { kind: 'failed', message: error.message };
+      throw error;
+    }
+  }
+  let text;
+  try {
+    text = await effects.readFile(path.resolve(effects.cwd(), verdictsPath));
+  } catch (error) {
+    if (isMissingPathError(error)) throw new UsageError(`--verdicts ${verdictsPath}: file not found`);
+    return { kind: 'failed', message: `${verdictsPath}: cannot be read: ${describeError(error)}` };
+  }
+  try {
+    return { kind: 'judge', judge: createReplayJudge(parseVerdicts(text)) };
+  } catch (error) {
+    if (error instanceof VerdictsFileError) return { kind: 'failed', message: `${verdictsPath}: ${error.message}` };
+    throw error;
+  }
+}
+
 /** Describes a `--source` that neither the config's Gmail sources nor the feed contains, listing those that they do. */
 function describeUnknownSource(source: string, available: readonly { readonly id: string }[]): string {
   const ids = available.map((candidate) => candidate.id);
@@ -187,6 +236,7 @@ function isAnticipated(error: unknown): error is Error {
     error instanceof IngestCommitError ||
     error instanceof IngestConfigError ||
     error instanceof IngestStateError ||
+    error instanceof MissingVerdictError ||
     error instanceof StateLockHeldError
   );
 }

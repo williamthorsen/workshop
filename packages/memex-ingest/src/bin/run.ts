@@ -20,13 +20,14 @@ const ROOT = defineGroup({
   1  A source could not be read, including a Gmail source without a usable credential, the state's lock is
      held, a feed file cannot be read, the ingest config, the state, or a feed is invalid, the store is not
      in a git work tree, ingest/state.json has uncommitted changes, a commit failed, or the model's API
-     refused a judge call, such as for a missing credential, or the examples file is invalid or cannot be
-     written; for auth gmail, the client file is invalid, Google did not grant access to the account, or the
-     keychain could not be reached
+     refused a judge call, such as for a missing credential, the examples file is invalid or cannot be
+     written, or the verdicts file is invalid or lacks a judged group; for auth gmail, the client file is
+     invalid, Google did not grant access to the account, or the keychain could not be reached
   2  Usage error, such as a directory without store.yaml above it, a feed or client path that does not exist,
      run without --feed in a store that does not configure a Gmail source, a feed that names a configured
      Gmail source, a --source that no source has, --examples in a store whose config does not declare triage,
-     or auth gmail without a client file or a stored client`,
+     --verdicts without --examples and --dry-run or with a path that does not exist, or auth gmail without a
+     client file or a stored client`,
   commands: {
     auth: authGroup,
     run: runCommand,

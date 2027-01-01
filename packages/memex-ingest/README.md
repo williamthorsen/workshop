@@ -52,7 +52,7 @@ memex-ingest triage question > question.json
 thor-decide calibrate --question question.json --examples examples.jsonl
 ```
 
-An examples run does not triage, so it judges every group within the budget.
+An examples run does not triage, so it judges every group within the budget. Groups that a judge has already judged become examples without a model call: `run --verdicts verdicts.jsonl --examples examples.jsonl --dry-run` replays the recorded actions of each group in place of the judge, as the [design](docs/design.md#triage) states.
 
 ## Reading Gmail
 

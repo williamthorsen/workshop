@@ -34,7 +34,10 @@ config's triage.max-chars, and a label that is true when the judge returned a cr
 does not triage, so it judges every group within the budget. It merges the examples into an existing file by id,
 replacing an id that it records again, and rewrites the file after each judgment, so a run that ends on an error keeps
 the examples recorded before it; a dry run writes the file too. memex-ingest triage question prints the question that
-goes with them.
+goes with them. --verdicts, with --examples and --dry-run, replays recorded verdicts in place of the judge, so that
+groups that a judge has already judged become examples without a model call: JSON Lines, one {"group", "source",
+"actions"} per group, where source is optional, other keys are ignored, and actions are the judge's create, update, and
+propose actions. A group without a recorded verdict ends the run.
 
 Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran out or
 a group could not be judged, or unreadable), the items read, the new ones, those excluded, those already recorded, those
@@ -54,7 +57,9 @@ memex-ingest auth gmail <account>. A store outside a git work tree or an ingest/
 makes the run exit 1 before it judges anything, and a failed commit restores that group and the state and makes the run
 exit 1. An after-commit command that fails keeps its commit and makes the run exit 1, leaving the groups after it for
 the next run. An examples file that is invalid or cannot be written makes the run exit 1 before it reads any source, and
---examples in a store whose config does not declare triage makes it exit 2. A rejected action, a restored group, or a
+--examples in a store whose config does not declare triage makes it exit 2. A verdicts file that is invalid or cannot be
+read, or a group without a recorded verdict, makes the run exit 1, and --verdicts without --examples and --dry-run, or a
+verdicts path that does not exist, makes it exit 2. A rejected action, a restored group, or a
 judgment failure does not change the exit code. An error of the model's API, such as a missing credential, ends the run
 and exits 1, leaving the groups before it committed.`;
 
@@ -63,6 +68,7 @@ const RUN_EPILOG = `Examples:
   memex-ingest run --feed items.jsonl
   memex-ingest run --feed items.jsonl --dry-run
   memex-ingest run --examples examples.jsonl --dry-run
+  memex-ingest run --feed items.jsonl --verdicts verdicts.jsonl --examples examples.jsonl --dry-run
   fetch-mail | memex-ingest run --feed - --source mail --json`;
 
 /** The `run` command, which runs the ingestion loop over the configured Gmail sources and a feed. */
@@ -84,6 +90,11 @@ export const runCommand: Command<RunEffects> = defineCommand({
     },
     json: { type: 'boolean', description: 'Print the report as JSON' },
     source: { type: 'string', description: "Run only this source, Gmail or the feed's", valueHint: 'id' },
+    verdicts: {
+      type: 'string',
+      description: 'Replay the recorded verdicts in this file in place of the judge; requires --examples and --dry-run',
+      valueHint: 'path',
+    },
   },
   run: async ({ context, flags, stderr, stdout }) => {
     const result = await runSources({
@@ -91,6 +102,7 @@ export const runCommand: Command<RunEffects> = defineCommand({
       source: flags.source,
       dryRun: flags.dryRun,
       examples: flags.examples,
+      verdicts: flags.verdicts,
       effects: context,
     });
     return writeOutput(renderRun(result, { json: flags.json }), { stderr, stdout });
