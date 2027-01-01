@@ -1,7 +1,6 @@
 import { type Command, createCli } from '@williamthorsen/toolbelt.cli/candidate';
 
-import { readServerStatus, type ServerStatus } from '../runner/read-server-status.ts';
-import type { StopRecord } from '../runner/server-state.ts';
+import { type LastStop, readServerStatus, type ServerStatus } from '../runner/read-server-status.ts';
 import { resolveStateDir, resolveStatePaths } from '../runner/state-paths.ts';
 import type { RunEffects } from './run.ts';
 
@@ -46,7 +45,7 @@ export function renderStatus(status: ServerStatus): string {
 // region | Helpers
 
 /** Describes why the server last stopped. */
-function describeStop(stop: StopRecord): string {
+function describeStop(stop: LastStop): string {
   switch (stop.reason) {
     case 'memory-ceiling':
       return `the watchdog stopped it at ${stop.at}, when its footprint reached ${formatGib(stop.footprintBytes)}`;

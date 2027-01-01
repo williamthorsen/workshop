@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, uptime } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,7 @@ export function buildRunnerEffects(paths: StatePaths): StartEffects & StatusEffe
     readState: () => readServerState(paths.stateFile),
     writeState: (state) => writeServerState(paths.stateFile, state),
     isAlive: isProcessAlive,
+    bootTime: readBootTime,
     signal: signalProcess,
     now: () => new Date(),
     sleep: (ms) => sleep(ms),
@@ -51,6 +52,18 @@ export function isProcessAlive(pid: number): boolean {
     return true;
   } catch (error) {
     return error instanceof Error && 'code' in error && error.code === 'EPERM';
+  }
+}
+
+/**
+ * Returns when the machine last booted, or the epoch when a sandbox denies reading the uptime, which leaves a record's
+ * supervisor checked by its PID alone.
+ */
+export function readBootTime(): Date {
+  try {
+    return new Date(Date.now() - uptime() * 1000);
+  } catch {
+    return new Date(0);
   }
 }
 

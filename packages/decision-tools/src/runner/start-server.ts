@@ -2,7 +2,7 @@ import type { CatalogueEntry } from '../catalogue/catalogue.ts';
 import type { RunnerConfig } from '../config/read-config.ts';
 import { buildServerCommand } from './build-server-command.ts';
 import type { DownloadOutcome } from './download-entry.ts';
-import type { ServerState } from './server-state.ts';
+import { isSupervisorRunning, type ServerState } from './server-state.ts';
 import type { StatePaths } from './state-paths.ts';
 import { type StopEffects, stopServer } from './stop-server.ts';
 import type { SupervisorSpec } from './supervise.ts';
@@ -20,7 +20,7 @@ export const READINESS_POLL_MS = 1000;
 export async function startServer(input: StartInput, effects: StartEffects): Promise<StartOutcome> {
   const { config, entry, paths } = input;
   const existing = effects.readState();
-  if (existing?.state === 'running' && effects.isAlive(existing.supervisorPid)) {
+  if (existing !== undefined && isSupervisorRunning(existing, effects)) {
     return { kind: 'already-running', state: existing };
   }
 

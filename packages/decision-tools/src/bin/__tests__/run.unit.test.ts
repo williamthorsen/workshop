@@ -163,6 +163,7 @@ function buildEffects(options: {
       state = next;
     },
     isAlive: () => options.alive ?? false,
+    bootTime: () => new Date(Date.UTC(2026, 11, 31)),
     signal: () => {},
     now: () => new Date(Date.UTC(2027, 0, 1)),
     sleep: () => Promise.resolve(),

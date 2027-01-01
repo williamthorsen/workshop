@@ -1,4 +1,4 @@
-import type { ServerState, StopRecord } from './server-state.ts';
+import { isSupervisorRunning, type ServerState, type StopRecord, type SupervisorProbe } from './server-state.ts';
 
 /** Reports whether the server runs, what it serves, its footprint, and why it last stopped. */
 export async function readServerStatus(effects: StatusEffects): Promise<ServerStatus> {
@@ -7,11 +7,9 @@ export async function readServerStatus(effects: StatusEffects): Promise<ServerSt
     return { running: false, model: null, port: null, endpoint: null, footprintBytes: null, lastStop: null };
   }
 
-  const alive = state.state === 'running' && effects.isAlive(state.supervisorPid);
   const base = { model: state.model, port: state.port, endpoint: state.endpoint };
-  if (!alive) {
-    const lastStop: StopRecord = state.stop ?? { reason: 'lost', at: effects.now().toISOString() };
-    return { running: false, ...base, footprintBytes: null, lastStop };
+  if (!isSupervisorRunning(state, effects)) {
+    return { running: false, ...base, footprintBytes: null, lastStop: state.stop ?? { reason: 'lost' } };
   }
 
   const footprintBytes = state.serverPgid === null ? undefined : await effects.sampleFootprint(state.serverPgid);
@@ -19,10 +17,8 @@ export async function readServerStatus(effects: StatusEffects): Promise<ServerSt
 }
 
 /** The effects of reading the status. */
-export interface StatusEffects {
+export interface StatusEffects extends SupervisorProbe {
   readonly readState: () => ServerState | undefined;
-  readonly isAlive: (pid: number) => boolean;
-  readonly now: () => Date;
   /** Resolves to the group's footprint in bytes, or `undefined` when it cannot be sampled, as off macOS. */
   readonly sampleFootprint: (pgid: number) => Promise<number | undefined>;
 }
@@ -34,5 +30,8 @@ export interface ServerStatus {
   readonly port: number | null;
   readonly endpoint: string | null;
   readonly footprintBytes: number | null;
-  readonly lastStop: StopRecord | null;
+  readonly lastStop: LastStop | null;
 }
+
+/** Why the server last stopped, or `lost` when a record's supervisor ended without recording a reason. */
+export type LastStop = StopRecord | { readonly reason: 'lost' };

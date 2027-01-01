@@ -16,15 +16,30 @@ export interface ServerState {
   readonly stop?: StopRecord;
 }
 
-/**
- * Why the server stopped: the watchdog stopped it above the memory ceiling, it exited on its own, `stop` stopped it,
- * or its supervisor died without recording anything.
- */
+/** Why the server stopped: the watchdog stopped it above the memory ceiling, it exited on its own, or `stop` stopped it. */
 export type StopRecord =
   | { readonly reason: 'memory-ceiling'; readonly footprintBytes: number; readonly at: string }
   | { readonly reason: 'exited'; readonly exitCode: number | null; readonly at: string }
-  | { readonly reason: 'stopped'; readonly at: string }
-  | { readonly reason: 'lost'; readonly at: string };
+  | { readonly reason: 'stopped'; readonly at: string };
+
+/** The process and clock effects with which a record's supervisor is checked. */
+export interface SupervisorProbe {
+  readonly isAlive: (pid: number) => boolean;
+  /** Returns when the machine last booted. */
+  readonly bootTime: () => Date;
+}
+
+/**
+ * Returns true when the record is running and its supervisor still is. A record written before the last boot names
+ * a PID that another process may now hold, so it is not running whether or not that PID is alive.
+ */
+export function isSupervisorRunning(state: ServerState, probe: SupervisorProbe): boolean {
+  return (
+    state.state === 'running' &&
+    Date.parse(state.startedAt) > probe.bootTime().getTime() &&
+    probe.isAlive(state.supervisorPid)
+  );
+}
 
 /** Reads the state file, returning `undefined` when it is missing or does not hold a state. */
 export function readServerState(stateFile: string): ServerState | undefined {
@@ -69,7 +84,6 @@ function isStopRecord(value: unknown): value is StopRecord {
     case 'exited':
       return value['exitCode'] === null || typeof value['exitCode'] === 'number';
     case 'stopped':
-    case 'lost':
       return true;
     default:
       return false;

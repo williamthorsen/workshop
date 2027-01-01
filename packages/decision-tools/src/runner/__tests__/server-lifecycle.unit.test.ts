@@ -22,6 +22,7 @@ const running: ServerState = {
   startedAt: '2027-01-01T00:00:00.000Z',
   state: 'running',
 };
+const afterStart = '2027-01-01T06:00:00.000Z';
 
 describe(startServer, () => {
   it('downloads, spawns the supervisor with the bounds, and returns once the server answers', async () => {
@@ -51,6 +52,12 @@ describe(startServer, () => {
 
   it('starts over a stale state file whose supervisor is gone', async () => {
     const world = createWorld({ state: running, readyAfterProbes: 1 });
+
+    expect((await startServer(input, world.effects)).kind).toBe('started');
+  });
+
+  it('starts over a record from before the last boot whose PID another process holds', async () => {
+    const world = createWorld({ state: running, alive: [50], bootedAt: afterStart, readyAfterProbes: 1 });
 
     expect((await startServer(input, world.effects)).kind).toBe('started');
   });
@@ -92,6 +99,13 @@ describe(stopServer, () => {
   it('reports not-running without a state file, or with a dead supervisor', async () => {
     await expect(stopServer(createWorld({}).effects)).resolves.toStrictEqual({ kind: 'not-running' });
     await expect(stopServer(createWorld({ state: running }).effects)).resolves.toStrictEqual({ kind: 'not-running' });
+  });
+
+  it('does not signal a PID from a record written before the last boot', async () => {
+    const world = createWorld({ state: running, alive: [50], bootedAt: afterStart });
+
+    await expect(stopServer(world.effects)).resolves.toStrictEqual({ kind: 'not-running' });
+    expect(world.signals).toStrictEqual([]);
   });
 
   it('asks the supervisor to stop and leaves its record in place', async () => {
@@ -152,10 +166,12 @@ describe(readServerStatus, () => {
     });
   });
 
-  it('reports a running record whose supervisor is gone as lost', async () => {
-    const world = createWorld({ state: running });
+  it('reports a running record whose supervisor is gone, or predates the last boot, as lost without a time', async () => {
+    const gone = createWorld({ state: running });
+    const rebooted = createWorld({ state: running, alive: [50], bootedAt: afterStart });
 
-    expect((await readServerStatus(world.effects)).lastStop).toMatchObject({ reason: 'lost' });
+    expect((await readServerStatus(gone.effects)).lastStop).toStrictEqual({ reason: 'lost' });
+    expect((await readServerStatus(rebooted.effects)).lastStop).toStrictEqual({ reason: 'lost' });
   });
 });
 
@@ -165,6 +181,7 @@ describe(readServerStatus, () => {
 function createWorld(options: {
   state?: ServerState;
   alive?: readonly number[];
+  bootedAt?: string;
   readyAfterProbes?: number;
   supervisorDiesAfterProbes?: number;
   supervisorExitsOnSigterm?: boolean;
@@ -183,6 +200,7 @@ function createWorld(options: {
       state = next;
     },
     isAlive: (pid) => alive.has(pid),
+    bootTime: () => new Date(options.bootedAt ?? '2026-12-31T00:00:00.000Z'),
     signal: (pid, signal) => {
       signals.push([pid, signal]);
       if (!(pid === 50 && (signal === 'SIGKILL' || options.supervisorExitsOnSigterm))) {
