@@ -2,7 +2,20 @@
 
 # @williamthorsen/decision-tools
 
-Asks a local decision model yes-no, choice, and score questions about a state and returns probabilities, without generated text, and runs the model's server on the machine with its memory bounded. Nothing is implemented yet; the package does not export anything or have a binary. The [design](docs/design.md) states what it will do.
+Asks a local decision model yes-no, choice, and score questions about a state and returns probabilities, without generated text, and runs the model's server on the machine with its memory bounded.
+
+```ts
+import { createDecisionClient } from '@williamthorsen/decision-tools';
+
+const client = createDecisionClient({ endpoint: 'http://127.0.0.1:8765/v1/systemone' });
+const result = await client.ask({
+  state: emailText,
+  questions: { act: { type: 'yes-no', instructions: 'Does this need a reply?' } },
+});
+if (result.ok) console.log(result.answers.act); // { type: 'yes-no', probability: 0.04 }
+```
+
+`ask` never throws. A failed request resolves to `{ ok: false, kind, message }`, where `kind` is `unreachable` when the server is not running, `refused` when it rejects the request, such as a state above its length limit, and `malformed` when its answer does not match the question. A consumer falls back on any failure, such as by sending the item to a generative model instead.
 
 <!-- section:release-notes --><!-- /section:release-notes -->
 
@@ -13,3 +26,17 @@ pnpm add @williamthorsen/decision-tools
 ```
 
 Node 24.16 or later is required.
+
+## Running the server
+
+The package's `thor-decide` command runs the model's server on macOS on Apple Silicon and needs [uv](https://docs.astral.sh/uv/).
+
+```bash
+thor-decide start    # downloads about 15 GB on the first run
+thor-decide status   # prints the endpoint and the memory footprint
+thor-decide stop
+```
+
+A watchdog stops the server when its memory exceeds the configured ceiling, after which the client reports `unreachable`. `~/.config/decision-tools/config.yaml` sets the model, the port, and the memory limits; the [design](docs/design.md#config) lists its keys and the [memory bounds](docs/design.md#memory-bounds).
+
+The default model, OpenJev, has weights under CC BY-NC 4.0. The package does not ship them; the runner downloads them from Hugging Face.
