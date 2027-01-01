@@ -1,0 +1,50 @@
+{
+  "name": "@williamthorsen/decision-tools",
+  "version": "0.0.0",
+  "private": false,
+  "description": "Ask a local decision model yes-no, choice, and score questions, with a memory-bounded server runner",
+  "keywords": [
+    "apple-silicon",
+    "classification",
+    "decision-model",
+    "mlx",
+    "triage"
+  ],
+  "homepage": "https://github.com/williamthorsen/workshop/tree/main/packages/decision-tools#readme",
+  "bugs": {
+    "url": "https://github.com/williamthorsen/workshop/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/williamthorsen/workshop.git",
+    "directory": "packages/decision-tools"
+  },
+  "license": "ISC",
+  "author": "William Thorsen <william@thorsen.dev> (https://github.com/williamthorsen)",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.js",
+      "types": "./dist/esm/index.d.ts"
+    }
+  },
+  "files": [
+    ".meta/changelog.json",
+    "CHANGELOG.md",
+    "dist"
+  ],
+  "scripts": {
+    "prepare": "nmr-compile"
+  },
+  "devDependencies": {
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
