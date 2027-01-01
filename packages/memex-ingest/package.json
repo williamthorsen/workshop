@@ -45,6 +45,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "catalog:",
+    "@williamthorsen/decision-tools": "workspace:^",
     "@williamthorsen/memex": "workspace:^",
     "@williamthorsen/readout": "catalog:",
     "@williamthorsen/toolbelt.cli": "catalog:",

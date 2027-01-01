@@ -31,6 +31,8 @@ export type {
   Source,
   SourceRead,
   SourceState,
+  Triage,
+  TriageVerdict,
   UpdateAction,
   Watermark,
   WatermarkItem,
@@ -53,3 +55,4 @@ export {
   type SourceReport,
 } from './run/runIngest.ts';
 export { IngestStateError, readIngestState } from './state/readIngestState.ts';
+export { createDecisionTriage, type DecisionTriageOptions, TRIAGE_QUESTION } from './triage/createDecisionTriage.ts';
