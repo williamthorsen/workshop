@@ -30,6 +30,7 @@ describe(downloadEntry, () => {
         entry.model.repo,
         '--revision',
         entry.model.revision,
+        '--json',
       ],
       [
         'run',
@@ -43,6 +44,7 @@ describe(downloadEntry, () => {
         'helper/shim_mlx.py',
         '--revision',
         entry.helper.revision,
+        '--json',
       ],
     ]);
   });
@@ -65,6 +67,21 @@ describe(downloadEntry, () => {
       ok: false,
       kind: 'failed',
       message: `downloading ${entry.model.repo} at ${entry.model.revision} failed (exit 1)`,
+    });
+  });
+
+  it('reports output that does not contain a path', async () => {
+    const effects = {
+      ...buildEffects(),
+      runUv: () => Promise.resolve({ missing: false as const, exitCode: 0, stdout: 'path=/hf/model\n' }),
+    };
+
+    const outcome = await downloadEntry(entry, effects);
+
+    expect(outcome).toStrictEqual({
+      ok: false,
+      kind: 'failed',
+      message: `downloading ${entry.model.repo} did not print its directory`,
     });
   });
 
@@ -95,7 +112,7 @@ describe(downloadEntry, () => {
 
 // region | Helpers
 
-/** Builds download effects whose `hf` prints a snapshot directory per repository after some progress output. */
+/** Builds download effects whose `hf` prints a snapshot directory per repository as JSON. */
 function buildEffects(
   options: { calls?: string[][]; hash?: (filePath: string) => string | undefined } = {},
 ): DownloadEffects {
@@ -103,7 +120,7 @@ function buildEffects(
     runUv: (args) => {
       options.calls?.push([...args]);
       const dir = args.includes(entry?.model.repo ?? '') ? '/hf/model' : '/hf/helper';
-      return Promise.resolve({ missing: false, exitCode: 0, stdout: `Fetching 3 files\n${dir}\n` });
+      return Promise.resolve({ missing: false, exitCode: 0, stdout: `${JSON.stringify({ path: dir })}\n` });
     },
     hashFile: options.hash ?? ((filePath) => digests[filePath]),
   };

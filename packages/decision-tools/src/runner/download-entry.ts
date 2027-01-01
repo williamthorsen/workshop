@@ -1,3 +1,5 @@
+import { isRecord } from '@williamthorsen/toolbelt.objects';
+
 import { type CatalogueEntry, type HelperFile, HUGGINGFACE_HUB_REQUIREMENT } from '../catalogue/catalogue.ts';
 
 /**
@@ -51,7 +53,10 @@ function checkDigest(effects: DownloadEffects, dir: string, file: HelperFile): s
   return undefined;
 }
 
-/** Downloads one repository, or some of its files, and returns the snapshot directory that `hf` prints last. */
+/**
+ * Downloads one repository, or some of its files, and returns the snapshot directory from `hf`'s JSON output; its
+ * default format depends on the environment, printing a bare path at a terminal and `path=<dir>` to an agent.
+ */
 async function download(
   effects: DownloadEffects,
   repo: string,
@@ -71,6 +76,7 @@ async function download(
     ...files,
     '--revision',
     revision,
+    '--json',
   ]);
   if (result.missing) return { ok: false, kind: 'missing-uv' };
   if (result.exitCode !== 0) {
@@ -80,9 +86,21 @@ async function download(
       message: `downloading ${repo} at ${revision} failed (exit ${result.exitCode})`,
     };
   }
-  const dir = result.stdout.trim().split('\n').at(-1)?.trim() ?? '';
-  if (dir === '') return { ok: false, kind: 'failed', message: `downloading ${repo} did not print its directory` };
+  const dir = readPath(result.stdout);
+  if (dir === undefined)
+    return { ok: false, kind: 'failed', message: `downloading ${repo} did not print its directory` };
   return { ok: true, dir };
+}
+
+/** Returns the `path` of `hf download --json`'s output, or `undefined` when the output does not contain one. */
+function readPath(stdout: string): string | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return undefined;
+  }
+  return isRecord(parsed) && typeof parsed['path'] === 'string' && parsed['path'] !== '' ? parsed['path'] : undefined;
 }
 
 // endregion | Helpers

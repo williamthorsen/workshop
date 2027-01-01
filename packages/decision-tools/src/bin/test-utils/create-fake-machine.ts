@@ -74,8 +74,8 @@ const bytes = Number(fs.readFileSync(process.env.FAKE_FOOTPRINT_FILE, 'utf8'));
 fs.writeFileSync(args[args.indexOf('--json') + 1], JSON.stringify({ processes: [{ pid, footprint: 0, auxiliary: { phys_footprint: bytes } }] }));
 `;
 
-// The fake `uv`: for "hf download", writes placeholder files and prints the snapshot directory; otherwise serves a
-// fake decision model on the port that the server command names, answering every yes-no question with 0.25.
+// The fake `uv`: for "hf download", writes placeholder files and prints the snapshot directory as JSON; otherwise
+// serves a fake decision model on the port that the server command names, answering every yes-no question with 0.25.
 const FAKE_UV_SOURCE = `
 const fs = require('node:fs');
 const http = require('node:http');
@@ -90,8 +90,7 @@ if (args.includes('download')) {
     fs.writeFileSync(path.join(dir, file), 'placeholder ' + file);
   }
   fs.mkdirSync(dir, { recursive: true });
-  console.log('Fetching files');
-  console.log(dir);
+  console.log(JSON.stringify({ path: dir }));
 } else {
   const port = Number(args[args.indexOf('--port') + 1]);
   http.createServer((request, response) => {
