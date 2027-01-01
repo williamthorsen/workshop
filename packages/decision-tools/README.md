@@ -2,7 +2,7 @@
 
 # @williamthorsen/decision-tools
 
-Asks a local decision model yes-no, choice, and score questions about a state and returns probabilities, without generated text, and runs the model's server on the machine with its memory bounded.
+Asks a local decision model yes-no, choice, and score questions about a state and returns probabilities, without generated text. It also runs the model's server on the machine with its memory bounded, and derives a consumer's threshold from labelled examples.
 
 ```ts
 import { createDecisionClient } from '@williamthorsen/decision-tools';
