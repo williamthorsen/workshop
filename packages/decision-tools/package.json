@@ -39,7 +39,8 @@
   },
   "dependencies": {
     "@williamthorsen/toolbelt.errors": "catalog:",
-    "@williamthorsen/toolbelt.objects": "catalog:"
+    "@williamthorsen/toolbelt.objects": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "vite": "catalog:",
