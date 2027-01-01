@@ -393,7 +393,7 @@ async function runOver(
       continue;
     }
     const { actions } = judgment;
-    await recordExample(options.examples, { group, context: context.records, kinds }, actions);
+    await recordExample(options.examples, request, actions);
     if (stores === undefined || config.evidence === undefined) {
       reportWithoutWrites(group, actions, proposals, rejections);
       settledGroups.add(group);
