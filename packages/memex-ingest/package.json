@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/memex-ingest",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": false,
   "description": "Turn new items from an external source into records of a memex store, with an agent skill that sets up, runs, and diagnoses an ingestion",
   "keywords": [

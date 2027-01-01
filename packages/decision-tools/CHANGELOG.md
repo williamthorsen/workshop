@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.2.0 — 2027-01-01
+
+### 🎉 Features
+
+- Adds the `thor-decide calibrate` command, which asks a yes-no question about each labelled example through the running server, or the server that `--endpoint` names, and reports the threshold for each tolerated miss count up to `--misses` as text or, with `--json`, as JSON that includes each example's score. (#1240)
+
 ## 0.1.0 — 2027-01-01
 
 ### 🎉 Features

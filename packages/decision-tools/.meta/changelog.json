@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2027-01-01",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `thor-decide calibrate` command, which asks a yes-no question about each labelled example through the running server, or the server that `--endpoint` names, and reports the threshold for each tolerated miss count up to `--misses` as text or, with `--json`, as JSON that includes each example's score. (#1240)",
+            "hash": "334dd64c661a0ccd4629b0175c46bf66692bb2ea",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.1.0",
     "date": "2027-01-01",
     "sections": [

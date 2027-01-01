@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.4.0 — 2027-01-01
+
+### 🎉 Features
+
+- Add the calibrate command (#1240)
+
+  Adds the `thor-decide calibrate` command to `@williamthorsen/decision-tools`, which derives a skip threshold for a yes-no question from examples labelled by whether the consumer must act on each, and reports the threshold for each number of tolerated misses together with the share of examples that it skips and the 95% upper bound on the miss rate that the count of positive examples supports.
+
+- Adds the `run --examples <path>` option, which turns the triage off, records a calibration example for each group that the judge judges, labelled by whether the judge returned a `create`, `update`, or `propose` action, and merges the examples by id into the JSON Lines file that `thor-decide calibrate --examples` reads. (#1241)
+- Adds the `memex-ingest triage question` command, which prints the triage question as the JSON question file that `thor-decide calibrate --question` reads. (#1241)
+- Adds the `run --verdicts <path>` option, which replays each group's recorded actions in place of the judge and ignores the config's `budget`, so that `run --examples --dry-run` builds examples from groups already judged without a model call. (#1241)
+- Adds an `examples` option to `runIngest`, which passes each judged group's calibration example to a caller-supplied `record` callback, and a `budget` option that replaces the config's `budget`, and exports the `CalibrationExample` and `ExamplesOptions` types. (#1241)
+
+### 📚 Documentation
+
+- Adds the recommended triage threshold of 0.024 for `openjev-mlx-4bit` to `packages/memex-ingest/docs/design.md`, with the sample on which it rests and a link to the calibration report, and sets the example config's `triage.model` and `triage.threshold` to those values. (#1242)
+
 ## 0.3.0 — 2027-01-01
 
 ### 🎉 Features
