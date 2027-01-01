@@ -501,6 +501,9 @@ importers:
       '@williamthorsen/toolbelt.objects':
         specifier: 'catalog:'
         version: 5.0.1
+      '@williamthorsen/toolbelt.packaging':
+        specifier: 'catalog:'
+        version: 0.10.2
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
