@@ -1,5 +1,5 @@
 import { createTempTree } from '@williamthorsen/toolbelt.testing/candidate';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import type { Judge } from '../../model/types.ts';
@@ -66,6 +66,27 @@ describe('runIngest over a Gmail source', () => {
 
     await expect(runOnce(tree.dir, gmail)).resolves.toStrictEqual(['m1:m1']);
   });
+
+  it('records a complete read of a backfill that exceeds the per-minute quota', async () => {
+    using tree = createTempTree({ 'ingest/config.yaml': 'start: 2026-12-01T00:00:00Z\nbudget: 50\n' });
+    const gmail = createFakeGmail();
+    for (let index = 0; index < 25; index += 1) {
+      gmail.addMessage({ id: `m${index}`, threadId: `t${index}`, time: '2026-12-02T10:00:00Z' });
+    }
+    gmail.setQuota({ requestsPerMinute: 20, status: 429 });
+    const judge: Judge = { judge: () => Promise.resolve([]) };
+    const source = createGmailSource({
+      id: 'mail',
+      getAccessToken: () => Promise.resolve(FAKE_ACCESS_TOKEN),
+      fetch: gmail.fetch,
+    });
+
+    const report = await settleWithFakeTimers(() =>
+      runIngest({ storeDir: tree.dir, sources: [source], judge, effects: EFFECTS }),
+    );
+
+    expect(report.sources).toMatchObject([{ id: 'mail', status: 'complete', read: 25 }]);
+  });
 });
 
 // region | Helpers
@@ -94,6 +115,27 @@ async function runOnce(storeDir: string, gmail: FakeGmail): Promise<string[]> {
   });
   await runIngest({ storeDir, sources: [source], judge, effects: EFFECTS });
   return judged;
+}
+
+/**
+ * Runs work whose file I/O interleaves with timers, faking only `setTimeout` and `Date`, and alternately yields to real
+ * I/O and advances fake time by a second until the work settles.
+ */
+async function settleWithFakeTimers<T>(work: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+  try {
+    let settled = false;
+    const pending = work().finally(() => {
+      settled = true;
+    });
+    while (!settled) {
+      await new Promise((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    return await pending;
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 // endregion | Helpers

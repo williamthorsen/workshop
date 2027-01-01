@@ -128,6 +128,57 @@ describe(createGmailSource, () => {
     expect(read).toMatchObject({ status: 'incomplete', items: [], error: expect.stringContaining('429') });
   });
 
+  it('completes a read of more messages than the per-minute quota allows', async () => {
+    const gmail = createFakeGmail();
+    const cursor = gmail.historyId();
+    const ids = Array.from({ length: 40 }, (_, index) => `m${String(index).padStart(2, '0')}`);
+    for (const id of ids) gmail.addMessage({ id, time: '2026-12-02T10:00:00Z' });
+    gmail.setQuota({ requestsPerMinute: 30, status: 403, reason: 'userRateLimitExceeded' });
+
+    const read = await readWithFakeTimers(() => createSource(gmail).read(buildEntry(cursor), START));
+
+    expect(read).toMatchObject({ status: 'complete' });
+    expect(read.items.map((item) => item.id).toSorted()).toStrictEqual(ids);
+  });
+
+  it('is incomplete with the messages fetched so far, naming the reason, when a quota refusal outlasts the retries', async () => {
+    const gmail = createFakeGmail();
+    const cursor = gmail.historyId();
+    for (const id of ['m1', 'm2', 'm3']) gmail.addMessage({ id, time: '2026-12-02T10:00:00Z' });
+    gmail.fail('messages.get', 403, { afterCalls: 1, reason: 'userRateLimitExceeded' });
+
+    const read = await readWithFakeTimers(() => createSource(gmail).read(buildEntry(cursor), START));
+
+    expect(read).toMatchObject({ status: 'incomplete', error: expect.stringContaining('userRateLimitExceeded') });
+    expect(read.items.map((item) => item.id)).toStrictEqual(['m1']);
+  });
+
+  it.each([
+    { status: 403, reason: 'dailyLimitExceeded' },
+    { status: 429, reason: undefined },
+  ])('is incomplete, not unreadable, when Gmail refuses the profile with a $status $reason', async (refusal) => {
+    const gmail = createFakeGmail();
+    gmail.fail('profile', refusal.status, { ...(refusal.reason !== undefined && { reason: refusal.reason }) });
+
+    const read = await readWithFakeTimers(() => createSource(gmail).read(undefined, START));
+
+    expect(read).toMatchObject({
+      status: 'incomplete',
+      items: [],
+      error: expect.stringContaining(String(refusal.status)),
+    });
+  });
+
+  it('is unreadable when Gmail refuses a message with a 403 for a reason other than a quota', async () => {
+    const gmail = createFakeGmail();
+    for (const id of ['m1', 'm2']) gmail.addMessage({ id, time: '2026-12-02T10:00:00Z' });
+    gmail.fail('messages.get', 403, { reason: 'domainPolicy' });
+
+    const read = await createSource(gmail).read(undefined, START);
+
+    expect(read).toMatchObject({ status: 'unreadable', items: [], error: expect.stringContaining('domainPolicy') });
+  });
+
   it('is unreadable, without items, when Gmail refuses the token at any step', async () => {
     const refused = createFakeGmail();
     const wrongToken = createGmailSource({
