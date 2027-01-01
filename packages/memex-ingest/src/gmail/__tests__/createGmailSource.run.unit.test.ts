@@ -124,11 +124,15 @@ async function runOnce(storeDir: string, gmail: FakeGmail): Promise<string[]> {
 async function settleWithFakeTimers<T>(work: () => Promise<T>): Promise<T> {
   vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
   try {
-    let settled = false;
-    const pending = work().finally(() => {
-      settled = true;
-    });
-    while (!settled) {
+    const state = { settled: false };
+    const pending = (async () => {
+      try {
+        return await work();
+      } finally {
+        state.settled = true;
+      }
+    })();
+    while (!state.settled) {
       await new Promise((resolve) => setImmediate(resolve));
       await vi.advanceTimersByTimeAsync(1000);
     }

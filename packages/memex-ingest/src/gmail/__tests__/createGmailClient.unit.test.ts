@@ -139,13 +139,10 @@ describe(createGmailClient, () => {
       const fetch = createScriptedFetch(Array.from({ length: 9 }, () => refusal(403, 'userRateLimitExceeded')));
       const client = createGmailClient({ getAccessToken: () => Promise.resolve(FAKE_ACCESS_TOKEN), fetch });
 
-      const assertion = expect(client.getProfile()).rejects.toMatchObject({
-        status: 403,
-        reason: 'userRateLimitExceeded',
-      });
+      const caught = captureRejection(client.getProfile());
       await vi.runAllTimersAsync();
 
-      await assertion;
+      await expect(caught).resolves.toMatchObject({ status: 403, reason: 'userRateLimitExceeded' });
       expect(fetch.calls()).toBe(9);
     });
 
@@ -181,6 +178,16 @@ describe(createGmailClient, () => {
 });
 
 // region | Helpers
+
+/** Resolves to the error with which a promise rejects, so that a test can run timers before asserting on it. */
+async function captureRejection(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('the promise resolved');
+}
 
 /** Creates a client of the fake mailbox with the token that it accepts. */
 function createClient(gmail: ReturnType<typeof createFakeGmail>) {
