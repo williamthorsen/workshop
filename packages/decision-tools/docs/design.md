@@ -1,6 +1,6 @@
 # decision-tools: design
 
-Status: Nothing is implemented. The package does not export anything or have a binary yet. The open questions at the end are the ones on which a decision is still needed.
+Status: The client and the runner's `start`, `stop`, and `status` are implemented. `calibrate` is not, and #1232 adds it. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -71,14 +71,20 @@ type DecisionResult =
 
 ### Runner
 
-The runner starts the configured catalogue entry's server on `127.0.0.1`, at the configured port, as a detached process. It records the process in a state file under `~/.local/state/decision-tools/`. The server runs under `uv run --with <pinned packages>`, in the same way that [image-tools](../../image-tools) runs its worker, so the repository does not need a Python toolchain. The first start downloads the entry's weights and server code from Hugging Face, at the entry's pinned revisions.
+The runner starts the configured catalogue entry's server on `127.0.0.1`, at the configured port. The server runs under `uv run --with <pinned packages>`, in the same way that [image-tools](../../image-tools) runs its worker, so the repository does not need a Python toolchain.
+
+`start` first downloads the entry's weights and server code with `hf download` at the entry's pinned revisions into the Hugging Face cache, whose location `HF_HOME` sets, and checks the server code's SHA-256 digests. A model that another tool already cached is not downloaded again. The download comes before the readiness timeout, because a first download of about 15 GB takes longer than any fixed timeout.
+
+`start` then spawns a detached supervisor, which spawns the server as the leader of its own process group and runs the watchdog. The supervisor records the server in `server.json` and writes the server's output to `server.log`, which each start truncates, both under `$XDG_STATE_HOME/decision-tools/` or `~/.local/state/decision-tools/`. When the server stops, the supervisor records why: the watchdog stopped it, it exited on its own, or `stop` stopped it. A record whose supervisor is gone without a reason reads as `lost`, as does one written before the machine last booted, so that `stop` never signals a process that reuses the recorded PID.
+
+The server is [`worker/serve.py`](../worker/serve.py), which applies the in-process and at-the-door bounds and then runs the vendor's server code unmodified.
 
 ### Memory bounds
 
 The machine that runs the model also runs other work, so memory is bounded in three layers:
 
 1. **In the process:** The server sets MLX's cache limit to `cache-limit-gib` and its memory limit to `memory-ceiling-gib`. Without a cache limit, MLX keeps a buffer for every prompt length that it has seen. In #1192, the model grew from about 18 GiB to above 42 GiB within 20 requests without a cache limit, and stayed at about 17 GiB with a limit of 2 GiB.
-2. **Outside the process:** A watchdog in the runner samples the server's physical footprint and stops the server when the footprint exceeds `memory-ceiling-gib`. A consumer then receives `unreachable` and falls back.
+2. **Outside the process:** The supervisor's watchdog samples the physical footprint of the server's process group with macOS's `footprint`, in which unified-memory GPU buffers count, and stops the group when the footprint exceeds `memory-ceiling-gib`. A consumer then receives `unreachable` and falls back.
 3. **At the door:** The server refuses a state longer than `max-state-chars`, because memory grows with prompt length. The client reports the refusal as `refused`. A consumer trims its state to fit, as memex-ingest does by keeping the newest part of a group.
 
 ### Models
@@ -90,6 +96,8 @@ The runner serves one catalogue entry at a time. The first version has one entry
 | `openjev-mlx-4bit` | OpenJev, 27B, MLX 4-bit | MLX     | CC BY-NC 4.0; a commercial licence from the vendor on request | Apache-2.0          |
 
 In #1192, this entry separated the groups that the Claude judge acted on from the rest better than the other candidates did. The noncommercial licence restricts who may use the entry, which is why it is the first open question.
+
+[`src/catalogue/catalogue.ts`](../src/catalogue/catalogue.ts) declares each entry's pins: the revisions of the weights and the server code, the server code's digests, the Python version and packages, and the server's environment. The model card of the entry's weights states the vendor's launch command, from which the packages and the environment come.
 
 ### Calibration
 
@@ -126,25 +134,25 @@ Every other key is rejected. The config does not contain a threshold or an endpo
 
 The binary is `thor-decide`.
 
-- `start`: Starts the configured model's server in the background and returns once it answers, or exits 1 when it does not answer within the readiness timeout. It exits 0 without starting a second server when one is already running.
+- `start [--config <path>]`: Downloads the entry, starts its server in the background, and returns once it answers, or exits 1 when it does not answer within the readiness timeout. It exits 0 without starting a second server when one is already running. `--config` reads another config file, which must exist.
 - `stop`: Stops the running server with SIGTERM, and with SIGKILL after a grace period. It exits 0 when no server is running.
-- `status [--json]`: Reports whether the server is running, with its model, its port, and its physical footprint.
+- `status [--json]`: Reports whether the server is running, with its model, its endpoint, and its physical footprint, or why it last stopped. It exits 0 either way.
 - `calibrate --question <path> --examples <path> [--misses <n>] [--json]`: Reports the threshold for a `yes-no` question, as [Calibration](#calibration) states. It needs a running server, and exits 1 when the client reports `unreachable`. A question file that is not a `yes-no` question, or an examples file that does not match [Examples](#examples), makes it exit 2.
 
 ## Decisions
 
-| Decision                                                                                                | Reason                                                                                                               |
-| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| The request is a state and named questions, answered with probabilities                                 | Every model that #1192 measured accepts this request, so a consumer does not depend on any one model                 |
-| Public question types use `yes-no`, `options`, and `levels`, and the client maps them to the wire names | The wire names are the vendor's, and a consumer should not need to learn them                                        |
-| The client returns a result rather than throwing, with `unreachable` distinct                           | A consumer must fall back when the server is down, and a report must tell a stopped server from a broken one         |
-| The server runs through `uv run --with <pinned packages>`                                               | The repository does not need a Python toolchain, as with image-tools                                                 |
-| The runner downloads weights and server code at pinned revisions                                        | The package does not redistribute a model under a licence that it cannot grant, and a pin keeps a start reproducible |
-| Memory is bounded in the process, by a watchdog, and at the door                                        | MLX's cache grows with each new prompt length, and the machine runs other work, so no single bound is enough         |
-| MLX only in the first version                                                                           | PyTorch on the Apple GPU accumulates memory across requests until the process ends                                   |
-| The runner starts and stops a detached server; no launchd agent yet                                     | memex-ingest runs on demand, and an agent waits for a consumer that needs the server at all times                    |
-| Calibration reports the bound on the miss rate                                                          | A threshold resting on 16 positive examples, as in #1192, has a 95% upper bound of about 17% on its miss rate        |
-| One config per machine, without thresholds                                                              | The server's memory depends on the machine, and a threshold depends on the consumer's question                       |
+| Decision                                                                                                                           | Reason                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| The request is a state and named questions, answered with probabilities                                                            | Every model that #1192 measured accepts this request, so a consumer does not depend on any one model                 |
+| Public question types are `yes-no`, `choice` with `options`, and `score` with `levels`, and the client maps them to the wire names | The wire names are the vendor's, and a consumer should not need to learn them                                        |
+| The client returns a result rather than throwing, with `unreachable` distinct                                                      | A consumer must fall back when the server is down, and a report must tell a stopped server from a broken one         |
+| The server runs through `uv run --with <pinned packages>`                                                                          | The repository does not need a Python toolchain, as with image-tools                                                 |
+| The runner downloads weights and server code at pinned revisions                                                                   | The package does not redistribute a model under a licence that it cannot grant, and a pin keeps a start reproducible |
+| Memory is bounded in the process, by a watchdog, and at the door                                                                   | MLX's cache grows with each new prompt length, and the machine runs other work, so no single bound is enough         |
+| MLX only in the first version                                                                                                      | PyTorch on the Apple GPU accumulates memory across requests until the process ends                                   |
+| The runner starts and stops a detached server; no launchd agent yet                                                                | memex-ingest runs on demand, and an agent waits for a consumer that needs the server at all times                    |
+| Calibration reports the bound on the miss rate                                                                                     | A threshold resting on 16 positive examples, as in #1192, has a 95% upper bound of about 17% on its miss rate        |
+| One config per machine, without thresholds                                                                                         | The server's memory depends on the machine, and a threshold depends on the consumer's question                       |
 
 ## Open questions
 

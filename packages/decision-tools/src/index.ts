@@ -1,2 +1,7 @@
-// The package's entry point. `docs/design.md` states what it will export.
-export {};
+export {
+  createDecisionClient,
+  type DecisionClient,
+  type DecisionClientOptions,
+  DEFAULT_TIMEOUT_MS,
+} from './client/create-decision-client.ts';
+export type { Answer, DecisionFailureKind, DecisionRequest, DecisionResult, Question } from './client/types.ts';
