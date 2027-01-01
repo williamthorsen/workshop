@@ -7,8 +7,11 @@ export class GmailApiError extends Error {
     /** The HTTP status, or `undefined` when the request answered 2xx with a body that the client cannot read. */
     readonly status: number | undefined,
     detail: string,
+    /** The reason that Gmail's error body states in `error.errors[0].reason`, such as `rateLimitExceeded`. */
+    readonly reason?: string,
   ) {
-    super(`Gmail ${endpoint}${status === undefined ? '' : ` answered ${status}`}: ${detail}`);
+    const answered = status === undefined ? '' : ` answered ${status}`;
+    super(`Gmail ${endpoint}${answered}${reason === undefined ? '' : ` (${reason})`}: ${detail}`);
   }
 }
 

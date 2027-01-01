@@ -50,7 +50,10 @@ export function createGmailClient(options: GmailClientOptions): GmailClient {
     for (const [key, value] of Object.entries(params)) if (value !== undefined) url.searchParams.set(key, value);
     const token = await options.getAccessToken();
     const response = await options.fetch(url.href, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new GmailApiError(endpoint, response.status, await readDetail(response));
+    if (!response.ok) {
+      const { message, reason } = await readDetail(response);
+      throw new GmailApiError(endpoint, response.status, message, reason);
+    }
     const body: unknown = await response.json();
     if (!isRecord(body)) throw new GmailApiError(endpoint, undefined, 'the body is not an object');
     return body;
@@ -112,16 +115,22 @@ function readArray(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** Returns the message of a Gmail error body, or the response's status text. */
-async function readDetail(response: Response): Promise<string> {
+/** Returns the message and the reason of a Gmail error body, with the response's status text for a missing message. */
+async function readDetail(response: Response): Promise<{ message: string; reason?: string }> {
+  let body: unknown;
   try {
-    const body: unknown = await response.json();
-    const message = readField(readField(body, 'error'), 'message');
-    if (typeof message === 'string') return message;
+    body = await response.json();
   } catch {
-    // Fall through to the status text for a body that is not JSON.
+    return { message: response.statusText };
   }
-  return response.statusText;
+  const error = readField(body, 'error');
+  const message = readField(error, 'message');
+  const errors = readField(error, 'errors');
+  const reason = readField(Array.isArray(errors) ? errors[0] : undefined, 'reason');
+  return {
+    message: typeof message === 'string' ? message : response.statusText,
+    ...(typeof reason === 'string' && { reason }),
+  };
 }
 
 /** Returns a field of a value that is a record, or `undefined` for any other value. */

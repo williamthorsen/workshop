@@ -74,6 +74,32 @@ describe(createGmailClient, () => {
     });
   });
 
+  it("includes Gmail's reason in the error and its message", async () => {
+    const body = { error: { code: 403, message: 'Forbidden', errors: [{ reason: 'domainPolicy' }] } };
+    const client = createGmailClient({
+      getAccessToken: () => Promise.resolve(FAKE_ACCESS_TOKEN),
+      fetch: () => Promise.resolve(Response.json(body, { status: 403 })),
+    });
+
+    await expect(client.getProfile()).rejects.toMatchObject({
+      status: 403,
+      reason: 'domainPolicy',
+      message: 'Gmail profile answered 403 (domainPolicy): Forbidden',
+    });
+  });
+
+  it('leaves the reason undefined for an error body that is not JSON', async () => {
+    const client = createGmailClient({
+      getAccessToken: () => Promise.resolve(FAKE_ACCESS_TOKEN),
+      fetch: () => Promise.resolve(new Response('<html>', { status: 403, statusText: 'Forbidden' })),
+    });
+
+    await expect(client.getProfile()).rejects.toMatchObject({
+      reason: undefined,
+      message: 'Gmail profile answered 403: Forbidden',
+    });
+  });
+
   it('sends the access token as a bearer token', async () => {
     const gmail = createFakeGmail();
     const client = createGmailClient({ getAccessToken: () => Promise.resolve('wrong'), fetch: gmail.fetch });
