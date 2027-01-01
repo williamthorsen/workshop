@@ -5,8 +5,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import process from 'node:process';
 
-import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@williamthorsen/toolbelt.cli/candidate';
 import { createDecisionClient } from '@williamthorsen/decision-tools';
+import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@williamthorsen/toolbelt.cli/candidate';
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 import { createKeychainStore } from '@williamthorsen/toolbelt.secrets/candidate';
 

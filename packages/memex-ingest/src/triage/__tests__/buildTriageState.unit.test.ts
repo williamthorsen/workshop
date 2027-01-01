@@ -95,7 +95,7 @@ describe(buildTriageState, () => {
 function readItems(state: string): unknown {
   const match = /<items>\n([\s\S]*)\n<\/items>/.exec(state);
   const items: unknown = JSON.parse(match?.[1] ?? 'null');
-  if (!Array.isArray(items)) throw new Error('the state has no items block');
+  if (!Array.isArray(items)) throw new TypeError('the state has no items block');
   return items.map((item: { id: string; text: string }) => ({ id: item.id, text: item.text }));
 }
 

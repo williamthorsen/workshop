@@ -34,6 +34,7 @@ import type {
 } from './outcomes.ts';
 import { readAddress } from './readAddress.ts';
 import { readSourceRun, type SourceRun } from './readSourceRun.ts';
+import { triageGroup } from './triageGroup.ts';
 
 /** What a run needs from the process and the machine; each defaults to the current process's. */
 export interface IngestEffects extends LockEffects {
@@ -356,22 +357,10 @@ async function runOver(
     }
     const context = gatherGroupContext(stores, group, config);
     contextOmitted += context.omitted;
-    if (options.triage !== undefined) {
-      const items = group.items.map((item) => item.id);
-      const verdict = await options.triage.triage.triage({ group, context: context.records, kinds });
-      if (!verdict.ok) {
-        triageFailures.push({
-          source: group.source,
-          group: group.id,
-          items,
-          kind: verdict.kind,
-          message: verdict.message,
-        });
-      } else if (verdict.score < options.triage.threshold) {
-        triageSkips.push({ source: group.source, group: group.id, items, score: verdict.score });
-        settledGroups.add(group);
-        continue;
-      }
+    const request = { group, context: context.records, kinds };
+    if (await triageGroup(options.triage, request, { skips: triageSkips, failures: triageFailures })) {
+      settledGroups.add(group);
+      continue;
     }
     const judgment = await judgeGroup(options.judge, group, context.records, kinds);
     judgedGroups.add(group);
@@ -421,11 +410,7 @@ async function runOver(
   const updates = collectEntries(advanced);
   const reports = buildSourceReports(runs, groups, judgedGroups, advanced);
 
-  const foundNew = runs.some((run) => run.fresh.length > 0);
-  const readTimeStale = runs.some(
-    (run) => run.read.status === 'complete' && isReadTimeStale(run.previous, config, now),
-  );
-  const stateWritten = !dryRun && Object.keys(updates).length > 0 && (foundNew || readTimeStale);
+  const stateWritten = !dryRun && shouldWriteState(runs, updates, config, now);
   if (stateWritten && serializeIngestState({ ...state, ...updates }) !== committedState) {
     const message = 'memex-ingest: advance state';
     commits.push({ hash: await commitState([], message, () => Promise.resolve()), paths: [STATE_PATH] });
@@ -450,6 +435,22 @@ async function runOver(
     contextOmitted,
     dryRun,
   };
+}
+
+/**
+ * Reports whether a run writes the state: when a complete read advanced an entry, and the run found new items or a
+ * read time is older than the config's age.
+ */
+function shouldWriteState(
+  runs: readonly SourceRun[],
+  updates: Readonly<Record<string, SourceState>>,
+  config: IngestConfig,
+  now: Date,
+): boolean {
+  if (Object.keys(updates).length === 0) return false;
+  return runs.some(
+    (run) => run.fresh.length > 0 || (run.read.status === 'complete' && isReadTimeStale(run.previous, config, now)),
+  );
 }
 
 // endregion | Helpers

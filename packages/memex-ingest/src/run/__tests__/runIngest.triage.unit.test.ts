@@ -108,18 +108,6 @@ const EFFECTS: Partial<IngestEffects> = {
   committer: createFakeCommitter(),
 };
 
-/** Returns a judge that records the id of each group that it judges and returns no actions. */
-function createRecordingJudge(): Judge & { readonly groups: string[] } {
-  const groups: string[] = [];
-  return {
-    groups,
-    judge: ({ group }) => {
-      groups.push(group.id);
-      return Promise.resolve([]);
-    },
-  };
-}
-
 /** Returns a triage that records the id of each group that it scores and returns its verdict by group id. */
 function createFakeTriage(verdicts: Readonly<Record<string, TriageVerdict>>): Triage & { readonly groups: string[] } {
   const groups: string[] = [];
@@ -130,6 +118,18 @@ function createFakeTriage(verdicts: Readonly<Record<string, TriageVerdict>>): Tr
       const verdict = verdicts[group.id];
       if (verdict === undefined) throw new Error(`no verdict for ${group.id}`);
       return Promise.resolve(verdict);
+    },
+  };
+}
+
+/** Returns a judge that records the id of each group that it judges and returns no actions. */
+function createRecordingJudge(): Judge & { readonly groups: string[] } {
+  const groups: string[] = [];
+  return {
+    groups,
+    judge: ({ group }) => {
+      groups.push(group.id);
+      return Promise.resolve([]);
     },
   };
 }
