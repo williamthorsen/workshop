@@ -6,9 +6,9 @@ import type { RunEffects } from './run.ts';
 
 const { defineCommand, defineGroup } = createCli<RunEffects>();
 
-const TRIAGE_QUESTION_DESCRIPTION = `Print the yes-no question that the triage asks about each group, as the JSON question file that thor-decide
-calibrate --question reads: {"type": "yes-no", "instructions": ...}. The question is fixed in code, so a threshold
-calibrated with it holds until a release changes it. It does not read a store.`;
+const TRIAGE_QUESTION_DESCRIPTION = `Print the yes-no question that the triage asks about each group, as the JSON
+question file that thor-decide calibrate --question reads: {"type": "yes-no", "instructions": ...}. The question is
+fixed in code, so a threshold calibrated with it holds until a release changes it. It does not read a store.`;
 
 const TRIAGE_QUESTION_EPILOG = `Examples:
   memex-ingest triage question > question.json
