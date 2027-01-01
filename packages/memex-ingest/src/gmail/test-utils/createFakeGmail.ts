@@ -22,10 +22,29 @@ export interface FakeGmail {
   deleteMessage(id: string): void;
   /** Makes `history.list` answer 404 for a start history id below this one, as Gmail does for an expired id. */
   expireHistoryBefore(historyId: string): void;
-  /** Makes an endpoint answer with a status once it has served `afterCalls` more requests. */
-  fail(endpoint: GmailEndpoint, status: number, options?: { readonly afterCalls?: number }): void;
+  /**
+   * Makes an endpoint answer with a status, and with `reason` as the body's `error.errors[0].reason`, once it has
+   * served `afterCalls` more requests.
+   */
+  fail(
+    endpoint: GmailEndpoint,
+    status: number,
+    options?: { readonly afterCalls?: number; readonly reason?: string },
+  ): void;
   /** Returns the mailbox's current history id. */
   historyId(): string;
+  /**
+   * Limits the requests that the fake serves in any 60 seconds of `Date.now()` time, refusing the excess with a status
+   * and a reason. A refused request counts toward the limit, as Gmail counts it toward its quota.
+   */
+  setQuota(quota: FakeQuota): void;
+}
+
+/** A per-minute request limit of the fake, and the refusal with which it answers the excess. */
+export interface FakeQuota {
+  readonly requestsPerMinute: number;
+  readonly status: number;
+  readonly reason?: string;
 }
 
 /** The access token that the fake accepts unless `createFakeGmail` is given another. */
@@ -56,7 +75,10 @@ export function createFakeGmail({
 } = {}): FakeGmail {
   const messages = new Map<string, FakeMessage>();
   const history: { readonly id: number; readonly messageId: string }[] = [];
-  const failures = new Map<GmailEndpoint, { status: number; afterCalls: number }>();
+  const failures = new Map<GmailEndpoint, { status: number; afterCalls: number; reason?: string }>();
+  /** The times of the requests within the last minute, when a quota is set. */
+  const requestTimes: number[] = [];
+  let quota: FakeQuota | undefined;
   const calls: Record<GmailEndpoint, number> = {
     history: 0,
     labels: 0,
@@ -67,12 +89,13 @@ export function createFakeGmail({
   let current = 100;
   let oldestValid = 0;
 
-  /** Serves one request after counting it and applying any configured failure. */
+  /** Serves one request after counting it and applying the quota and any configured failure. */
   function serve(endpoint: GmailEndpoint, url: URL): Response {
     calls[endpoint] += 1;
+    if (quota !== undefined && isOverQuota(quota)) return refuse(quota.status, 'quota exceeded', quota.reason);
     const failure = failures.get(endpoint);
     if (failure !== undefined) {
-      if (failure.afterCalls <= 0) return respond(failure.status, { error: { message: 'injected failure' } });
+      if (failure.afterCalls <= 0) return refuse(failure.status, 'injected failure', failure.reason);
       failure.afterCalls -= 1;
     }
     if (endpoint === 'profile') return respond(200, { emailAddress, historyId: String(current) });
@@ -122,6 +145,14 @@ export function createFakeGmail({
     });
   }
 
+  /** Records a request's time and reports whether the requests in the last minute, this one included, exceed it. */
+  function isOverQuota({ requestsPerMinute }: FakeQuota): boolean {
+    const now = Date.now();
+    while (requestTimes[0] !== undefined && requestTimes[0] <= now - 60_000) requestTimes.shift();
+    requestTimes.push(now);
+    return requestTimes.length > requestsPerMinute;
+  }
+
   /** Returns the page of items that the request's page token selects, and the token of the next page. */
   function paginate<T>(items: readonly T[], url: URL): { page: readonly T[]; nextPageToken?: string } {
     const offset = Number(url.searchParams.get('pageToken') ?? 0);
@@ -150,14 +181,22 @@ export function createFakeGmail({
     expireHistoryBefore(historyId) {
       oldestValid = Number(historyId);
     },
-    fail(endpoint, status, { afterCalls = 0 } = {}) {
-      failures.set(endpoint, { status, afterCalls });
+    fail(endpoint, status, { afterCalls = 0, reason } = {}) {
+      failures.set(endpoint, { status, afterCalls, ...(reason !== undefined && { reason }) });
     },
     historyId: () => String(current),
+    setQuota(limit) {
+      quota = limit;
+    },
   };
 }
 
 // region | Helpers
+
+/** Returns a Gmail error response with a status, a message, and optionally a reason. */
+function refuse(status: number, message: string, reason: string | undefined): Response {
+  return respond(status, { error: { code: status, message, errors: reason === undefined ? [] : [{ reason }] } });
+}
 
 /** Returns a JSON response with a status. */
 function respond(status: number, body: unknown): Response {

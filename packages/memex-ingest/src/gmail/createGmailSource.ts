@@ -2,7 +2,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import type { Item, Source, SourceRead, SourceState, Watermark } from '../model/types.ts';
 import { createGmailClient, type GmailClient, type GmailFetch, type GmailIdPage } from './createGmailClient.ts';
-import { GmailApiError } from './GmailApiError.ts';
+import { GmailApiError, isQuotaRefusal } from './GmailApiError.ts';
 import { GmailCredentialError } from './GmailCredentialError.ts';
 import { readMessageText } from './readMessageText.ts';
 
@@ -127,7 +127,7 @@ async function fetchItems(
 /** Reports whether an error is Gmail refusing the access token, or a credential that cannot mint one. */
 function isAuthorizationFailure(error: unknown): boolean {
   if (error instanceof GmailCredentialError) return true;
-  return error instanceof GmailApiError && (error.status === 401 || error.status === 403);
+  return error instanceof GmailApiError && (error.status === 401 || error.status === 403) && !isQuotaRefusal(error);
 }
 
 /** Reads the mailbox once, reporting a failure through the read's status rather than by throwing. */
@@ -143,7 +143,7 @@ async function readMailbox(
     ({ historyId } = await client.getProfile());
     labelNames = new Map((await client.listLabels()).map((label) => [label.id, label.name]));
   } catch (error) {
-    return { status: 'unreadable', items: [], error: describeError(error) };
+    return { status: isQuotaRefusal(error) ? 'incomplete' : 'unreadable', items: [], error: describeError(error) };
   }
 
   let ids: string[];
