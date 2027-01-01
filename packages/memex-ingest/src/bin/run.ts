@@ -18,11 +18,13 @@ const ROOT = defineGroup({
   1  A source could not be read, including a Gmail source without a usable credential, the state's lock is
      held, a feed file cannot be read, the ingest config, the state, or a feed is invalid, the store is not
      in a git work tree, ingest/state.json has uncommitted changes, a commit failed, or the model's API
-     refused a judge call, such as for a missing credential; for auth gmail, the client file is invalid,
-     Google did not grant access to the account, or the keychain could not be reached
+     refused a judge call, such as for a missing credential, or the examples file is invalid or cannot be
+     written; for auth gmail, the client file is invalid, Google did not grant access to the account, or the
+     keychain could not be reached
   2  Usage error, such as a directory without store.yaml above it, a feed or client path that does not exist,
      run without --feed in a store that does not configure a Gmail source, a feed that names a configured
-     Gmail source, a --source that no source has, or auth gmail without a client file or a stored client`,
+     Gmail source, a --source that no source has, --examples in a store whose config does not declare triage,
+     or auth gmail without a client file or a stored client`,
   commands: {
     auth: authGroup,
     run: runCommand,
@@ -74,6 +76,8 @@ export interface RunEffects extends IngestEffects {
   /** Reads stdin to its end; called only for `memex-ingest run --feed -`. */
   readonly readStdin: () => Promise<string>;
   readonly resolveVersion: () => string;
+  /** Replaces a text file's content whole; called for `memex-ingest run --examples <path>`. */
+  readonly writeFile: (file: string, text: string) => Promise<void>;
 }
 
 /** The writers that receive the command's output. */

@@ -14,6 +14,7 @@ import { createClaudeJudge } from '../judge/createClaudeJudge.ts';
 import { isProcessRunning } from '../lock/acquireStateLock.ts';
 import { listenForRedirect } from '../oauth/listenForRedirect.ts';
 import { run } from './run.ts';
+import { writeFileAtomically } from './writeFileAtomically.ts';
 
 installCrashHandler('memex-ingest');
 
@@ -37,6 +38,7 @@ process.exitCode = await run(
     readFile: (file) => fs.readFile(file, 'utf8'),
     readStdin: () => readStreamText(process.stdin),
     resolveVersion: () => resolveSelfVersion(import.meta.url),
+    writeFile: (file, text) => writeFileAtomically(file, text, process.pid),
   },
   { stderr: process.stderr, stdout: process.stdout },
 );
