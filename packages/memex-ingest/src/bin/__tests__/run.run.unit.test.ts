@@ -57,6 +57,8 @@ describe('memex-ingest run', () => {
       commits: [{ hash: expect.any(String), paths: ['ingest/state.json'] }],
       restorations: [],
       judgeFailures: [],
+      triageSkips: [],
+      triageFailures: [],
       contextOmitted: 0,
       dryRun: false,
     });

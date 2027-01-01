@@ -45,6 +45,8 @@ export type {
   ProposalOutcome,
   RejectionOutcome,
   RestorationOutcome,
+  TriageFailureOutcome,
+  TriageSkipOutcome,
   WriteOutcome,
 } from './run/outcomes.ts';
 export {
@@ -53,6 +55,7 @@ export {
   runIngest,
   type RunIngestOptions,
   type SourceReport,
+  type TriageOptions,
 } from './run/runIngest.ts';
 export { IngestStateError, readIngestState } from './state/readIngestState.ts';
 export { createDecisionTriage, type DecisionTriageOptions, TRIAGE_QUESTION } from './triage/createDecisionTriage.ts';

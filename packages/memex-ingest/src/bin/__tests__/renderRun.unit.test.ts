@@ -14,6 +14,8 @@ const REPORT: IngestReport = {
   commits: [{ hash: 'abcdef0123456789', paths: ['ingest/state.json'] }],
   restorations: [{ source: 'mail', group: 't1', items: ['m1'], findings: ['records/task/pay--01.md: an error'] }],
   judgeFailures: [{ source: 'mail', group: 't2', items: ['m2'], reason: 'the reply is not JSON' }],
+  triageSkips: [],
+  triageFailures: [],
   contextOmitted: 0,
   dryRun: false,
 };

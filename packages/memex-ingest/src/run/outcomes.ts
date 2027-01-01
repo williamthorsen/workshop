@@ -1,3 +1,5 @@
+import type { DecisionFailureKind } from '@williamthorsen/decision-tools';
+
 /** A record that a run wrote, or that a dry run would have written. */
 export interface WriteOutcome {
   readonly action: 'create' | 'update';
@@ -62,4 +64,22 @@ export interface RestorationOutcome {
   readonly items: readonly string[];
   /** The messages of memex's error findings on the group's files. */
   readonly findings: readonly string[];
+}
+
+/** A group that the triage scored below the threshold, which the run settled without judging it. */
+export interface TriageSkipOutcome {
+  readonly source: string;
+  readonly group: string;
+  readonly items: readonly string[];
+  /** The probability of yes that the decision model gave. */
+  readonly score: number;
+}
+
+/** A group that the triage could not score, which the run judged instead. */
+export interface TriageFailureOutcome {
+  readonly source: string;
+  readonly group: string;
+  readonly items: readonly string[];
+  readonly kind: DecisionFailureKind;
+  readonly message: string;
 }
