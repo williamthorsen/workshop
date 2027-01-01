@@ -1,3 +1,4 @@
+import type { DecisionClient } from '@williamthorsen/decision-tools';
 import { createCli, runCli, type Writer } from '@williamthorsen/toolbelt.cli/candidate';
 import type { WritableSecretStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
@@ -55,6 +56,8 @@ export interface RunEffects extends IngestEffects {
   readonly cwd: () => string;
   /** Creates the judge that decides what each group of new items means, for the model that the config names. */
   readonly createJudge: (model: string) => Judge;
+  /** Creates the client of the decision-model server that the config's `triage.endpoint` names. */
+  readonly createDecisionClient: (endpoint: string) => DecisionClient;
   /**
    * Opens the keychain in which `auth gmail` stores credentials and from which `run` reads them; throws
    * `SecretStoreError` off macOS.

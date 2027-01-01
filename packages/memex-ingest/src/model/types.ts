@@ -1,3 +1,4 @@
+import type { DecisionFailureKind } from '@williamthorsen/decision-tools';
 import type { JsonSchema, MemexRecord } from '@williamthorsen/memex';
 
 /** An item that a source yields. Its text names the item's attachments and excludes their content. */
@@ -83,6 +84,17 @@ export interface UpdateAction {
 export interface Judge {
   judge(request: JudgeRequest): Promise<readonly Action[]>;
 }
+
+/** Scores, before the judge, how likely a group is to lead to a new or changed record. */
+export interface Triage {
+  /** Returns the group's score, or why it could not be scored; it never rejects for a failure of its model. */
+  triage(request: JudgeRequest): Promise<TriageVerdict>;
+}
+
+/** A group's triage score, the probability that it leads to a record, or the failure that left it unscored. */
+export type TriageVerdict =
+  | { readonly ok: true; readonly score: number }
+  | { readonly ok: false; readonly kind: DecisionFailureKind; readonly message: string };
 
 /** What a judge receives for one group. */
 export interface JudgeRequest {

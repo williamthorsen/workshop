@@ -63,11 +63,20 @@ function renderLine(source: SourceReport, report: IngestReport): string {
 }
 
 /**
- * Renders a line per record written, proposal, rejected action, restored group, judgment failure, and commit, with an
- * indented line per memex finding.
+ * Renders a line per group that the triage skipped or could not score, record written, proposal, rejected action,
+ * restored group, judgment failure, and commit, with an indented line per memex finding.
  */
 function renderOutcomes(report: IngestReport): string[] {
   const lines: string[] = [];
+  const threshold = report.triage?.threshold;
+  for (const skip of report.triageSkips) {
+    lines.push(`skipped ${skip.source}/${skip.group} at triage score ${skip.score.toFixed(3)}, below ${threshold}`);
+  }
+  for (const failure of report.triageFailures) {
+    lines.push(
+      `could not triage ${failure.source}/${failure.group}, judged it instead: ${failure.kind}: ${failure.message}`,
+    );
+  }
   for (const write of report.writes) {
     const kind = write.kind === undefined ? write.recordType : `${write.recordType}/${write.kind}`;
     const evidence = write.evidence ? ` (evidence of ${write.items.join(', ')})` : '';
@@ -97,7 +106,7 @@ function renderOutcomes(report: IngestReport): string[] {
 
 /**
  * Renders the lines that state what the run changed: the state file, a replaced lock, an exhausted budget, the
- * records that the context's bound left out, and a dry run.
+ * records that the context's bound left out, a dry run, and the groups that the triage skipped.
  */
 function renderSummary(report: IngestReport): string[] {
   const lines: string[] = [];
@@ -108,6 +117,10 @@ function renderSummary(report: IngestReport): string[] {
   if (report.budgetExhausted) lines.push('spent the budget; the next run judges the groups that this one did not');
   if (report.contextOmitted > 0) lines.push(`the context bound left out ${report.contextOmitted} records`);
   if (report.dryRun) lines.push('dry run: wrote no records to the store');
+  if (report.triage !== undefined) {
+    const skips = report.triageSkips.length;
+    lines.push(`the triage with ${report.triage.model} skipped ${skips} ${skips === 1 ? 'group' : 'groups'}`);
+  }
   const calls = `${report.judgeCalls} judge ${report.judgeCalls === 1 ? 'call' : 'calls'}`;
   lines.push(`${calls}; ${report.stateWritten ? 'wrote ingest/state.json' : 'left ingest/state.json unchanged'}`);
   return lines;

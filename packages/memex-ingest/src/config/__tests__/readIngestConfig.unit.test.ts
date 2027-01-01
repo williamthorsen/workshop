@@ -19,6 +19,7 @@ describe(parseIngestConfig, () => {
       evidence: undefined,
       context: { maxRecords: 50, senderContact: 'email', linked: [] },
       judge: { model: 'claude-opus-5-5' },
+      triage: undefined,
     });
 
     const config = parseIngestConfig(
@@ -116,6 +117,30 @@ describe(parseIngestConfig, () => {
     });
   });
 
+  it('reads the triage', () => {
+    const config = parseIngestConfig(
+      [
+        'start: 2026-12-01T00:00:00Z',
+        'budget: 5',
+        'evidence: { kind: email }',
+        'kinds: [{ record-type: task, actions: [create] }]',
+        'triage:',
+        '  endpoint: http://127.0.0.1:8765/v1/systemone',
+        '  model: openjev',
+        '  threshold: 0.05',
+        '  max-chars: 5000',
+      ].join('\n'),
+      FILE,
+    );
+
+    expect(config.triage).toStrictEqual({
+      endpoint: 'http://127.0.0.1:8765/v1/systemone',
+      model: 'openjev',
+      threshold: 0.05,
+      maxChars: 5000,
+    });
+  });
+
   it.each([
     [
       'kinds without an evidence kind',
@@ -184,6 +209,36 @@ describe(parseIngestConfig, () => {
       'a source account that is not an address',
       'start: 2026-12-01T00:00:00Z\nbudget: 5\nsources:\n  mail:\n    type: gmail\n    account: me at example\n',
       '/sources/mail/account',
+    ],
+    [
+      'a triage without kinds',
+      "start: 2026-12-01T00:00:00Z\nbudget: 5\ntriage: { endpoint: 'http://127.0.0.1:8765/v1/systemone', model: openjev, threshold: 0.05, max-chars: 5000 }\n",
+      '/: must have property kinds when property triage is present',
+    ],
+    [
+      'a triage without a threshold',
+      "start: 2026-12-01T00:00:00Z\nbudget: 5\nevidence: { kind: email }\nkinds: [{ record-type: task, actions: [create] }]\ntriage: { endpoint: 'http://127.0.0.1:8765/v1/systemone', model: openjev, max-chars: 5000 }\n",
+      "/triage: must have required property 'threshold'",
+    ],
+    [
+      'a triage threshold above 1',
+      "start: 2026-12-01T00:00:00Z\nbudget: 5\nevidence: { kind: email }\nkinds: [{ record-type: task, actions: [create] }]\ntriage: { endpoint: 'http://127.0.0.1:8765/v1/systemone', model: openjev, threshold: 1.5, max-chars: 5000 }\n",
+      '/triage/threshold: must be <= 1',
+    ],
+    [
+      'a triage endpoint that is not an HTTP URL',
+      'start: 2026-12-01T00:00:00Z\nbudget: 5\nevidence: { kind: email }\nkinds: [{ record-type: task, actions: [create] }]\ntriage: { endpoint: 127.0.0.1:8765, model: openjev, threshold: 0.05, max-chars: 5000 }\n',
+      '/triage/endpoint',
+    ],
+    [
+      'a triage text bound of zero',
+      "start: 2026-12-01T00:00:00Z\nbudget: 5\nevidence: { kind: email }\nkinds: [{ record-type: task, actions: [create] }]\ntriage: { endpoint: 'http://127.0.0.1:8765/v1/systemone', model: openjev, threshold: 0.05, max-chars: 0 }\n",
+      '/triage/max-chars',
+    ],
+    [
+      'an unknown key under triage',
+      "start: 2026-12-01T00:00:00Z\nbudget: 5\nevidence: { kind: email }\nkinds: [{ record-type: task, actions: [create] }]\ntriage: { endpoint: 'http://127.0.0.1:8765/v1/systemone', model: openjev, threshold: 0.05, max-chars: 5000, question: x }\n",
+      '/triage: must NOT have additional properties (question)',
     ],
   ])('rejects %s, naming the path', (_label, text, violation) => {
     expect(() => parseIngestConfig(text, FILE)).toThrow(IngestConfigError);
