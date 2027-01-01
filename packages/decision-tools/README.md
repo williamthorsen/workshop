@@ -40,3 +40,13 @@ thor-decide stop
 A watchdog stops the server when its memory exceeds the configured ceiling, after which the client reports `unreachable`. `~/.config/decision-tools/config.yaml` sets the model, the port, and the memory limits; the [design](docs/design.md#config) lists its keys and the [memory bounds](docs/design.md#memory-bounds).
 
 The default model, OpenJev, has weights under CC BY-NC 4.0. The package does not ship them; the runner downloads them from Hugging Face.
+
+## Calibrating a threshold
+
+A threshold holds for one question on one set of inputs, so a consumer derives its own from examples labelled by whether it must act on each:
+
+```bash
+thor-decide calibrate --question triage.yaml --examples groups.jsonl --misses 2
+```
+
+The report states, for each number of tolerated misses, the threshold, the share of examples that it skips, and the 95% upper bound on the miss rate that the count of positive examples supports; `--json` adds each example's score. The design doc states the [report](docs/design.md#calibration), the [examples format](docs/design.md#examples), and the [question format](docs/design.md#question).

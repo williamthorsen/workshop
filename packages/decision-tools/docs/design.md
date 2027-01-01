@@ -1,6 +1,6 @@
 # decision-tools: design
 
-Status: The client and the runner's `start`, `stop`, and `status` are implemented. `calibrate` is not, and #1232 adds it. The open questions at the end are the ones on which a decision is still needed.
+Status: The client, the runner's `start`, `stop`, and `status`, and `calibrate` are implemented. The open questions at the end are the ones on which a decision is still needed.
 
 ## Purpose
 
@@ -101,14 +101,13 @@ In #1192, this entry separated the groups that the Claude judge acted on from th
 
 ### Calibration
 
-`calibrate` asks one `yes-no` question about each labelled example through the client. It then reports:
+`calibrate` asks one `yes-no` question about each labelled example through the client, one example at a time, and stops with exit 1 at the first example that the client does not answer, because a threshold computed from a subset of the examples is not the threshold for the set. It asks the running server, whose endpoint and model `thor-decide status` reports, or the server that `--endpoint` names, whose model it reports as unknown. It then reports:
 
-- the counts of positive and negative examples;
-- for each number of tolerated misses from 0 to `--misses`, the highest threshold at which no more than that many positive examples score below it, and the share of examples that would be skipped at that threshold;
-- how well the scores separate the classes, as ROC AUC;
-- the upper bound on the miss rate that the count of positive examples supports, at 95% confidence. At zero misses, that bound is `1 - 0.05^(1/n)` for `n` positive examples, which is about 17% at 16 positive examples.
+- the model, the endpoint, and the counts of positive and negative examples;
+- how well the scores separate the classes, as ROC AUC, in which a tie counts half;
+- one row for each number of tolerated misses `k` from 0 to `--misses`, stopping at one below the count of positive examples `n`. A row states the threshold, which is the (k+1)-th lowest positive score: the highest threshold at which no more than `k` positive examples score strictly below it, because a consumer such as memex-ingest skips an item that scores strictly below its threshold. It states the count and share of examples of either class that score below the threshold, and the one-sided 95% Clopper–Pearson upper bound on the miss rate after `k` misses in `n` positive examples. At zero misses, that bound is `1 - 0.05^(1/n)`, which is about 17% at 16 positive examples.
 
-The bound is in the report because a threshold resting on few positive examples can miss far more often than the examples show.
+The bound is in the report because a threshold resting on few positive examples can miss far more often than the examples show. Under `--json`, the report also contains each example's `id`, `label`, and `probability`, so that a threshold can be audited or recomputed without asking the model again.
 
 ## Formats
 
@@ -128,7 +127,11 @@ Every other key is rejected. The config does not contain a threshold or an endpo
 
 ### Examples
 
-`calibrate` reads JSON Lines, one example per line: `{ "id": string, "state": string, "label": boolean }`. `label` is `true` for an example on which the consumer must act, such as a group that the Claude judge acted on.
+`calibrate` reads JSON Lines, one example per line: `{ "id": string, "state": string, "label": boolean }`. `label` is `true` for an example on which the consumer must act, such as a group that the Claude judge acted on. Blank lines are ignored, ids are unique, and the file contains at least one example of each label.
+
+### Question
+
+`calibrate` reads its question from YAML or JSON with two keys, `type: yes-no` and `instructions`, the `yes-no` question of [Request and response](#request-and-response). A consumer asks the same question that it asks in production, because a threshold holds for one question.
 
 ## CLI
 
@@ -137,7 +140,7 @@ The binary is `thor-decide`.
 - `start [--config <path>]`: Downloads the entry, starts its server in the background, and returns once it answers, or exits 1 when it does not answer within the readiness timeout. It exits 0 without starting a second server when one is already running. `--config` reads another config file, which must exist.
 - `stop`: Stops the running server with SIGTERM, and with SIGKILL after a grace period. It exits 0 when no server is running.
 - `status [--json]`: Reports whether the server is running, with its model, its endpoint, and its physical footprint, or why it last stopped. It exits 0 either way.
-- `calibrate --question <path> --examples <path> [--misses <n>] [--json]`: Reports the threshold for a `yes-no` question, as [Calibration](#calibration) states. It needs a running server, and exits 1 when the client reports `unreachable`. A question file that is not a `yes-no` question, or an examples file that does not match [Examples](#examples), makes it exit 2.
+- `calibrate --question <path> --examples <path> [--misses <n>] [--endpoint <url>] [--json]`: Reports the threshold for a `yes-no` question, as [Calibration](#calibration) states. It exits 1 when the server is not running and `--endpoint` is absent, or when the client does not answer an example. A question file that does not match [Question](#question), an examples file that does not match [Examples](#examples), or a `--misses` that is not a non-negative integer makes it exit 2.
 
 ## Decisions
 
