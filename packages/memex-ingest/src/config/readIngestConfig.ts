@@ -38,6 +38,8 @@ export interface IngestConfig {
   readonly evidence: { readonly recordType: string; readonly kind: string } | undefined;
   readonly context: ContextConfig;
   readonly judge: JudgeConfig;
+  /** The decision model that skips groups before the judge; absent when the config does not declare one. */
+  readonly triage: TriageConfig | undefined;
 }
 
 /** A `sources` entry: a start override for a feed source, or a Gmail source. */
@@ -77,6 +79,18 @@ export interface ContextConfig {
 /** How the run's judge calls its model. */
 export interface JudgeConfig {
   readonly model: string;
+}
+
+/** How the run's triage asks a decision model whether a group should reach the judge. */
+export interface TriageConfig {
+  /** The full URL of the decision-model server's `/v1/systemone` route. */
+  readonly endpoint: string;
+  /** The catalogue entry against which `threshold` was calibrated, which the report names beside each skip. */
+  readonly model: string;
+  /** The probability of yes below which a group is skipped. */
+  readonly threshold: number;
+  /** The most characters of the group's item text that the state contains, the newest items kept. */
+  readonly maxChars: number;
 }
 
 /** Records of a type, and optionally a kind, whose listed fields equal the given values. */
@@ -162,6 +176,15 @@ function toConfig(raw: RawIngestConfig): IngestConfig {
       })),
     },
     judge: { model: raw.judge?.model ?? DEFAULT_JUDGE_MODEL },
+    triage:
+      raw.triage === undefined
+        ? undefined
+        : {
+            endpoint: raw.triage.endpoint,
+            model: raw.triage.model,
+            threshold: raw.triage.threshold,
+            maxChars: raw.triage['max-chars'],
+          },
   };
 }
 

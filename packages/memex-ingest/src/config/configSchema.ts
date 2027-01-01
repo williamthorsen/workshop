@@ -10,6 +10,12 @@ export interface RawIngestConfig {
   readonly kinds?: readonly RawWritableKind[];
   readonly evidence?: { readonly 'record-type'?: string; readonly kind: string };
   readonly judge?: { readonly model?: string };
+  readonly triage?: {
+    readonly endpoint: string;
+    readonly model: string;
+    readonly threshold: number;
+    readonly 'max-chars': number;
+  };
   readonly context?: {
     readonly 'max-records'?: number;
     readonly 'sender-contact'?: string;
@@ -44,13 +50,14 @@ const NAME = { type: 'string', minLength: 1 } as const;
 /**
  * The JSON Schema of `ingest/config.yaml`. Every level rejects keys that it does not declare. A run proposes entities
  * rather than creating them, so an `entity` kind cannot allow `create`. A `sources` entry without `type` overrides the
- * start of a feed source, and `type` and `account` each require the other.
+ * start of a feed source, and `type` and `account` each require the other. `triage` asks about the writable kinds, so
+ * it requires `kinds`.
  */
 export const CONFIG_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['start', 'budget'],
-  dependentRequired: { kinds: ['evidence'] },
+  dependentRequired: { kinds: ['evidence'], triage: ['kinds'] },
   properties: {
     start: { type: 'string', format: 'date-time' },
     sources: {
@@ -100,6 +107,17 @@ export const CONFIG_SCHEMA = {
       type: 'object',
       additionalProperties: false,
       properties: { model: NAME },
+    },
+    triage: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['endpoint', 'model', 'threshold', 'max-chars'],
+      properties: {
+        endpoint: { type: 'string', pattern: '^https?://\\S+$' },
+        model: NAME,
+        threshold: { type: 'number', minimum: 0, maximum: 1 },
+        'max-chars': { type: 'integer', minimum: 1 },
+      },
     },
     context: {
       type: 'object',
