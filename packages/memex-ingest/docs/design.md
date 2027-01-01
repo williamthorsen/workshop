@@ -90,6 +90,7 @@ A group's context holds, in priority order: the evidence records whose external 
 
 - **Examples:** With `examples`, `runIngest` does not triage, so the judge sees every group within `budget`, and it passes each judged group's example to `examples.record` before it applies the group's actions. The example's id is `<source>/<group>/<newest item id>`, its state is the one that the triage builds with `examples.maxChars`, and its label is true when the judge returned a `create`, `update`, or `propose`, the label with which the #1192 spike measured its threshold. A group whose judgment is not a valid list of actions, or that the budget leaves unjudged, has no example. The CLI takes `maxChars` from `triage.max-chars`, so `--examples` requires `triage`. It merges the examples into the file by id, replacing an id that it records again, and writes the file before it reads any source and again after each example, so that a run that ends on an error keeps the examples of the judge calls that it made; a dry run writes the file too.
 - **Recorded verdicts:** `createReplayJudge` is a `Judge` that returns each group's recorded actions, found under `<source>/<group>` or else under the group id alone, and rejects a group without one, which ends the run. `run --verdicts <path>` reads them as JSON Lines, one `{ "group", "source"?, "actions" }` per group, ignoring other keys, with the judge's `create`, `update`, and `propose` actions, so that groups already judged, such as the #1192 spike's, become examples without a model call. It requires `--examples` and `--dry-run`, because a replay of old verdicts into the store would write records from stale judgments. The config's `budget` caps spend, which a replay does not incur, so the CLI passes `runIngest` an unbounded `budget`, and a replay covers every new group of the feed.
+- **Recommended threshold:** 0.024 for `openjev-mlx-4bit`: half of the lowest score of a group on which the judge acted, which leaves a margin below that score. It rests on 512 groups of one mailbox, with automated mail excluded, of which the judge acted on 40. It misses none of the 40 and skips 76% of the groups, and the 95% upper bound on its miss rate is 7.2%. The [calibration report](https://github.com/williamthorsen/workshop/issues/1233#issuecomment-8292262923) states the sample and the threshold at each number of tolerated misses. The threshold holds for that mailbox and its writable kinds, so another store calibrates its own.
 
 The budget check runs before the triage: Once the judge has made `budget` calls, later groups are neither triaged nor judged. A dry run triages too, because the triage calls only the local server.
 
@@ -99,8 +100,8 @@ The prefilter runs before the triage, so an `exclude-labels` entry removes autom
 exclude-labels: [CATEGORY_PROMOTIONS, CATEGORY_SOCIAL, CATEGORY_FORUMS]
 triage:
   endpoint: http://127.0.0.1:8765/v1/systemone
-  model: openjev
-  threshold: 0.05
+  model: openjev-mlx-4bit
+  threshold: 0.024
   max-chars: 5000
 ```
 
