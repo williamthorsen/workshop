@@ -30,10 +30,10 @@ export function readExamples(text: string): { ok: true; examples: LabelledExampl
     examples.push(parsed.example);
   }
 
-  if (!examples.some((example) => example.label)) {
+  if (examples.every((example) => !example.label)) {
     return { ok: false, message: 'does not contain an example whose label is true; calibration needs at least one' };
   }
-  if (!examples.some((example) => !example.label)) {
+  if (examples.every((example) => example.label)) {
     return { ok: false, message: 'does not contain an example whose label is false; calibration needs at least one' };
   }
   return { ok: true, examples };
