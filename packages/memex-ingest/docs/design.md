@@ -80,7 +80,7 @@ A group's context holds, in priority order: the evidence records whose external 
 
 - **State:** The line `Writable kinds of the store:`, a line per writable kind with its guidance, then the context's records and the group's items as JSON, delimited as `<context>` and `<items>`. `triage.max-chars` bounds the items' text, summed over the items: The newest items are kept whole, the oldest kept item may be cut at its end, and older items are dropped.
 - **Failure:** When the client reports the server unreachable, a refusal, such as a state longer than the server accepts, or a malformed answer, the run reports the failure and judges the group. A failure does not change the exit code.
-- **Calibration:** The threshold holds for one model, one question, and one layout of the state, so the question and the layout are fixed in code, and a change to either invalidates a configured threshold. decision-tools' [calibration](../../decision-tools/docs/design.md#calibration) derives a threshold from labelled examples.
+- **Calibration:** The threshold holds for one model, one question, and one layout of the state, so the question and the layout are fixed in code, and a change to either invalidates a configured threshold. decision-tools' [calibration](../../decision-tools/docs/design.md#calibration), which is not implemented yet, will derive a threshold from labelled examples; until then, the developer supplies the threshold, such as the one that the #1192 spike measured.
 
 The budget check runs before the triage: Once the judge has made `budget` calls, later groups are neither triaged nor judged. A dry run triages too, because the triage calls only the local server.
 
