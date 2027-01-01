@@ -3,11 +3,14 @@ import { isRecord } from '@williamthorsen/toolbelt.objects';
 /**
  * Returns the physical footprint, in bytes, of the processes in a process group, as macOS's `footprint` reports it;
  * GPU buffers in unified memory count there and not in the resident size. A process that exits between listing and
- * sampling, or whose sample fails, is left out; `undefined` means that no process could be sampled.
+ * sampling, or whose sample fails, is left out; `undefined` means that no process could be sampled. When `pgrep`
+ * cannot list processes at all, as under a sandbox that hides other processes, only the group's leader is sampled.
  */
 export async function sampleFootprint(pgid: number, effects: FootprintEffects): Promise<number | undefined> {
   const listed = await effects.runCommand('pgrep', ['-g', String(pgid)]);
   const pids = listed.exitCode === 0 ? listed.stdout.split('\n').filter((line) => /^\d+$/.test(line.trim())) : [];
+  // pgrep exits 1 when nothing matches and higher when it cannot read the process list
+  if (listed.exitCode > 1) pids.push(String(pgid));
 
   let total: number | undefined;
   for (const pid of pids) {

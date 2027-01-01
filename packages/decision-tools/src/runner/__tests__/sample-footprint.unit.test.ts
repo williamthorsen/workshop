@@ -15,6 +15,12 @@ describe(sampleFootprint, () => {
     await expect(sampleFootprint(100, effects)).resolves.toBe(1000);
   });
 
+  it('samples the leader alone when pgrep cannot list processes', async () => {
+    const effects = buildEffects({ pgrep: '', pgrepExit: 3, footprints: { 100: 5000, 101: 7000 } });
+
+    await expect(sampleFootprint(100, effects)).resolves.toBe(5000);
+  });
+
   it('returns undefined when the group has no processes', async () => {
     const effects = buildEffects({ pgrep: '', pgrepExit: 1, footprints: {} });
 
