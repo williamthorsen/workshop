@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { SourceState, Watermark } from '../../model/types.ts';
 import {
@@ -111,7 +111,7 @@ describe(createGmailSource, () => {
     for (const id of ['m1', 'm2', 'm3']) gmail.addMessage({ id, time: '2026-12-02T10:00:00Z' });
     gmail.fail('messages.get', 503, { afterCalls: 1 });
 
-    const read = await createSource(gmail).read(buildEntry(cursor), START);
+    const read = await readWithFakeTimers(() => createSource(gmail).read(buildEntry(cursor), START));
 
     expect(read).toMatchObject({ status: 'incomplete', error: expect.stringContaining('503') });
     expect(read).not.toHaveProperty('cursor');
@@ -123,7 +123,7 @@ describe(createGmailSource, () => {
     for (const id of ['m1', 'm2']) gmail.addMessage({ id, time: '2026-12-02T10:00:00Z' });
     gmail.fail('messages.list', 429, { afterCalls: 1 });
 
-    const read = await createSource(gmail).read(undefined, START);
+    const read = await readWithFakeTimers(() => createSource(gmail).read(undefined, START));
 
     expect(read).toMatchObject({ status: 'incomplete', items: [], error: expect.stringContaining('429') });
   });
@@ -211,6 +211,18 @@ function createSource(gmail: FakeGmail) {
     getAccessToken: () => Promise.resolve(FAKE_ACCESS_TOKEN),
     fetch: gmail.fetch,
   });
+}
+
+/** Runs a read under fake timers, running every timer until the read settles, so that its retries do not wait. */
+async function readWithFakeTimers<T>(read: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers();
+  try {
+    const pending = read();
+    await vi.runAllTimersAsync();
+    return await pending;
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 // endregion | Helpers
