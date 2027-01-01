@@ -29,9 +29,13 @@
       "types": "./dist/esm/index.d.ts"
     }
   },
+  "bin": {
+    "thor-decide": "bin/thor-decide.js"
+  },
   "files": [
     ".meta/changelog.json",
     "CHANGELOG.md",
+    "bin",
     "dist",
     "worker"
   ],
@@ -39,12 +43,14 @@
     "prepare": "nmr-compile"
   },
   "dependencies": {
+    "@williamthorsen/toolbelt.cli": "catalog:",
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.objects": "catalog:",
     "@williamthorsen/toolbelt.packaging": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@williamthorsen/toolbelt.testing": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
