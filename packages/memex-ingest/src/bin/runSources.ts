@@ -13,9 +13,10 @@ import { createGmailSource } from '../gmail/createGmailSource.ts';
 import { createGmailTokenProvider } from '../gmail/createGmailTokenProvider.ts';
 import { StateLockHeldError } from '../lock/acquireStateLock.ts';
 import type { Source } from '../model/types.ts';
-import { type IngestReport, runIngest } from '../run/runIngest.ts';
+import { type IngestReport, runIngest, type TriageOptions } from '../run/runIngest.ts';
 import { IngestStateError } from '../state/readIngestState.ts';
 import { compareCodePoints } from '../text/compareCodePoints.ts';
+import { createDecisionTriage } from '../triage/createDecisionTriage.ts';
 import { findIngestStore } from './findIngestStore.ts';
 import type { RunEffects } from './run.ts';
 
@@ -42,7 +43,8 @@ export interface RunSourcesFailure {
 /**
  * Runs the ingestion loop of the store that contains the working directory over the Gmail sources that its config
  * declares and the sources that a feed names, or over the one of them that `source` names, with the judge that
- * `createJudge` makes for the config's model. Only a source that runs reaches the keychain or Google. Throws a
+ * `createJudge` makes for the config's model, and with a triage through the client that `createDecisionClient` makes
+ * when the config declares `triage`. Only a source that runs reaches the keychain or Google. Throws a
  * `UsageError` for an invocation that cannot run: outside a store, without a feed in a store that does not configure a
  * Gmail source, for a feed path that does not exist, for a feed that names a configured Gmail source, or for a source
  * that neither set contains. The config is read before the feed, so an invalid config never takes the state's lock,
@@ -92,7 +94,15 @@ export async function runSources(options: RunSourcesOptions): Promise<RunSources
   if (source !== undefined && sources.length === 0) throw new UsageError(describeUnknownSource(source, available));
 
   try {
-    const report = await runIngest({ storeDir, sources, judge, dryRun, effects });
+    const triage = createConfiguredTriage(config, effects);
+    const report = await runIngest({
+      storeDir,
+      sources,
+      judge,
+      dryRun,
+      effects,
+      ...(triage !== undefined && { triage }),
+    });
     return { kind: 'report', report };
   } catch (error) {
     if (isAnticipated(error)) return { kind: 'failed', message: error.message };
@@ -117,6 +127,17 @@ function createConfiguredGmailSources(config: IngestConfig, effects: RunEffects)
     });
     return [createGmailSource({ id, getAccessToken, fetch: effects.fetch })];
   });
+}
+
+/** Creates the triage that the config declares, with the client of its endpoint, or `undefined` without one. */
+function createConfiguredTriage(config: IngestConfig, effects: RunEffects): TriageOptions | undefined {
+  if (config.triage === undefined) return undefined;
+  const { endpoint, maxChars, model, threshold } = config.triage;
+  return {
+    triage: createDecisionTriage({ client: effects.createDecisionClient(endpoint), maxChars }),
+    model,
+    threshold,
+  };
 }
 
 /** Describes a `--source` that neither the config's Gmail sources nor the feed contains, listing those that they do. */

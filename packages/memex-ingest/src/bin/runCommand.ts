@@ -7,32 +7,37 @@ import { writeOutput } from './writeOutput.ts';
 
 const { defineCommand } = createCli<RunEffects>();
 
-const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory: read each Gmail source
-that ingest/config.yaml declares and each source that a feed names, keep the items that its watermark does not cover,
-drop the items of excluded senders and labels and those that already have an evidence record, pass each group of new
-items and its context to the judge within the budget that ingest/config.yaml sets, write the judge's records through
-memex, and write ingest/state.json. A Gmail source is a sources entry with the keys type: gmail, account, and an
-optional start; it reads the mailbox with the credential that auth gmail stored for the account, and the package's
-docs/design.md states the config. --feed is optional when the config declares a Gmail source. Each group that writes
-records is committed with the state as advanced through it, and nothing else, so the store must be in a git work tree; a
-state that advances after the last group is committed alone. The after-commit command that ingest/config.yaml sets runs
-in the store after each commit. An update to a record file with uncommitted changes is rejected, and a group whose files
-fail memex's validation is restored and judged again by the next run. The judge is Claude, with the model that
-ingest/config.yaml sets under judge.model, and its credential is ANTHROPIC_API_KEY or an ant auth login profile; a group
-whose judgment is not a valid list of actions is reported and judged again by the next run. --source runs one source,
-Gmail or the feed's, reads no other source, and leaves the state of the others unchanged. --dry-run writes the records
-into a temporary copy of the store and reports them, leaving the store and its state unchanged and committing nothing;
-it still reads the sources and calls the judge. The feed is JSON Lines, from a file or from stdin with --feed -; the
-package's docs/design.md states its format.
+const RUN_DESCRIPTION = `Run the ingestion loop of the store that contains the working directory: read each Gmail source that ingest/config.yaml
+declares and each source that a feed names, keep the items that its watermark does not cover, drop the items of excluded
+senders and labels and those that already have an evidence record, pass each group of new items and its context to the
+judge within the budget that ingest/config.yaml sets, write the judge's records through memex, and write
+ingest/state.json. A Gmail source is a sources entry with the keys type: gmail, account, and an optional start; it reads
+the mailbox with the credential that auth gmail stored for the account, and the package's docs/design.md states the
+config. --feed is optional when the config declares a Gmail source. Each group that writes records is committed with the
+state as advanced through it, and nothing else, so the store must be in a git work tree; a state that advances after the
+last group is committed alone. The after-commit command that ingest/config.yaml sets runs in the store after each
+commit. An update to a record file with uncommitted changes is rejected, and a group whose files fail memex's validation
+is restored and judged again by the next run. The judge is Claude, with the model that ingest/config.yaml sets under
+judge.model, and its credential is ANTHROPIC_API_KEY or an ant auth login profile; a group whose judgment is not a valid
+list of actions is reported and judged again by the next run. With triage in ingest/config.yaml (endpoint, model,
+threshold, max-chars), a local decision-model server, such as the one that thor-decide start runs, first scores how
+likely each group is to lead to a record: a group scored below the threshold is skipped, settled without a judge call
+and without counting against the budget, and a group that the server cannot score goes to the judge. --source runs one
+source, Gmail or the feed's, reads no other source, and leaves the state of the others unchanged. --dry-run writes the
+records into a temporary copy of the store and reports them, leaving the store and its state unchanged and committing
+nothing; it still reads the sources and calls the judge. The feed is JSON Lines, from a file or from stdin with --feed
+-; the package's docs/design.md states its format.
 
 Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran out or
 a group could not be judged, or unreadable), the items read, the new ones, those excluded, those already recorded, those
 judged, the records written, the proposals, the rejected actions, and its error, separated by tabs. Stderr names each
 record written, each proposal, each rejected action with memex's findings, each restored group with its findings, each
-judgment failure, and each commit, then states the judge calls and whether the state was written. --json prints the
-report alone: {"sources": [...], "judgeCalls", "budgetExhausted", "stateWritten", "writes": [...], "proposals": [...],
-"rejections": [...], "commits": [...], "restorations": [...], "judgeFailures": [...], "contextOmitted", "dryRun"}, and
-"lockReclaimed" when the run replaced a stale lock.
+judgment failure, and each commit, then states the groups that the triage skipped, the judge calls, and whether the
+state was written; stderr also names each group that the triage skipped, with its score, and each that it could not
+score. --json prints the report alone: {"sources": [...], "judgeCalls", "budgetExhausted", "stateWritten", "writes":
+[...], "proposals": [...], "rejections": [...], "commits": [...], "restorations": [...], "judgeFailures": [...],
+"triageSkips": [...], "triageFailures": [...], "contextOmitted", "dryRun"}, "triage" with the model and threshold when
+the config declares a triage, and "lockReclaimed" when the run replaced a stale lock.
 
 A source that cannot be read keeps its state, the other sources still run, and the run exits 1. A Gmail source whose
 credential is missing or unusable, or whose refresh token Google refuses, cannot be read, and its error names

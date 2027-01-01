@@ -11,6 +11,10 @@ import type { RunEffects } from '../run.ts';
 export function createRunEffects(cwd: string, overrides: Partial<RunEffects> = {}): RunEffects {
   return {
     committer: createFakeCommitter(),
+    createDecisionClient: (endpoint) => ({
+      ask: () =>
+        Promise.resolve({ ok: false, kind: 'unreachable', message: `the test effects do not reach ${endpoint}` }),
+    }),
     createJudge: () => ({ judge: () => Promise.resolve([]) }),
     createStore: createMemorySecretStore,
     cwd: () => cwd,

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import type { Judge } from '../../model/types.ts';
-import { createIngestStore } from '../../test-utils/createIngestStore.ts';
+import { createIngestStore, WRITING_CONFIG } from '../../test-utils/createIngestStore.ts';
 import { buildFeedItem, renderFeed } from '../../test-utils/feed-lines.ts';
 import type { RunEffects } from '../run.ts';
 import { createRunEffects } from '../test-utils/createRunEffects.ts';
@@ -62,6 +62,42 @@ describe('memex-ingest run', () => {
       contextOmitted: 0,
       dryRun: false,
     });
+  });
+
+  it('with a triage in the config, asks its endpoint and skips a group scored below the threshold', async () => {
+    const triage =
+      "triage: { endpoint: 'http://127.0.0.1:8765/v1/systemone', model: openjev, threshold: 0.05, max-chars: 5000 }";
+    using tree = createIngestStore({ config: `${WRITING_CONFIG}${triage}\n` });
+    const endpoints: string[] = [];
+    const judge = createRecordingJudge();
+
+    const result = await runFeed(tree, ['--feed', '-'], {
+      judge,
+      readStdin: () => Promise.resolve(renderFeed([buildFeedItem({ id: 'm1', group: 't1' })])),
+      createDecisionClient: (endpoint) => {
+        endpoints.push(endpoint);
+        return { ask: () => Promise.resolve({ ok: true, answers: { triage: { type: 'yes-no', probability: 0.01 } } }) };
+      },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(endpoints).toStrictEqual(['http://127.0.0.1:8765/v1/systemone']);
+    expect(judge.groups).toStrictEqual([]);
+    expect(result.stderr).toContain('memex-ingest run: skipped mail/t1 at triage score 0.010, below 0.05\n');
+    expect(result.stderr).toContain('memex-ingest run: the triage with openjev skipped 1 group\n');
+  });
+
+  it('without a triage in the config, never creates a decision client', async () => {
+    using tree = createStore();
+
+    const result = await runFeed(tree, ['--feed', '-'], {
+      readStdin: () => Promise.resolve(FEED),
+      createDecisionClient: () => {
+        throw new Error('a decision client was created');
+      },
+    });
+
+    expect(result.exitCode).toBe(0);
   });
 
   it('under --source, judges only that source and leaves the other entries as they were', async () => {

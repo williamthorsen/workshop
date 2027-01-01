@@ -6,6 +6,7 @@ import os from 'node:os';
 import process from 'node:process';
 
 import { ignoreBrokenPipes, installCrashHandler, readStreamText } from '@williamthorsen/toolbelt.cli/candidate';
+import { createDecisionClient } from '@williamthorsen/decision-tools';
 import { resolveSelfVersion } from '@williamthorsen/toolbelt.packaging';
 import { createKeychainStore } from '@williamthorsen/toolbelt.secrets/candidate';
 
@@ -22,6 +23,7 @@ ignoreBrokenPipes();
 process.exitCode = await run(
   process.argv.slice(2),
   {
+    createDecisionClient: (endpoint) => createDecisionClient({ endpoint }),
     createJudge: (model) => createClaudeJudge({ model }),
     createStore: () => createKeychainStore(),
     cwd: () => process.cwd(),
