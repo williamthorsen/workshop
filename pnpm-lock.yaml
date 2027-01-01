@@ -494,6 +494,13 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
   packages/decision-tools:
+    dependencies:
+      '@williamthorsen/toolbelt.errors':
+        specifier: 'catalog:'
+        version: 0.12.1
+      '@williamthorsen/toolbelt.objects':
+        specifier: 'catalog:'
+        version: 5.0.1
     devDependencies:
       vite:
         specifier: 'catalog:'

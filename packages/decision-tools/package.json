@@ -37,6 +37,10 @@
   "scripts": {
     "prepare": "nmr-compile"
   },
+  "dependencies": {
+    "@williamthorsen/toolbelt.errors": "catalog:",
+    "@williamthorsen/toolbelt.objects": "catalog:"
+  },
   "devDependencies": {
     "vite": "catalog:",
     "vitest": "catalog:"
