@@ -3,7 +3,7 @@ import { serializeReadout } from '@williamthorsen/readout';
 import type { IngestReport, SourceReport } from '../run/runIngest.ts';
 import { STATE_PATH } from '../state/readIngestState.ts';
 import { EXIT_FAILED, EXIT_OK } from './exitCodes.ts';
-import type { RunSourcesResult } from './runSources.ts';
+import type { RunSourcesExamples, RunSourcesResult } from './runSources.ts';
 import type { RenderedOutput } from './writeOutput.ts';
 
 /**
@@ -16,16 +16,17 @@ export function renderRun(result: RunSourcesResult, options: { readonly json: bo
   if (result.kind === 'failed') {
     return { exitCode: EXIT_FAILED, stderr: `memex-ingest run: ${result.message}\n`, stdout: '' };
   }
-  const { report } = result;
+  const { examples, report } = result;
   const unreadable = report.sources.filter((source) => source.status === 'unreadable').map((source) => source.id);
   const failure = unreadable.length === 0 ? '' : `memex-ingest run: could not read ${unreadable.join(', ')}\n`;
   const exitCode = unreadable.length === 0 ? EXIT_OK : EXIT_FAILED;
   if (options.json) {
-    return { exitCode, stderr: failure, stdout: `${serializeReadout({ data: report, sensitive: [] })}\n` };
+    const data = examples === undefined ? report : { ...report, examples };
+    return { exitCode, stderr: failure, stdout: `${serializeReadout({ data, sensitive: [] })}\n` };
   }
   return {
     exitCode,
-    stderr: prefixLines([...renderOutcomes(report), ...renderSummary(report)]) + failure,
+    stderr: prefixLines([...renderOutcomes(report), ...renderSummary(report, examples)]) + failure,
     stdout: report.sources.map((source) => renderLine(source, report)).join(''),
   };
 }
@@ -106,9 +107,9 @@ function renderOutcomes(report: IngestReport): string[] {
 
 /**
  * Renders the lines that state what the run changed: the state file, a replaced lock, an exhausted budget, the
- * records that the context's bound left out, a dry run, and the groups that the triage skipped.
+ * records that the context's bound left out, a dry run, the groups that the triage skipped, and the examples written.
  */
-function renderSummary(report: IngestReport): string[] {
+function renderSummary(report: IngestReport, examples: RunSourcesExamples | undefined): string[] {
   const lines: string[] = [];
   if (report.lockReclaimed !== undefined) {
     const { host, pid, startedAt } = report.lockReclaimed;
@@ -120,6 +121,9 @@ function renderSummary(report: IngestReport): string[] {
   if (report.triage !== undefined) {
     const skips = report.triageSkips.length;
     lines.push(`the triage with ${report.triage.model} skipped ${skips} ${skips === 1 ? 'group' : 'groups'}`);
+  }
+  if (examples !== undefined) {
+    lines.push(`wrote ${examples.written} ${examples.written === 1 ? 'example' : 'examples'} to ${examples.path}`);
   }
   const calls = `${report.judgeCalls} judge ${report.judgeCalls === 1 ? 'call' : 'calls'}`;
   lines.push(`${calls}; ${report.stateWritten ? 'wrote ingest/state.json' : 'left ingest/state.json unchanged'}`);

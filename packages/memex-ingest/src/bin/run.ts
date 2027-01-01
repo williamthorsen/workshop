@@ -8,25 +8,31 @@ import type { IngestEffects } from '../run/runIngest.ts';
 import { authGroup } from './authGroup.ts';
 import { runCommand } from './runCommand.ts';
 import { stateGroup } from './stateGroup.ts';
+import { triageGroup } from './triageGroup.ts';
 
 const { defineGroup } = createCli<RunEffects>();
 
 const ROOT = defineGroup({
   summary: 'Turn new items from external sources into records of a memex store.',
   epilog: `Exit codes:
-  0  Every source was read, auth gmail stored a credential, or help or version was printed
+  0  Every source was read, auth gmail stored a credential, triage question printed the question, or help or
+     version was printed
   1  A source could not be read, including a Gmail source without a usable credential, the state's lock is
      held, a feed file cannot be read, the ingest config, the state, or a feed is invalid, the store is not
      in a git work tree, ingest/state.json has uncommitted changes, a commit failed, or the model's API
-     refused a judge call, such as for a missing credential; for auth gmail, the client file is invalid,
-     Google did not grant access to the account, or the keychain could not be reached
+     refused a judge call, such as for a missing credential, the examples file is invalid or cannot be
+     written, or the verdicts file is invalid or lacks a judged group; for auth gmail, the client file is
+     invalid, Google did not grant access to the account, or the keychain could not be reached
   2  Usage error, such as a directory without store.yaml above it, a feed or client path that does not exist,
      run without --feed in a store that does not configure a Gmail source, a feed that names a configured
-     Gmail source, a --source that no source has, or auth gmail without a client file or a stored client`,
+     Gmail source, a --source that no source has, --examples in a store whose config does not declare triage,
+     --verdicts without --examples and --dry-run or with a path that does not exist, or auth gmail without a
+     client file or a stored client`,
   commands: {
     auth: authGroup,
     run: runCommand,
     state: stateGroup,
+    triage: triageGroup,
   },
 });
 
@@ -74,6 +80,8 @@ export interface RunEffects extends IngestEffects {
   /** Reads stdin to its end; called only for `memex-ingest run --feed -`. */
   readonly readStdin: () => Promise<string>;
   readonly resolveVersion: () => string;
+  /** Replaces a text file's content whole; called for `memex-ingest run --examples <path>`. */
+  readonly writeFile: (file: string, text: string) => Promise<void>;
 }
 
 /** The writers that receive the command's output. */

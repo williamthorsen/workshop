@@ -1,3 +1,4 @@
+export type { CalibrationExample, ExamplesOptions } from './calibration/types.ts';
 export { type CommandOutcome, type CommandRunner } from './commit/CommandRunner.ts';
 export { type Committer } from './commit/Committer.ts';
 export { AFTER_COMMIT_TIMEOUT_MS, createCommandRunner } from './commit/createCommandRunner.ts';

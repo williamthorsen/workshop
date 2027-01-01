@@ -42,6 +42,18 @@ judge:
 
 The judge needs an Anthropic API credential: Sign in once with `ant auth login`, or, for a scheduled run on a machine without a sign-in, set `ANTHROPIC_API_KEY`. `run --dry-run` reports the records that a run would write without changing the store, and still calls the judge. `memex-ingest <command> --help` describes each command's output and exit codes, and the [design](docs/design.md#cli) states what each command does.
 
+## Calibrating the triage
+
+The [triage](docs/design.md#triage) skips a group that a local decision model scores below `triage.threshold`. `run --examples` labels each group by whether the judge acted on it and writes the examples in the triage's layout, and `triage question` prints the question, the two inputs from which decision-tools' `thor-decide calibrate` derives a threshold:
+
+```bash
+memex-ingest run --examples examples.jsonl --dry-run
+memex-ingest triage question > question.json
+thor-decide calibrate --question question.json --examples examples.jsonl
+```
+
+An examples run does not triage, so it judges every group within the budget. Groups that a judge has already judged become examples without a model call: `run --verdicts verdicts.jsonl --examples examples.jsonl --dry-run` replays the recorded actions of each group in place of the judge, as the [design](docs/design.md#triage) states.
+
 ## Reading Gmail
 
 `memex-ingest auth gmail <account>` grants the package read-only access to a mailbox and stores the credential in the macOS keychain. It needs an OAuth client, which the mailbox's owner creates once in [Google Cloud console](https://console.cloud.google.com/):

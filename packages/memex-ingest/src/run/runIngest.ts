@@ -5,6 +5,8 @@ import path from 'node:path';
 import { openStores, type StoreSet } from '@williamthorsen/memex';
 import { describeError } from '@williamthorsen/toolbelt.errors';
 
+import { buildExample } from '../calibration/buildExample.ts';
+import type { ExamplesOptions } from '../calibration/types.ts';
 import type { CommandRunner } from '../commit/CommandRunner.ts';
 import type { Committer } from '../commit/Committer.ts';
 import { createCommandRunner } from '../commit/createCommandRunner.ts';
@@ -51,6 +53,13 @@ export interface RunIngestOptions {
   readonly judge: Judge;
   /** Scores each group before the judge, and skips a group whose score is below the threshold. */
   readonly triage?: TriageOptions;
+  /**
+   * Records a calibration example for each group that the judge judges, and turns the triage off, so that the examples
+   * include the groups that a triage would skip.
+   */
+  readonly examples?: ExamplesOptions;
+  /** The most judge calls that the run makes, in place of the config's `budget`. */
+  readonly budget?: number;
   /** Writes the records into a temporary copy of the store, and leaves the store and its state unchanged. */
   readonly dryRun?: boolean;
   readonly effects?: Partial<IngestEffects>;
@@ -126,7 +135,8 @@ export interface IngestReport {
  * whose files fail validation, and reports a group whose judge throws a `JudgeOutputError`, leaving it unhandled. A run
  * whose config does not list writable kinds does not open the store and writes no records. Any other error from the
  * judge, a commit that fails, or an `after-commit` command that fails ends the run with its error, leaving the groups
- * before it committed.
+ * before it committed. With `examples`, the run does not triage, and records each judged group's calibration example
+ * before it applies the group's actions.
  */
 export async function runIngest(options: RunIngestOptions): Promise<IngestReport> {
   const effects: IngestEffects = {
@@ -222,6 +232,16 @@ function proposeSenders(
     }));
 }
 
+/** Records the calibration example of a judged group, for a run with `examples`. */
+async function recordExample(
+  examples: ExamplesOptions | undefined,
+  request: JudgeRequest,
+  actions: readonly Action[],
+): Promise<void> {
+  if (examples === undefined) return;
+  await examples.record(buildExample(request.group, request.context, request.kinds, actions, examples.maxChars));
+}
+
 /** Reports a group's proposals, and rejects its other actions, for a run that does not list writable kinds. */
 function reportWithoutWrites(
   group: Group,
@@ -254,6 +274,16 @@ function requireStore(stores: StoreSet) {
   const [store] = stores.stores;
   if (store === undefined) throw new Error('the run opened no store');
   return store;
+}
+
+/** Returns the most judge calls that the run makes: the option's, or else the config's. */
+function resolveBudget(options: RunIngestOptions, config: IngestConfig): number {
+  return options.budget ?? config.budget;
+}
+
+/** Returns the run's triage, which a run with `examples` does not have. */
+function resolveTriage(options: RunIngestOptions): TriageOptions | undefined {
+  return options.examples === undefined ? options.triage : undefined;
 }
 
 /** Runs the loop while the run holds the state's lock, against a temporary copy of the store for a dry run. */
@@ -294,6 +324,8 @@ async function runOver(
   config: IngestConfig,
 ): Promise<Omit<IngestReport, 'lockReclaimed'>> {
   const dryRun = options.dryRun === true;
+  const triage = resolveTriage(options);
+  const budget = resolveBudget(options, config);
   const runner = effects.commandRunner ?? createCommandRunner();
   const state = await readIngestState(options.storeDir);
   let committedState = await readIngestStateText(options.storeDir);
@@ -351,14 +383,14 @@ async function runOver(
   }
 
   for (const group of groups) {
-    if (judgedGroups.size >= config.budget) {
+    if (judgedGroups.size >= budget) {
       budgetExhausted = true;
       break;
     }
     const context = gatherGroupContext(stores, group, config);
     contextOmitted += context.omitted;
     const request = { group, context: context.records, kinds };
-    if (await triageGroup(options.triage, request, { skips: triageSkips, failures: triageFailures })) {
+    if (await triageGroup(triage, request, { skips: triageSkips, failures: triageFailures })) {
       settledGroups.add(group);
       continue;
     }
@@ -369,6 +401,7 @@ async function runOver(
       continue;
     }
     const { actions } = judgment;
+    await recordExample(options.examples, request, actions);
     if (stores === undefined || config.evidence === undefined) {
       reportWithoutWrites(group, actions, proposals, rejections);
       settledGroups.add(group);
@@ -427,8 +460,8 @@ async function runOver(
     commits,
     restorations,
     judgeFailures,
-    ...(options.triage !== undefined && {
-      triage: { model: options.triage.model, threshold: options.triage.threshold },
+    ...(triage !== undefined && {
+      triage: { model: triage.model, threshold: triage.threshold },
     }),
     triageSkips,
     triageFailures,

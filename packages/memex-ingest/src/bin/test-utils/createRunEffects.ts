@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { createFakeCommitter } from '../../commit/test-utils/createFakeCommitter.ts';
 import { createMemorySecretStore } from '../../test-utils/createMemorySecretStore.ts';
 import type { RunEffects } from '../run.ts';
+import { writeFileAtomically } from '../writeFileAtomically.ts';
 
 /**
  * Returns effects for a CLI run in `cwd` at a fixed time, holding no live lock, with a judge that returns no actions,
@@ -28,6 +29,7 @@ export function createRunEffects(cwd: string, overrides: Partial<RunEffects> = {
     readFile: (file) => fs.readFile(file, 'utf8'),
     readStdin: () => Promise.resolve(''),
     resolveVersion: () => '1.2.3',
+    writeFile: (file, text) => writeFileAtomically(file, text, 1),
     ...overrides,
   };
 }
