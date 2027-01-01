@@ -80,12 +80,14 @@ export function renderCalibrationReport(report: CalibrationReport): string {
     `  ${report.positives} positive and ${report.negatives} negative examples; ROC AUC ${report.auc.toFixed(3)}`,
     ...report.rows.map(
       (row) =>
-        `  ${row.misses} ${row.misses === 1 ? 'miss' : 'misses'}: threshold ${row.threshold.toFixed(4)}, skips ${row.skippedCount} (${formatPercent(row.skippedShare)}), miss rate below ${formatPercent(row.missRateUpperBound)} at ${formatPercent(report.confidence)} confidence`,
+        `  ${formatCount(row.misses, 'miss', 'misses')}: threshold ${row.threshold.toFixed(4)}, skips ${row.skippedCount} (${formatPercent(row.skippedShare)}), miss rate below ${formatPercent(row.missRateUpperBound)} at ${formatPercent(report.confidence)} confidence`,
     ),
   ];
   const lastRow = report.rows.at(-1);
   if (lastRow !== undefined && report.requestedMisses > lastRow.misses) {
-    lines.push(`  The rows stop at ${lastRow.misses} misses, one below the ${report.positives} positive examples.`);
+    const stop = formatCount(lastRow.misses, 'miss', 'misses');
+    const positives = formatCount(report.positives, 'positive example', 'positive examples');
+    lines.push(`  The rows stop at ${stop}, one below the ${positives}.`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -100,6 +102,11 @@ const PROGRESS_INTERVAL = 25;
 
 /** The id under which each request asks the question. */
 const QUESTION_ID = 'calibrate';
+
+/** Formats a count with the noun form that agrees with it. */
+function formatCount(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
 
 /** Formats a share as a percentage with one decimal. */
 function formatPercent(share: number): string {

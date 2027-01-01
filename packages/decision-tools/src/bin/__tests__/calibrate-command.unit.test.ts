@@ -11,6 +11,7 @@ import { type FakeReply, serveFakeSystemone } from '../../client/test-utils/serv
 import type { StatusEffects } from '../../runner/read-server-status.ts';
 import type { ServerState } from '../../runner/server-state.ts';
 import type { StartEffects } from '../../runner/start-server.ts';
+import { type CalibrationReport, renderCalibrationReport } from '../calibrate-command.ts';
 import { run, type RunEffects } from '../run.ts';
 import { captureStreams } from '../test-utils/capture-streams.ts';
 
@@ -190,6 +191,27 @@ describe('calibrate', () => {
     expect(streams.out()).toMatch(/--misses/);
     expect(streams.out()).toMatch(/docs\/design\.md#examples/);
     expect(streams.out()).toMatch(/--question triage\.yaml --examples groups\.jsonl --misses 2/);
+  });
+});
+
+describe(renderCalibrationReport, () => {
+  it('agrees in number when the rows stop at one miss', () => {
+    const report: CalibrationReport = {
+      positives: 2,
+      negatives: 1,
+      auc: 1,
+      confidence: 0.95,
+      requestedMisses: 3,
+      rows: [
+        { misses: 0, threshold: 0.2, skippedCount: 1, skippedShare: 1 / 3, missRateUpperBound: 0.5 },
+        { misses: 1, threshold: 0.4, skippedCount: 2, skippedShare: 2 / 3, missRateUpperBound: 0.9 },
+      ],
+      model: null,
+      endpoint: 'http://127.0.0.1:1/v1/systemone',
+      scores: [],
+    };
+
+    expect(renderCalibrationReport(report)).toMatch(/The rows stop at 1 miss, one below the 2 positive examples\.\n$/);
   });
 });
 
