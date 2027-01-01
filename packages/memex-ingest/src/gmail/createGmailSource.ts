@@ -2,7 +2,7 @@ import { describeError } from '@williamthorsen/toolbelt.errors';
 
 import type { Item, Source, SourceRead, SourceState, Watermark } from '../model/types.ts';
 import { createGmailClient, type GmailClient, type GmailFetch, type GmailIdPage } from './createGmailClient.ts';
-import { GmailApiError } from './GmailApiError.ts';
+import { GmailApiError, isQuotaRefusal } from './GmailApiError.ts';
 import { GmailCredentialError } from './GmailCredentialError.ts';
 import { readMessageText } from './readMessageText.ts';
 
@@ -32,9 +32,6 @@ const CONCURRENCY = 10;
 
 /** The margin by which a listing starts before the watermark, since Gmail's search date can differ from receipt. */
 const LISTING_MARGIN_SECONDS = 86_400;
-
-/** The 403 reasons by which Gmail refuses a request for a quota: its per-minute rate limits, or the daily limit. */
-const QUOTA_REASONS = new Set(['dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded']);
 
 /** The system labels of messages that a read never yields. */
 const SKIPPED_LABELS = new Set(['DRAFT', 'SPAM', 'TRASH']);
@@ -131,13 +128,6 @@ async function fetchItems(
 function isAuthorizationFailure(error: unknown): boolean {
   if (error instanceof GmailCredentialError) return true;
   return error instanceof GmailApiError && (error.status === 401 || error.status === 403) && !isQuotaRefusal(error);
-}
-
-/** Reports whether an error is Gmail refusing a request for a quota: a 429, or a 403 whose reason names a quota. */
-function isQuotaRefusal(error: unknown): boolean {
-  if (!(error instanceof GmailApiError)) return false;
-  if (error.status === 429) return true;
-  return error.status === 403 && error.reason !== undefined && QUOTA_REASONS.has(error.reason);
 }
 
 /** Reads the mailbox once, reporting a failure through the read's status rather than by throwing. */

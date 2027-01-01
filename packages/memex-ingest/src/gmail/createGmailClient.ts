@@ -1,6 +1,6 @@
 import { isRecord } from '@williamthorsen/toolbelt.objects';
 
-import { GmailApiError, type GmailEndpoint } from './GmailApiError.ts';
+import { GmailApiError, type GmailEndpoint, RATE_LIMIT_REASONS } from './GmailApiError.ts';
 
 /** The base URL of the signed-in user's mailbox in the Gmail REST API. */
 export const GMAIL_BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -140,9 +140,6 @@ const JITTER_MAX_MS = 1000;
 
 /** The retries of one request before its refusal is thrown. */
 const MAX_RETRIES = 8;
-
-/** The 403 reasons by which Gmail refuses a request for its per-minute rate limits. */
-const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
 
 /** Returns the delay in whole milliseconds before a retry, counted from 0. */
 function computeBackoff(retry: number): number {
