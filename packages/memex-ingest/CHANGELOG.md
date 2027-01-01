@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.3.0 — 2027-01-01
+
+### 🎉 Features
+
+- Adds retries with truncated exponential backoff and jitter to the Gmail source for a request that Gmail refuses with a 429, a per-minute rate-limit 403, or a 5xx, and makes its concurrent requests wait out one shared cooldown after a refusal, so that a backfill slows to the rate that Gmail accepts instead of failing. (#1236)
+- Adds an optional `reason` property to `GmailApiError`, which holds the reason that Gmail's error body states, such as `rateLimitExceeded`, and which the error message shows in parentheses after the HTTP status. (#1236)
+- Adds an optional `triage` block to `ingest/config.yaml`, with which `memex-ingest run` asks a local decision-model server to score each group, skips the judge for a group that scores below `threshold`, still judges a group that the model cannot score, and lists each skipped group with its score in the run report. (#1238)
+- Adds a `triage` option to `runIngest`, which accepts a `Triage` such as the one that `createDecisionTriage` returns and reports the skipped and unscored groups in the new `triageSkips` and `triageFailures` fields of `IngestReport`. (#1238)
+
+### 🐛 Bug fixes
+
+- Fixes the issue that the Gmail source reported a read as unreadable with zero items when Gmail refused a request for its quota; a 429, or a 403 whose reason is `rateLimitExceeded`, `userRateLimitExceeded`, or `dailyLimitExceeded`, now makes the read incomplete at every stage. (#1236)
+
 ## 0.2.1 — 2026-12-31
 
 ### 📦 Dependencies

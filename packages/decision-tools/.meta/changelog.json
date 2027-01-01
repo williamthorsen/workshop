@@ -1,0 +1,46 @@
+[
+  {
+    "version": "0.1.0",
+    "date": "2027-01-01",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds `createDecisionClient`, which sends yes-no, choice, and score questions about a state to the decision model's server and returns a probability for each answer; a failed request returns a result whose `kind` is `unreachable`, `refused`, or `malformed` instead of throwing. (#1235)",
+            "hash": "401df7126a1d2dbb0bb887a66b1946638f325d70",
+            "entry": 1
+          },
+          {
+            "description": "Adds the `thor-decide` command, whose `start`, `stop`, and `status` subcommands download a pinned model through `uv`, run its server on macOS on Apple Silicon with a cap on the state's length, and stop the server when its memory footprint exceeds the ceiling that `~/.config/decision-tools/config.yaml` sets. (#1235)",
+            "hash": "401df7126a1d2dbb0bb887a66b1946638f325d70",
+            "entry": 2
+          }
+        ]
+      },
+      {
+        "title": "🏗️ Internal features",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Adds `@williamthorsen/decision-tools` as an empty workspace package, which does not export anything or have a binary, and registers `decision-tools` as a commit scope with its `scope:decision-tools` label, its lint root-module entry, and its listings in `README.md` and `AGENTS.md`. (#1234)",
+            "hash": "1e7774b9ef2ca5cb87455b6dc365a7dd3b68ac48",
+            "entry": 1
+          }
+        ]
+      },
+      {
+        "title": "📚 Documentation",
+        "audience": "dev",
+        "items": [
+          {
+            "description": "Adds `packages/decision-tools/docs/design.md`, which states the package's request and response shapes, typed client, memory-bounded server runner, model catalogue, threshold calibration, config, and `thor-decide` CLI, together with its decisions and open questions. (#1234)",
+            "hash": "1e7774b9ef2ca5cb87455b6dc365a7dd3b68ac48",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  }
+]

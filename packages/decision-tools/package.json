@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/decision-tools",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": false,
   "description": "Ask a local decision model yes-no, choice, and score questions, with a memory-bounded server runner",
   "keywords": [
