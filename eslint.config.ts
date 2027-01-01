@@ -57,6 +57,8 @@ const ROOT_MODULES: Readonly<Record<string, readonly string[]>> = {
   'chrome-tools': [],
   // The exceptions are the entry point and the version accessor.
   compositor: ['getEngineVersion.ts', 'index.ts'],
+  // The one exception is the entry point.
+  'decision-tools': ['index.ts'],
   'demo-tools': [],
   'git-tools': [],
   'image-tools': [],

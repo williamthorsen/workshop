@@ -12,6 +12,7 @@ const config = defineConfig({
       'scope:aws-tools': { color: '00ff96', description: '' },
       'scope:chrome-tools': { color: '00ff96', description: '' },
       'scope:compositor': { color: '00ff96', description: '' },
+      'scope:decision-tools': { color: '00ff96', description: '' },
       'scope:demo-tools': { color: '00ff96', description: '' },
       'scope:git-tools': { color: '00ff96', description: '' },
       'scope:image-tools': { color: '00ff96', description: '' },

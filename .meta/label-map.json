@@ -22,6 +22,7 @@
     "aws-tools": "scope:aws-tools",
     "chrome-tools": "scope:chrome-tools",
     "compositor": "scope:compositor",
+    "decision-tools": "scope:decision-tools",
     "demo-tools": "scope:demo-tools",
     "git-tools": "scope:git-tools",
     "image-tools": "scope:image-tools",
