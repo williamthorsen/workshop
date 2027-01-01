@@ -39,7 +39,7 @@ export function defineCalibrateCommand(): Command<RunEffects> {
       },
       misses: {
         type: 'string',
-        description: 'The most positive examples that the threshold may skip. Default: 0',
+        description: 'The most positive examples that the threshold may skip',
         valueHint: 'n',
         parse: parseMisses,
         default: 0,
