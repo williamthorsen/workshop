@@ -230,6 +230,16 @@ function proposeSenders(
     }));
 }
 
+/** Records the calibration example of a judged group, for a run with `examples`. */
+async function recordExample(
+  examples: ExamplesOptions | undefined,
+  request: JudgeRequest,
+  actions: readonly Action[],
+): Promise<void> {
+  if (examples === undefined) return;
+  await examples.record(buildExample(request.group, request.context, request.kinds, actions, examples.maxChars));
+}
+
 /** Reports a group's proposals, and rejects its other actions, for a run that does not list writable kinds. */
 function reportWithoutWrites(
   group: Group,
@@ -262,6 +272,11 @@ function requireStore(stores: StoreSet) {
   const [store] = stores.stores;
   if (store === undefined) throw new Error('the run opened no store');
   return store;
+}
+
+/** Returns the run's triage, which a run with `examples` does not have. */
+function resolveTriage(options: RunIngestOptions): TriageOptions | undefined {
+  return options.examples === undefined ? options.triage : undefined;
 }
 
 /** Runs the loop while the run holds the state's lock, against a temporary copy of the store for a dry run. */
@@ -302,7 +317,7 @@ async function runOver(
   config: IngestConfig,
 ): Promise<Omit<IngestReport, 'lockReclaimed'>> {
   const dryRun = options.dryRun === true;
-  const triage = options.examples === undefined ? options.triage : undefined;
+  const triage = resolveTriage(options);
   const runner = effects.commandRunner ?? createCommandRunner();
   const state = await readIngestState(options.storeDir);
   let committedState = await readIngestStateText(options.storeDir);
@@ -378,10 +393,7 @@ async function runOver(
       continue;
     }
     const { actions } = judgment;
-    if (options.examples !== undefined) {
-      const { maxChars, record } = options.examples;
-      await record(buildExample(group, context.records, kinds, actions, maxChars));
-    }
+    await recordExample(options.examples, { group, context: context.records, kinds }, actions);
     if (stores === undefined || config.evidence === undefined) {
       reportWithoutWrites(group, actions, proposals, rejections);
       settledGroups.add(group);
