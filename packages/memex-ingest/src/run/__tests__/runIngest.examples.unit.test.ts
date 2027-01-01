@@ -63,6 +63,20 @@ describe('runIngest with examples', () => {
     expect(examples.map((example) => example.id)).toStrictEqual(['mail/t1/m1']);
   });
 
+  it("judges past the config's budget up to the option's budget", async () => {
+    using tree = createTempTree({ 'ingest/config.yaml': 'start: 2026-12-01T00:00:00Z\nbudget: 1\n' });
+
+    const report = await runIngest({
+      storeDir: tree.dir,
+      sources: createFeedSources(FEED),
+      judge: createScriptedJudge({ t1: [], t2: [], t3: [] }),
+      effects: EFFECTS,
+      budget: 2,
+    });
+
+    expect(report).toMatchObject({ judgeCalls: 2, budgetExhausted: true });
+  });
+
   it('ends the run with the error that recording an example throws', async () => {
     using tree = createTempTree({ 'ingest/config.yaml': 'start: 2026-12-01T00:00:00Z\nbudget: 5\n' });
 

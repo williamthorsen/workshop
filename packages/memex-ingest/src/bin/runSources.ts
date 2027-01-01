@@ -81,7 +81,7 @@ export interface RunSourcesFailure {
  * when `source` selects a Gmail source. With `examples`, the run does not triage: It reads and validates the examples
  * file and writes it back before it reads any source, then merges each judged group's example into it by id and
  * writes it again. With `verdicts`, which requires `examples` and `dryRun`, the run replays the recorded actions of
- * each group in place of the judge, and never reaches the model's API.
+ * each group in place of the judge, without the config's budget, and never reaches the model's API.
  */
 export async function runSources(options: RunSourcesOptions): Promise<RunSourcesResult> {
   const { dryRun, effects, examples: examplesPath, feed, source } = options;
@@ -134,7 +134,8 @@ export async function runSources(options: RunSourcesOptions): Promise<RunSources
 
   try {
     const screening = resolveScreening(examples, config, effects);
-    const report = await runIngest({ storeDir, sources, judge, dryRun, effects, ...screening });
+    const budget = replayBudget(options);
+    const report = await runIngest({ storeDir, sources, judge, dryRun, effects, ...screening, ...budget });
     return { kind: 'report', report, ...summarizeExamples(examples) };
   } catch (error) {
     if (isAnticipated(error)) return { kind: 'failed', message: error.message };
@@ -319,6 +320,11 @@ async function readFeed(feed: string, effects: RunEffects): Promise<string | Run
     if (isMissingPathError(error)) throw new UsageError(`--feed ${feed}: file not found`);
     return { kind: 'failed', message: `${feed}: cannot be read: ${describeError(error)}` };
   }
+}
+
+/** Returns an unbounded budget for a run that replays verdicts, which spends no judge calls, and nothing otherwise. */
+function replayBudget(options: RunSourcesOptions): { readonly budget?: number } {
+  return options.verdicts === undefined ? {} : { budget: Infinity };
 }
 
 /**

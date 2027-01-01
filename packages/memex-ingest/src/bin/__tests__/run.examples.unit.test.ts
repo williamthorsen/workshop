@@ -139,6 +139,22 @@ describe('memex-ingest run --examples --verdicts', () => {
     ]);
   });
 
+  it("replays every recorded group, whatever the config's budget", async () => {
+    const verdicts = [
+      { group: 't1', actions: [] },
+      { group: 't2', actions: [PROPOSAL] },
+    ];
+    using tree = createStore({
+      'ingest/config.yaml': CONFIG.replace('budget: 10', 'budget: 1'),
+      'verdicts.jsonl': verdicts.map((line) => `${JSON.stringify(line)}\n`).join(''),
+    });
+
+    const result = await runFeed(tree, ['--examples', 'examples.jsonl', '--verdicts', 'verdicts.jsonl', '--dry-run']);
+
+    expect(result.exitCode).toBe(0);
+    expect(readExamples(tree).map((example) => example.id)).toStrictEqual(['mail/t1/m1', 'mail/t2/m2']);
+  });
+
   it.each([
     ['without --dry-run', ['--examples', 'examples.jsonl']],
     ['without --examples', ['--dry-run']],

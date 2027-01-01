@@ -58,6 +58,8 @@ export interface RunIngestOptions {
    * include the groups that a triage would skip.
    */
   readonly examples?: ExamplesOptions;
+  /** The most judge calls that the run makes, in place of the config's `budget`. */
+  readonly budget?: number;
   /** Writes the records into a temporary copy of the store, and leaves the store and its state unchanged. */
   readonly dryRun?: boolean;
   readonly effects?: Partial<IngestEffects>;
@@ -274,6 +276,11 @@ function requireStore(stores: StoreSet) {
   return store;
 }
 
+/** Returns the most judge calls that the run makes: the option's, or else the config's. */
+function resolveBudget(options: RunIngestOptions, config: IngestConfig): number {
+  return options.budget ?? config.budget;
+}
+
 /** Returns the run's triage, which a run with `examples` does not have. */
 function resolveTriage(options: RunIngestOptions): TriageOptions | undefined {
   return options.examples === undefined ? options.triage : undefined;
@@ -318,6 +325,7 @@ async function runOver(
 ): Promise<Omit<IngestReport, 'lockReclaimed'>> {
   const dryRun = options.dryRun === true;
   const triage = resolveTriage(options);
+  const budget = resolveBudget(options, config);
   const runner = effects.commandRunner ?? createCommandRunner();
   const state = await readIngestState(options.storeDir);
   let committedState = await readIngestStateText(options.storeDir);
@@ -375,7 +383,7 @@ async function runOver(
   }
 
   for (const group of groups) {
-    if (judgedGroups.size >= config.budget) {
+    if (judgedGroups.size >= budget) {
       budgetExhausted = true;
       break;
     }

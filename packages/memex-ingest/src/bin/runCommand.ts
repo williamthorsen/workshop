@@ -28,8 +28,8 @@ others unchanged. --dry-run writes the records into a temporary copy of the stor
 and its state unchanged and committing nothing; it still reads the sources and calls the judge. The feed is JSON Lines,
 from a file or from stdin with --feed -; the package's docs/design.md states its format.
 
---examples records a calibration example for each group that the judge judges, for thor-decide calibrate --examples:
-one JSON line with the id <source>/<group>/<newest item id>, the state that the triage would ask about, bounded by the
+--examples records a calibration example for each group that the judge judges, for thor-decide calibrate --examples: one
+JSON line with the id <source>/<group>/<newest item id>, the state that the triage would ask about, bounded by the
 config's triage.max-chars, and a label that is true when the judge returned a create, update, or propose. The run then
 does not triage, so it judges every group within the budget. It merges the examples into an existing file by id,
 replacing an id that it records again, and rewrites the file after each judgment, so a run that ends on an error keeps
@@ -37,7 +37,8 @@ the examples recorded before it; a dry run writes the file too. memex-ingest tri
 goes with them. --verdicts, with --examples and --dry-run, replays recorded verdicts in place of the judge, so that
 groups that a judge has already judged become examples without a model call: JSON Lines, one {"group", "source",
 "actions"} per group, where source is optional, other keys are ignored, and actions are the judge's create, update, and
-propose actions. A group without a recorded verdict ends the run.
+propose actions. A replay spends no judge calls, so the config's budget does not bound it; a group without a recorded
+verdict ends the run.
 
 Each source prints on a line of its own: its id, its status (complete, incomplete, unfinished when the budget ran out or
 a group could not be judged, or unreadable), the items read, the new ones, those excluded, those already recorded, those
@@ -59,9 +60,9 @@ exit 1. An after-commit command that fails keeps its commit and makes the run ex
 the next run. An examples file that is invalid or cannot be written makes the run exit 1 before it reads any source, and
 --examples in a store whose config does not declare triage makes it exit 2. A verdicts file that is invalid or cannot be
 read, or a group without a recorded verdict, makes the run exit 1, and --verdicts without --examples and --dry-run, or a
-verdicts path that does not exist, makes it exit 2. A rejected action, a restored group, or a
-judgment failure does not change the exit code. An error of the model's API, such as a missing credential, ends the run
-and exits 1, leaving the groups before it committed.`;
+verdicts path that does not exist, makes it exit 2. A rejected action, a restored group, or a judgment failure does not
+change the exit code. An error of the model's API, such as a missing credential, ends the run and exits 1, leaving the
+groups before it committed.`;
 
 const RUN_EPILOG = `Examples:
   memex-ingest run
