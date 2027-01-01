@@ -32,7 +32,8 @@
   "files": [
     ".meta/changelog.json",
     "CHANGELOG.md",
-    "dist"
+    "dist",
+    "worker"
   ],
   "scripts": {
     "prepare": "nmr-compile"
