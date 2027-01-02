@@ -39,6 +39,7 @@ describe('launch without the process list', () => {
       code: 'mode-mismatch',
       message: "profile 'widget-321' is running headless, so a windowed launch cannot use it",
     });
+    expect(fake.readReport()['profile']).toMatchObject({ name: 'widget-321', pid: null, state: 'debugging' });
     expect(fake.spawned).toStrictEqual([]);
   });
 
@@ -72,9 +73,10 @@ function composeVersion(isHeadless: boolean): string {
   return JSON.stringify({ 'User-Agent': userAgent, webSocketDebuggerUrl: 'ws://127.0.0.1:20321/devtools/browser/B' });
 }
 
-/** Creates the derived profile as a running browser leaves it: locked, with its browser path recorded. */
+/** Creates the derived profile as a running browser leaves it: recorded, locked, and with its browser path recorded. */
 function makeAnsweringProfile(fake: FakeThorChrome): void {
-  const dir = fake.makeProfile('widget-321');
+  const record = { branch: '321', origin: 'derived', repo: 'widget', repo_dir: fake.workRepoDir };
+  const dir = fake.makeProfile('widget-321', record);
   fs.writeFileSync(`${dir}/DevToolsActivePort`, `${LAUNCHED_BROWSER_PORT}\n/devtools/browser/B\n`);
   fs.symlinkSync('host-4242', `${dir}/SingletonLock`);
 }

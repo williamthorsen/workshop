@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { readCurrentBranch } from '../git/branches.ts';
 import { readRepoDir, readRepoName } from '../git/repos.ts';
 import { isDirectory } from '../shared/paths.ts';
-import { type ProfileStateName, resolveProfileState } from './browser-process.ts';
+import { type ProfileState, type ProfileStateName, resolveProfileState } from './browser-process.ts';
 import {
   type Invocation,
   PROCESS_LIST_RECOVERY_HINTS,
@@ -202,9 +202,14 @@ export function resolveDerivedProfile(invocation: Invocation, repairCommand: str
   return invocation.resolved;
 }
 
-/** Returns a profile's entry, with the state of its browser as read now. */
+/**
+ * Returns a profile's entry, with the state of its browser as read now, derived from the port at which the profile is
+ * expected to answer when the process list cannot be read.
+ */
 export function resolveProfileEntry(invocation: Invocation, name: string): ProfileEntry {
-  return composeProfileEntry(invocation, name, resolveProfileState(invocation, `${invocation.profilesDir}/${name}`));
+  const dir = `${invocation.profilesDir}/${name}`;
+  const facts = resolveProfileFacts(invocation, dir);
+  return composeProfileEntry(invocation, name, resolveRecordedProfileState(invocation, dir, facts), facts);
 }
 
 /**
@@ -261,6 +266,15 @@ export function resolveProfileFacts(invocation: Invocation, profileDir: string):
     facts.stale = false;
   }
   return facts;
+}
+
+/**
+ * Returns a profile's state, derived from the port at which its facts say that it is expected to answer when the
+ * process list cannot be read.
+ */
+export function resolveRecordedProfileState(invocation: Invocation, dir: string, facts: ProfileFacts): ProfileState {
+  const defaultPort = resolveDefaultPort(facts);
+  return resolveProfileState(invocation, dir, defaultPort === undefined ? undefined : String(defaultPort));
 }
 
 /**

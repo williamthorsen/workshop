@@ -1,6 +1,5 @@
-import { resolveProfileState } from './browser-process.ts';
 import { type Invocation, requireCommand } from './invocation.ts';
-import { composeProfileEntry, listProfileNames, resolveDefaultPort, resolveProfileFacts } from './profiles.ts';
+import { composeProfileEntry, listProfileNames, resolveProfileFacts, resolveRecordedProfileState } from './profiles.ts';
 import type { ListResult, ProfileEntry } from './results.ts';
 
 /**
@@ -14,9 +13,7 @@ export function listProfiles(invocation: Invocation, isStaleOnly: boolean): List
     const dir = `${invocation.profilesDir}/${name}`;
     const facts = resolveProfileFacts(invocation, dir);
     if (isStaleOnly && facts.stale !== true) return [];
-    const defaultPort = resolveDefaultPort(facts);
-    const state = resolveProfileState(invocation, dir, defaultPort === undefined ? undefined : String(defaultPort));
-    return [composeProfileEntry(invocation, name, state, facts)];
+    return [composeProfileEntry(invocation, name, resolveRecordedProfileState(invocation, dir, facts), facts)];
   });
   return { entries, isStaleOnly, profilesDir: invocation.profilesDir, type: 'list' };
 }
