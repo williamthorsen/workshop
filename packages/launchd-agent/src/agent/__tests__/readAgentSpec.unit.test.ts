@@ -21,6 +21,11 @@ const TRIGGERS: ReadonlyArray<[string, AgentTrigger]> = [
   ['an interval', { startIntervalSec: 900 }],
   ['one calendar time', { startCalendarInterval: { hour: 3, minute: 0 } }],
   ['several calendar times', { startCalendarInterval: [{ hour: 3 }, { minute: 30, weekday: 0 }] }],
+  ['one calendar time without the start at load', { runAtLoad: false, startCalendarInterval: { hour: 3 } }],
+  [
+    'several calendar times without the start at load',
+    { runAtLoad: false, startCalendarInterval: [{ hour: 3 }, { weekday: 0 }] },
+  ],
   ['keep alive', { keepAlive: true }],
 ];
 
@@ -108,7 +113,12 @@ describe(readAgentSpec, () => {
     ['a binary plist', 'bplist00', /binary/],
     ['an unknown key', replace('<key>Label</key>', '<key>Disabled</key>\n  <true/>\n  <key>Label</key>'), /`Disabled`/],
     ['a missing label', replace(`<key>Label</key>\n  <string>${LABEL}</string>\n`, ''), /`Label` is missing/],
-    ['a missing RunAtLoad', replace('<key>RunAtLoad</key>\n  <true/>\n', ''), /`RunAtLoad` must be true/],
+    ['a missing RunAtLoad', replace('<key>RunAtLoad</key>\n  <true/>\n', ''), /`RunAtLoad` must be true or false/],
+    [
+      'RunAtLoad set to false without a calendar trigger',
+      replace('<key>RunAtLoad</key>\n  <true/>', '<key>RunAtLoad</key>\n  <false/>'),
+      /`RunAtLoad` can be false only with `StartCalendarInterval`/,
+    ],
     ['an empty ProgramArguments', replace(/<array>[\s\S]*?<\/array>/, '<array/>'), /must name a program/],
     ['a non-string argument', replace('<string>/usr/bin/true</string>', '<integer>1</integer>'), /item 1 must be/],
     [
