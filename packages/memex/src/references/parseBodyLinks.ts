@@ -15,12 +15,15 @@ export interface BodyLink {
   readonly heading?: string;
   readonly label?: string;
   readonly isEmbed: boolean;
+  /** Whether the link is on a row of a GFM table, in which a bare `|` would end the cell. */
+  readonly isInTable: boolean;
   /** The target as a reference, or `undefined` when the target is not a filename stem. */
   readonly reference?: StemReference;
 }
 
 const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})/;
 const LINK_PATTERN = /(!?)\[\[([^[\]\n]+)\]\]/g;
+const TABLE_DELIMITER_PATTERN = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /**
  * Returns the body links of a record's body, skipping fenced code and code spans. An embed whose target is not a
@@ -28,23 +31,17 @@ const LINK_PATTERN = /(!?)\[\[([^[\]\n]+)\]\]/g;
  */
 export function parseBodyLinks(body: string): BodyLink[] {
   const links: BodyLink[] = [];
-  let openFence: string | undefined;
+  const lines = body.split('\n');
+  const unfenced = findUnfencedLines(lines);
+  const tableRows = findTableRows(lines, unfenced);
   let lineStart = 0;
-  for (const [index, line] of body.split('\n').entries()) {
+  for (const [index, line] of lines.entries()) {
     const offset = lineStart;
     lineStart += line.length + 1;
-    const fence = FENCE_PATTERN.exec(line)?.[1];
-    if (openFence !== undefined) {
-      if (fence !== undefined && fence[0] === openFence[0] && fence.length >= openFence.length) openFence = undefined;
-      continue;
-    }
-    if (fence !== undefined) {
-      openFence = fence;
-      continue;
-    }
+    if (!unfenced.has(index)) continue;
     for (const match of maskCodeSpans(line).matchAll(LINK_PATTERN)) {
       const start = offset + match.index;
-      const span = { line: index + 1, start, end: start + match[0].length };
+      const span = { line: index + 1, start, end: start + match[0].length, isInTable: tableRows.has(index) };
       const link = readLink(match[2] ?? '', match[1] === '!', span);
       if (link !== undefined) links.push(link);
     }
@@ -61,6 +58,38 @@ function findLabelSeparator(raw: string): { index: number; length: number } | un
   return index > 0 && raw[index - 1] === '\\' ? { index: index - 1, length: 2 } : { index, length: 1 };
 }
 
+/** Returns the indexes of the rows of GFM tables: each header, its delimiter row, and the lines up to a blank one. */
+function findTableRows(lines: readonly string[], unfenced: ReadonlySet<number>): Set<number> {
+  const rows = new Set<number>();
+  for (const [index, line] of lines.entries()) {
+    const header = index - 1;
+    const isDelimiter = line.includes('|') && TABLE_DELIMITER_PATTERN.test(line);
+    if (!isDelimiter || rows.has(index) || !unfenced.has(index) || !unfenced.has(header)) continue;
+    if (!lines[header]?.includes('|')) continue;
+    for (let row = header; row < lines.length && unfenced.has(row) && lines[row]?.trim() !== ''; row += 1) {
+      rows.add(row);
+    }
+  }
+  return rows;
+}
+
+/** Returns the indexes of the lines outside fenced code, a fence's own lines excluded. */
+function findUnfencedLines(lines: readonly string[]): Set<number> {
+  const unfenced = new Set<number>();
+  let openFence: string | undefined;
+  for (const [index, line] of lines.entries()) {
+    const fence = FENCE_PATTERN.exec(line)?.[1];
+    if (openFence !== undefined) {
+      if (fence !== undefined && fence[0] === openFence[0] && fence.length >= openFence.length) openFence = undefined;
+    } else if (fence === undefined) {
+      unfenced.add(index);
+    } else {
+      openFence = fence;
+    }
+  }
+  return unfenced;
+}
+
 /** Blanks each code span of a line, keeping its length so that offsets stay true. */
 function maskCodeSpans(line: string): string {
   return line.replaceAll(/(`+)(.+?)\1(?!`)/g, (span) => ' '.repeat(span.length));
@@ -70,7 +99,7 @@ function maskCodeSpans(line: string): string {
 function readLink(
   raw: string,
   isEmbed: boolean,
-  span: { line: number; start: number; end: number },
+  span: { line: number; start: number; end: number; isInTable: boolean },
 ): BodyLink | undefined {
   const separator = findLabelSeparator(raw);
   const destination = separator === undefined ? raw : raw.slice(0, separator.index);

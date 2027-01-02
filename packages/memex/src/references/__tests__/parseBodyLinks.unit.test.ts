@@ -34,6 +34,31 @@ describe(parseBodyLinks, () => {
     expect(bare).toMatchObject({ target: STEM, label: 'a\\|b' });
   });
 
+  it('marks the links on the rows of a table, and none outside one', () => {
+    const body = [
+      `Before [[${STEM}]] | not a table.`,
+      '',
+      `Who | [[${STEM}]]`,
+      ':--- | ---:',
+      `[[${STEM}]] | row`,
+      '',
+      `After [[${STEM}]].`,
+      '```',
+      '| a |',
+      '| - |',
+      '```',
+      `| [[${STEM}]] |`,
+    ].join('\n');
+
+    expect(parseBodyLinks(body).map(({ line, isInTable }) => ({ line, isInTable }))).toStrictEqual([
+      { line: 1, isInTable: false },
+      { line: 3, isInTable: true },
+      { line: 5, isInTable: true },
+      { line: 7, isInTable: false },
+      { line: 12, isInTable: false },
+    ]);
+  });
+
   it('reads an embed whose target is a reference, and omits one whose target is not', () => {
     const links = parseBodyLinks(`![[${STEM}]] ![[diagram.png]]`);
 
@@ -43,7 +68,7 @@ describe(parseBodyLinks, () => {
 
   it('returns a link by title without a reference, so that validation reports it', () => {
     expect(parseBodyLinks('See [[Jane Doe]].')).toStrictEqual([
-      { raw: 'Jane Doe', line: 1, start: 4, end: 16, target: 'Jane Doe', isEmbed: false },
+      { raw: 'Jane Doe', line: 1, start: 4, end: 16, target: 'Jane Doe', isEmbed: false, isInTable: false },
     ]);
   });
 

@@ -53,6 +53,9 @@ export type FixResult =
 /** The characters that would end or break a link if a title that contains one became its label. */
 const LABEL_BREAKERS = /[[\]\n\r]/;
 
+/** The characters that would also end a table cell if a title that contains one became a label in the cell. */
+const TABLE_LABEL_BREAKERS = /[[\]\n\r|]/;
+
 /**
  * Repairs the references of the records in scope: resolves each frontmatter bare slug, rewrites each reference and
  * link whose slug differs from its target's filename, and writes the target's title as the label of each link that
@@ -145,11 +148,12 @@ function planLinkRepair(
   let finding: Finding | undefined;
   const title = target.record.fields['title'];
   if (link.label === undefined && !link.isEmbed && typeof title === 'string') {
-    if (LABEL_BREAKERS.test(title)) {
-      const message = `The link on line ${link.line} is left without a label, because its target's title contains a bracket or a line break.`;
+    if ((link.isInTable ? TABLE_LABEL_BREAKERS : LABEL_BREAKERS).test(title)) {
+      const breakers = link.isInTable ? 'a bracket, a line break, or a `|`' : 'a bracket or a line break';
+      const message = `The link on line ${link.line} is left without a label, because its target's title contains ${breakers}.`;
       finding = { ...findingBase(entry), code: 'label-not-written', severity: 'warning', message };
     } else {
-      raw += `|${title}`;
+      raw += `${link.isInTable ? '\\|' : '|'}${title}`;
     }
   }
   if (raw === link.raw) return finding === undefined ? {} : { finding };
