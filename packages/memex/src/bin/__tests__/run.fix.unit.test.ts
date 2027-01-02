@@ -183,7 +183,7 @@ describe('memex store fix', () => {
     const { exitCode } = await fix(tree, [FACT]);
 
     expect(exitCode).toBe(0);
-    expect(tree.read(FACT)).toContain(`| [[jane-doe--${IDS.a}\\|Jane]] [[jane-doe--${IDS.a}#Bio\\|Jane]] |`);
+    expect(tree.read(FACT)).toContain(String.raw`| [[jane-doe--${IDS.a}\|Jane]] [[jane-doe--${IDS.a}#Bio\|Jane]] |`);
     expect((await check(tree)).stdout).not.toContain(FACT);
   });
 
