@@ -12,6 +12,14 @@ import {
 } from '../test-utils/launch-fixtures.ts';
 import { runThorChrome } from '../thor-chrome.ts';
 
+/** The tail of the log of a browser that could not create its ProcessSingleton socket directory. */
+const SINGLETON_ABORT_LOG = [
+  'Failed to create socket directory.',
+  'Failed to create a ProcessSingleton for your profile directory. This means that running multiple instances would',
+  'start multiple browser processes rather than opening a new window in the existing process. Aborting now to avoid',
+  'profile corruption.',
+].join('\n');
+
 describe('launch', () => {
   describe('refusals', () => {
     it.each([
@@ -336,6 +344,58 @@ describe('launch', () => {
       };
       await expect(run(fake, ['--json', '--profile', 'thrive'])).resolves.toBe(1);
       expect(readError(fake)).toMatchObject({ code: 'policy-denied' });
+    });
+
+    it('refuses with profile-lock-failed as soon as the browser aborts on its profile lock', async () => {
+      const fake = makeLaunchFake({
+        env: { THOR_CHROME_LAUNCH_TIMEOUT: '30' },
+        results: { curl: { status: 7 } },
+      });
+      fake.deps.spawnDetached = (_program, _args, options) => {
+        fs.writeFileSync(options.logPath, `${SINGLETON_ABORT_LOG}\n`);
+      };
+      const startedMilliseconds = fake.deps.now();
+      await expect(run(fake, ['--json', '--profile', 'thrive'])).resolves.toBe(1);
+      expect(readError(fake)).toStrictEqual({
+        code: 'profile-lock-failed',
+        log: `${fake.home}/tmp/thor-chrome-thrive.log`,
+        message: "the browser for profile 'thrive' could not lock its profile directory and exited",
+      });
+      expect(fake.deps.now() - startedMilliseconds).toBeLessThan(1000);
+    });
+
+    it('names the terminal and agent repairs and the log when the browser aborts on its profile lock', async () => {
+      const fake = makeLaunchFake({
+        env: { THOR_CHROME_LAUNCH_TIMEOUT: '1' },
+        results: { curl: { status: 7 } },
+      });
+      fake.deps.spawnDetached = (_program, _args, options) => {
+        fs.writeFileSync(options.logPath, `${SINGLETON_ABORT_LOG}\n`);
+      };
+      await expect(run(fake, ['--profile', 'thrive'])).resolves.toBe(1);
+      const stderr = fake.captured.stderr();
+      expect(stderr).toContain('Run this command from a terminal outside the sandbox.');
+      expect(stderr).toContain('From an agent, run it as the whole shell call');
+      expect(stderr).toContain(`Browser output: ${fake.home}/tmp/thor-chrome-thrive.log`);
+    });
+
+    it('reads a profile-lock abort back from the log that open was given for the output', async () => {
+      const app = '/Applications/Fake.app/Contents/MacOS/fake';
+      const fake = makeLaunchFake({
+        env: { THOR_CHROME_LAUNCH_TIMEOUT: '1' },
+        results: { launchctl: { stdout: 'Background\n' }, curl: { status: 7 } },
+      });
+      fake.env['THOR_CHROME_APP'] = makeExecutable(fake, app);
+      const { run: answer } = fake.deps;
+      fake.deps.run = (program, args, options) => {
+        if (program === 'open') {
+          const log = args[args.indexOf('--stdout') + 1] ?? '';
+          fs.writeFileSync(log, `${SINGLETON_ABORT_LOG}\n`);
+        }
+        return answer(program, args, options);
+      };
+      await expect(run(fake, ['--json', '--profile', 'thrive'])).resolves.toBe(1);
+      expect(readError(fake)).toMatchObject({ code: 'profile-lock-failed' });
     });
 
     it.each([

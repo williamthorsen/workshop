@@ -2,7 +2,7 @@ import { render, type Renderers } from '@williamthorsen/readout';
 
 import { formatLocalDate } from '../portable/date-formats.ts';
 import { type Environment, formatStatus, resolvePalette, resolveStreamOutputStyle } from '../shared/output.ts';
-import { PROCESS_LIST_AGENT_HINT, type ThorChromeRefusal, USAGE_CODE } from './invocation.ts';
+import { SANDBOX_AGENT_HINT, type ThorChromeRefusal, USAGE_CODE } from './invocation.ts';
 import { deriveRecordedPort, resolveDefaultPort } from './profiles.ts';
 import { describeProfileCount, formatCommandLine } from './render.ts';
 import type {
@@ -193,7 +193,7 @@ function warnProcessListUnavailable(programName: string, verb: string): TextLine
   return toStderr([
     `${programName}: could not read the process list, so the reported state is unknown rather than stopped`,
     `  Run ${programName} ${verb} from a terminal outside the sandbox.`,
-    `  ${PROCESS_LIST_AGENT_HINT}`,
+    `  ${SANDBOX_AGENT_HINT}`,
   ]);
 }
 

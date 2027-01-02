@@ -199,11 +199,11 @@ JSON output:
   against a running profile, which a launch does not start, "command" is
   null. A refusal of the whole invocation is
   {"error":{"code":...,"message":...}}, with the profile beside it whenever one
-  was resolved. Four codes add a field to the error: "listener" on port-busy,
-  "log" on policy-denied and launch-timeout, and "url", the page that did not
-  open, on page-open-failed. A refusal of one profile named to
-  quit or delete is an "error" object of the same shape on that profile's
-  entry, beside the entries of the profiles that were acted on.
+  was resolved. Five codes add a field to the error: "listener" on port-busy,
+  "log" on policy-denied, profile-lock-failed, and launch-timeout, and "url",
+  the page that did not open, on page-open-failed. A refusal of one profile
+  named to quit or delete is an "error" object of the same shape on that
+  profile's entry, beside the entries of the profiles that were acted on.
 
   Every profile object contains "headless", true or false while the profile's
   browser runs and null otherwise, "origin" ("derived", "named", or null when the
@@ -235,7 +235,7 @@ JSON output:
     instance-page-missing, instance-page-open-failed, invalid-port,
     invalid-profile-name, invalid-timeout, launch-timeout, missing-command,
     mode-mismatch, page-open-failed, policy-denied, port-busy, port-mismatch,
-    process-list-unavailable, profile-missing,
+    process-list-unavailable, profile-lock-failed, profile-missing,
     profile-not-derived, profile-not-running, profile-running,
     profile-running-without-port, quit-failed, quit-timeout,
     session-unavailable, underived-profile, usage

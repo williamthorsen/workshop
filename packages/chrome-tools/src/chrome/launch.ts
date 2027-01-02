@@ -12,8 +12,8 @@ import {
 import { findBrowserPid, probeDevtools, PROXIED_PORT } from './browser-process.ts';
 import { readDevtoolsActivePort, removeDevtoolsActivePort } from './devtools-active-port.ts';
 import { composeInstanceLabel, INSTANCE_PAGE_FILE, writeInstancePage } from './instance-page.ts';
-import { type Invocation, PROCESS_LIST_RECOVERY_HINTS, refuse, requireCommand, runTolerantly } from './invocation.ts';
-import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath } from './launch-log.ts';
+import { type Invocation, refuse, requireCommand, runTolerantly, SANDBOX_RECOVERY_HINTS } from './invocation.ts';
+import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath, SINGLETON_ABORT_MESSAGE } from './launch-log.ts';
 import { openPages } from './open-pages.ts';
 import { assertPortAvailable, assertPortFree } from './port-availability.ts';
 import { assertValidPort, resolvePort } from './ports.ts';
@@ -193,7 +193,7 @@ function assertOpenedBrowserFindable(invocation: Invocation, profile: string, pr
     invocation,
     'process-list-unavailable',
     `could not read the process list, so the browser that open would start for profile '${profile}' cannot be found`,
-    { hints: PROCESS_LIST_RECOVERY_HINTS },
+    { hints: SANDBOX_RECOVERY_HINTS },
   );
 }
 
@@ -216,13 +216,22 @@ function assertProfileCreatable(
 
 /**
  * Reports whether the browser's own DevTools endpoint answers within the launch budget, at the port that it records in
- * `DevToolsActivePort`.
+ * `DevToolsActivePort`, giving up early once the launch log shows that the browser aborted on its profile lock.
  */
-async function awaitBrowserEndpoint(invocation: Invocation, profileDir: string, deadline: Deadline): Promise<boolean> {
-  return awaitCondition(invocation, deadline, () => {
+async function awaitBrowserEndpoint(
+  invocation: Invocation,
+  launched: { logFile: string; profileDir: string },
+  deadline: Deadline,
+): Promise<boolean> {
+  const { logFile, profileDir } = launched;
+  let isAborted = false;
+  const isAnswered = await awaitCondition(invocation, deadline, () => {
     const browserPort = readDevtoolsActivePort(profileDir);
-    return browserPort !== undefined && probeDevtools(invocation, browserPort);
+    if (browserPort !== undefined && probeDevtools(invocation, browserPort)) return true;
+    isAborted = readLogFile(logFile).includes(SINGLETON_ABORT_MESSAGE);
+    return isAborted;
   });
+  return isAnswered && !isAborted;
 }
 
 /**
@@ -326,12 +335,13 @@ function composeRelaunchOptions(invocation: Invocation, options: LaunchOptions, 
 }
 
 /**
- * Returns the refusal that explains a launch that produced no DevTools endpoint, naming the policy refusal when the
- * browser reported one, since no retry can clear it.
+ * Returns the refusal that explains a launch that produced no DevTools endpoint, naming the policy refusal or the
+ * profile-lock abort when the browser reported one, since no retry from the same shell can clear either.
  */
 function describeLaunchFailure(invocation: Invocation, profile: string, logFile: string, timeout: string) {
   const { programName: name } = invocation;
-  if (readLogFile(logFile).includes(POLICY_DENIAL_MESSAGE)) {
+  const log = readLogFile(logFile);
+  if (log.includes(POLICY_DENIAL_MESSAGE)) {
     return refuse(invocation, 'policy-denied', `policy blocked remote debugging for profile '${profile}'`, {
       extra: { log: logFile },
       hints: [
@@ -341,6 +351,21 @@ function describeLaunchFailure(invocation: Invocation, profile: string, logFile:
         `Browser output: ${logFile}`,
       ],
     });
+  }
+  if (log.includes(SINGLETON_ABORT_MESSAGE)) {
+    return refuse(
+      invocation,
+      'profile-lock-failed',
+      `the browser for profile '${profile}' could not lock its profile directory and exited`,
+      {
+        extra: { log: logFile },
+        hints: [
+          'The browser could not create its ProcessSingleton socket, usually because a sandbox denies its directory.',
+          ...SANDBOX_RECOVERY_HINTS,
+          `Browser output: ${logFile}`,
+        ],
+      },
+    );
   }
   return refuse(
     invocation,
@@ -394,7 +419,7 @@ async function startAndAwaitBrowser(
   // A browser that crashed left its port behind, which would point the launch at a dead endpoint
   removeDevtoolsActivePort(profileDir);
   const spawnedPid = startBrowser(invocation, launchCommand, logFile, openSession);
-  if (!(await awaitBrowserEndpoint(invocation, profileDir, deadline))) {
+  if (!(await awaitBrowserEndpoint(invocation, { logFile, profileDir }, deadline))) {
     throw describeLaunchFailure(invocation, profile, logFile, deadline.timeout.text);
   }
   return awaitBrowserPid(invocation, { logFile, profile, profileDir, spawnedPid }, deadline);
