@@ -24,6 +24,7 @@ export interface BodyLink {
 const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})/;
 const LINK_PATTERN = /(!?)\[\[([^[\]\n]+)\]\]/g;
 const TABLE_DELIMITER_PATTERN = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const BLOCKQUOTE_MARKER_PATTERN = /^ {0,3}(?:> ?)*/;
 
 /**
  * Returns the body links of a record's body, skipping fenced code and code spans. An embed whose target is not a
@@ -58,15 +59,19 @@ function findLabelSeparator(raw: string): { index: number; length: number } | un
   return index > 0 && raw[index - 1] === '\\' ? { index: index - 1, length: 2 } : { index, length: 1 };
 }
 
-/** Returns the indexes of the rows of GFM tables: each header, its delimiter row, and the lines up to a blank one. */
+/**
+ * Returns the indexes of the rows of GFM tables: each header, its delimiter row, and the lines up to a blank one. A
+ * table in a blockquote or a callout counts, because each line is read without its `>` markers.
+ */
 function findTableRows(lines: readonly string[], unfenced: ReadonlySet<number>): Set<number> {
   const rows = new Set<number>();
-  for (const [index, line] of lines.entries()) {
+  const contents = lines.map((line) => line.replace(BLOCKQUOTE_MARKER_PATTERN, ''));
+  for (const [index, line] of contents.entries()) {
     const header = index - 1;
     const isDelimiter = line.includes('|') && TABLE_DELIMITER_PATTERN.test(line);
     if (!isDelimiter || rows.has(index) || !unfenced.has(index) || !unfenced.has(header)) continue;
-    if (!lines[header]?.includes('|')) continue;
-    for (let row = header; row < lines.length && unfenced.has(row) && lines[row]?.trim() !== ''; row += 1) {
+    if (!contents[header]?.includes('|')) continue;
+    for (let row = header; row < contents.length && unfenced.has(row) && contents[row]?.trim() !== ''; row += 1) {
       rows.add(row);
     }
   }

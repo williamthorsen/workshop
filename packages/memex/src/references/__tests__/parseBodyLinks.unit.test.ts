@@ -34,7 +34,7 @@ describe(parseBodyLinks, () => {
     expect(bare).toMatchObject({ target: STEM, label: 'a\\|b' });
   });
 
-  it('marks the links on the rows of a table, and none outside one', () => {
+  it('marks the links on the rows of a table, in a blockquote too, and none outside one', () => {
     const body = [
       `Before [[${STEM}]] | not a table.`,
       '',
@@ -48,6 +48,13 @@ describe(parseBodyLinks, () => {
       '| - |',
       '```',
       `| [[${STEM}]] |`,
+      '',
+      '> [!note]',
+      '> | Who |',
+      '> | --- |',
+      `> | [[${STEM}]] |`,
+      '>',
+      `> After [[${STEM}]].`,
     ].join('\n');
 
     expect(parseBodyLinks(body).map(({ line, isInTable }) => ({ line, isInTable }))).toStrictEqual([
@@ -56,6 +63,8 @@ describe(parseBodyLinks, () => {
       { line: 5, isInTable: true },
       { line: 7, isInTable: false },
       { line: 12, isInTable: false },
+      { line: 17, isInTable: true },
+      { line: 19, isInTable: false },
     ]);
   });
 
