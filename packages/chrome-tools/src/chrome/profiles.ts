@@ -6,11 +6,11 @@ import { isDirectory } from '../shared/paths.ts';
 import { type ProfileState, type ProfileStateName, resolveProfileState } from './browser-process.ts';
 import {
   type Invocation,
-  PROCESS_LIST_RECOVERY_HINTS,
   type ProfileRef,
   refuse,
   requireCommand,
   runTolerantly,
+  SANDBOX_RECOVERY_HINTS,
   type WorkContext,
 } from './invocation.ts';
 import { derivePort } from './ports.ts';
@@ -70,7 +70,7 @@ export function assertStateKnown(invocation: Invocation, profile: string, state:
     invocation,
     'process-list-unavailable',
     `could not read the process list, so the state of profile '${profile}' is unknown`,
-    { hints: PROCESS_LIST_RECOVERY_HINTS },
+    { hints: SANDBOX_RECOVERY_HINTS },
   );
 }
 

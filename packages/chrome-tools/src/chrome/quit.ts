@@ -1,7 +1,7 @@
 import { isErrnoException } from '../shared/errors.ts';
 import { isDirectory } from '../shared/paths.ts';
 import { findBrowserPid, resolveProfileState } from './browser-process.ts';
-import { type Invocation, PROCESS_LIST_RECOVERY_HINTS, refuse, requireCommand } from './invocation.ts';
+import { type Invocation, refuse, requireCommand, SANDBOX_RECOVERY_HINTS } from './invocation.ts';
 import {
   assertProfileNotUnderived,
   assertStateKnown,
@@ -44,7 +44,7 @@ export function listRunningProfiles(invocation: Invocation): RunningProfile[] {
         invocation,
         'process-list-unavailable',
         "could not read the process list, so no profile's state is known and nothing was quit",
-        { hints: PROCESS_LIST_RECOVERY_HINTS },
+        { hints: SANDBOX_RECOVERY_HINTS },
       );
     }
     return pid === undefined ? [] : [{ name, pid, port, proxyPid }];

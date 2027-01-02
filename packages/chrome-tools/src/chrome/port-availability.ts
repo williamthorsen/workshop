@@ -9,7 +9,7 @@ import {
   readDebuggingPort,
   readIsHeadless,
 } from './browser-process.ts';
-import { type Invocation, PROCESS_LIST_RECOVERY_HINTS, refuse } from './invocation.ts';
+import { type Invocation, refuse, SANDBOX_RECOVERY_HINTS } from './invocation.ts';
 import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath } from './launch-log.ts';
 
 /**
@@ -47,7 +47,7 @@ export function assertPortAvailable(
       invocation,
       'process-list-unavailable',
       `could not read the process list, so the state of profile '${profile}' is unknown`,
-      { hints: PROCESS_LIST_RECOVERY_HINTS },
+      { hints: SANDBOX_RECOVERY_HINTS },
     );
   }
 
