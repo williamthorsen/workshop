@@ -17,7 +17,7 @@ catalog:
   '@types/html-to-text': 9.0.4
   '@types/ws': 8.18.2
   '@vitest/coverage-v8': 5.1.2
-  '@williamthorsen/nmr': 2.11.1
+  '@williamthorsen/nmr': 2.11.2
   '@williamthorsen/readout': 0.2.0
   '@williamthorsen/toolbelt.arrays': 7.0.1
   '@williamthorsen/toolbelt.atlassian': 0.11.2
@@ -39,7 +39,7 @@ catalog:
   email-reply-parser: 3.0.2
   esbuild: 0.28.2
   html-to-text: 10.0.1
-  json-schema-to-typescript: 18.4.0
+  json-schema-to-typescript: 18.5.0
   kokoro-js: 1.2.1
   postal-mime: 4.3.1
   prettier: 3.10.3

@@ -199,8 +199,8 @@ catalogs:
       specifier: 5.1.2
       version: 5.1.2
     '@williamthorsen/nmr':
-      specifier: 2.11.1
-      version: 2.11.1
+      specifier: 2.11.2
+      version: 2.11.2
     '@williamthorsen/readout':
       specifier: 0.2.0
       version: 0.2.0
@@ -265,8 +265,8 @@ catalogs:
       specifier: 10.0.1
       version: 10.0.1
     json-schema-to-typescript:
-      specifier: 18.4.0
-      version: 18.4.0
+      specifier: 18.5.0
+      version: 18.5.0
     kokoro-js:
       specifier: 1.2.1
       version: 1.2.1
@@ -322,7 +322,7 @@ importers:
         version: 25.0.0(@typescript-eslint/parser@8.79.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(@vitest/eslint-plugin@1.6.30(@typescript-eslint/eslint-plugin@8.79.0(@typescript-eslint/parser@8.79.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)(vitest@5.1.2))(eslint@10.17.0(jiti@2.7.0))(readyup@packages+readyup)(typescript@6.0.3)
       '@williamthorsen/nmr':
         specifier: 'catalog:'
-        version: 2.11.1(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
+        version: 2.11.2(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
       '@williamthorsen/release-kit':
         specifier: 18.9.2
         version: 18.9.2
@@ -662,7 +662,7 @@ importers:
         version: 0.28.2
       json-schema-to-typescript:
         specifier: 'catalog:'
-        version: 18.4.0
+        version: 18.5.0
       prettier:
         specifier: 'catalog:'
         version: 3.10.3
@@ -862,7 +862,7 @@ importers:
         version: 4.0.3
       '@williamthorsen/nmr':
         specifier: 'catalog:'
-        version: 2.11.1(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
+        version: 2.11.2(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
       '@williamthorsen/toolbelt.filesystem':
         specifier: 'catalog:'
         version: 0.12.2
@@ -2104,8 +2104,8 @@ packages:
     resolution: {integrity: sha512-3c/MeSzHBVs9seatZ7Xf57e/618g1PD7pDCboH0dOGI6Ac0Koa1vl0CUwjpojqZLrfUepu2c7iM69fK71ZP31Q==}
     engines: {node: '>=24.16.0'}
 
-  '@williamthorsen/nmr@2.11.1':
-    resolution: {integrity: sha512-ZOMRGOrY0MJaNiPR6AMeTInG4sRO6V4gxy4dGvRvgUQ+Yoc6OvJLf/onZVlr0mjMPSgpVgUxQgXi+padEieDyw==}
+  '@williamthorsen/nmr@2.11.2':
+    resolution: {integrity: sha512-F6J56EDlTxZYkM23O4R0PhmFoysuXQqMnddThAPjgcjsaVWfgij+Yr2M1LXIm4hyvcAtOLbP+m0U4eDA0dpZiQ==}
     engines: {node: '>=24.16.0', pnpm: '>=11'}
     hasBin: true
     peerDependencies:
@@ -2903,8 +2903,8 @@ packages:
     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}
     engines: {node: '>=10.13.0'}
 
-  glob@15.0.20:
-    resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
+  glob@15.0.21:
+    resolution: {integrity: sha512-UMX6Kc86y1UWPutrMn4XqfqDsCQMwvZN58FhO9SKYQ4F4Ygj/u6E66XkbGSc2Fgkk8ePiGGqcxHSUhA8GBJceQ==}
     engines: {node: 20 || >=22}
 
   global-agent@3.0.0:
@@ -3037,8 +3037,8 @@ packages:
     resolution: {integrity: sha512-+DWg8jCJG2TEnpy7kOm/7/AxaYoaRbjVB4LFZLySZlWn8exGs3A4OLJR966cVvU26N7X9TWxl+Jsw7dzAqKT6g==}
     engines: {node: '>=16'}
 
-  json-schema-to-typescript@18.4.0:
-    resolution: {integrity: sha512-FxQDzc29+ejT1LHxK0KJzyTZJ19966OdhVudKCA6xdNAaCgXKVJMDsm9WAbMDMi/YQkYOu1sY79lOo0KU09LyA==}
+  json-schema-to-typescript@18.5.0:
+    resolution: {integrity: sha512-u3SzBYiW53FsEO/4iwDmMmIEHTXg0/uX5pE/7roimAB3SavTlrPqRSKrWyB+Hbm1FRnoRYTSeT8dMGBf/1bLaQ==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
@@ -4826,12 +4826,12 @@ snapshots:
       diff: 9.0.0
       yaml: 2.9.1
 
-  '@williamthorsen/nmr@2.11.1(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)':
+  '@williamthorsen/nmr@2.11.2(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@williamthorsen/nmr-core': 0.16.6
       '@williamthorsen/toolbelt.errors': 0.12.1
       '@williamthorsen/toolbelt.filesystem': 0.12.2
-      glob: 15.0.20
+      glob: 15.0.21
       prettier: 3.10.3
       prettier-plugin-sh: 0.21.0(prettier@3.10.3)
       taze: 21.4.0
@@ -5636,7 +5636,7 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@15.0.20:
+  glob@15.0.21:
     dependencies:
       minimatch: 11.0.33
       path-scurry: 4.1.8
@@ -5751,7 +5751,7 @@ snapshots:
       '@babel/runtime': 7.29.20
       ts-algebra: 2.0.0
 
-  json-schema-to-typescript@18.4.0:
+  json-schema-to-typescript@18.5.0:
     dependencies:
       '@types/json-schema': 7.0.15
       js-yaml: 5.6.2
