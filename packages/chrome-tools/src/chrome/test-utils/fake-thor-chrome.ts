@@ -188,6 +188,7 @@ export function makeFakeThorChrome(options: FakeThorChromeOptions = {}): FakeTho
     spawnDetached: (program, args, spawnOptions) => {
       spawned.push({ args, options: spawnOptions, program });
       if (program !== process.execPath) recordLaunch(args);
+      return program === process.execPath ? undefined : Number(LAUNCHED_PID);
     },
     startCdpProxy: ({ listenPort, upstreamPort }) => {
       const proxy = { isClosed: false, listenPort, upstreamPort };

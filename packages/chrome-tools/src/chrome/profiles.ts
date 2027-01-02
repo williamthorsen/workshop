@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import { readCurrentBranch } from '../git/branches.ts';
 import { readRepoDir, readRepoName } from '../git/repos.ts';
 import { isDirectory } from '../shared/paths.ts';
-import { type ProfileStateName, resolveProfileState } from './browser-process.ts';
+import { type ProfileState, type ProfileStateName, resolveProfileState } from './browser-process.ts';
 import {
   type Invocation,
-  PROCESS_LIST_RECOVERY_HINT,
+  PROCESS_LIST_RECOVERY_HINTS,
   type ProfileRef,
   refuse,
   requireCommand,
@@ -70,7 +70,7 @@ export function assertStateKnown(invocation: Invocation, profile: string, state:
     invocation,
     'process-list-unavailable',
     `could not read the process list, so the state of profile '${profile}' is unknown`,
-    { hints: [PROCESS_LIST_RECOVERY_HINT] },
+    { hints: PROCESS_LIST_RECOVERY_HINTS },
   );
 }
 
@@ -153,6 +153,14 @@ export function listProfileNames(invocation: Invocation): string[] | undefined {
 }
 
 /**
+ * Returns the port at which a profile is expected to answer: the one that its recorded repository and branch derive,
+ * else the one that a named profile recorded, or `undefined` for a profile whose record names neither.
+ */
+export function resolveDefaultPort(facts: ProfileFacts): number | undefined {
+  return deriveRecordedPort(facts) ?? facts.port;
+}
+
+/**
  * Resolves the profile on which a verb acts and records it, with its origin and the working context, on the
  * invocation: the name given, else `THOR_CHROME_PROFILE`, else the name derived from the working directory's
  * repository and branch, or from the overrides that stand in for them, else the default.
@@ -194,9 +202,14 @@ export function resolveDerivedProfile(invocation: Invocation, repairCommand: str
   return invocation.resolved;
 }
 
-/** Returns a profile's entry, with the state of its browser as read now. */
+/**
+ * Returns a profile's entry, with the state of its browser as read now, derived from the port at which the profile is
+ * expected to answer when the process list cannot be read.
+ */
 export function resolveProfileEntry(invocation: Invocation, name: string): ProfileEntry {
-  return composeProfileEntry(invocation, name, resolveProfileState(invocation, `${invocation.profilesDir}/${name}`));
+  const dir = `${invocation.profilesDir}/${name}`;
+  const facts = resolveProfileFacts(invocation, dir);
+  return composeProfileEntry(invocation, name, resolveRecordedProfileState(invocation, dir, facts), facts);
 }
 
 /**
@@ -253,6 +266,15 @@ export function resolveProfileFacts(invocation: Invocation, profileDir: string):
     facts.stale = false;
   }
   return facts;
+}
+
+/**
+ * Returns a profile's state, derived from the port at which its facts say that it is expected to answer when the
+ * process list cannot be read.
+ */
+export function resolveRecordedProfileState(invocation: Invocation, dir: string, facts: ProfileFacts): ProfileState {
+  const defaultPort = resolveDefaultPort(facts);
+  return resolveProfileState(invocation, dir, defaultPort === undefined ? undefined : String(defaultPort));
 }
 
 /**

@@ -24,6 +24,17 @@ describe('spawnDetached', () => {
     expect(fs.readFileSync(log, 'utf8')).toBe('out\nerr\nlate\n');
   });
 
+  it('returns the PID of the program that it started, which is the program itself', async () => {
+    using tree = createTempTree({}, { prefix: 'thor-chrome-' });
+    const log = tree.resolve('program.log');
+    const result = runCaller(
+      `console.log(spawnDetached('sh', ['-c', 'echo $$'], { logPath: ${JSON.stringify(log)} }));`,
+    );
+    expect(result.status).toBe(0);
+    await waitFor(() => fs.readFileSync(log, 'utf8') !== '');
+    expect(fs.readFileSync(log, 'utf8')).toBe(result.stdout);
+  });
+
   it('appends the reason to the log when the program cannot be started', async () => {
     using tree = createTempTree({}, { prefix: 'thor-chrome-' });
     const log = tree.resolve('program.log');

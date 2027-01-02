@@ -2,8 +2,8 @@ import { render, type Renderers } from '@williamthorsen/readout';
 
 import { formatLocalDate } from '../portable/date-formats.ts';
 import { type Environment, formatStatus, resolvePalette, resolveStreamOutputStyle } from '../shared/output.ts';
-import { type ThorChromeRefusal, USAGE_CODE } from './invocation.ts';
-import { deriveRecordedPort } from './profiles.ts';
+import { PROCESS_LIST_AGENT_HINT, type ThorChromeRefusal, USAGE_CODE } from './invocation.ts';
+import { deriveRecordedPort, resolveDefaultPort } from './profiles.ts';
 import { describeProfileCount, formatCommandLine } from './render.ts';
 import type {
   DeleteResult,
@@ -152,14 +152,16 @@ function renderList(result: ListResult, context: TextContext): TextLine[] {
     const { facts, isHeadless, name, pid = '', port = '' } = entry;
     const mode = isHeadless === true ? ' headless' : '';
     const derivedPort = deriveRecordedPort(facts);
-    const defaultPort = derivedPort ?? facts.port;
+    const defaultPort = resolveDefaultPort(facts);
     const source = derivedPort === undefined ? 'recorded' : 'derived';
     const defaultNote = defaultPort === undefined ? '' : ` (${source} ${defaultPort})`;
     // A running browser keeps the port that it was launched on, which a later launch would not use
     const divergence = String(defaultPort) === port ? '' : defaultNote;
     const portClause = defaultPort === undefined ? '' : `, port ${defaultPort}`;
+    // A state derived without the process list does not contain a PID
+    const pidClause = entry.pid === undefined ? '' : ` (PID ${pid})`;
     const descriptions = {
-      debugging: `  ${passed} ${name}: debugging${mode} on port ${port}${divergence} (PID ${pid})`,
+      debugging: `  ${passed} ${name}: debugging${mode} on port ${port}${divergence}${pidClause}`,
       deleted: '',
       'running-without-port': `  ${warning} ${name}: running${mode} (PID ${pid}), no debugging port${defaultNote}`,
       stopped: `  ${info} ${name}: stopped${portClause}`,
@@ -185,12 +187,13 @@ function toStdout(lines: readonly string[]): TextLine[] {
 
 /**
  * Returns the warning that the reported state is unknown because the process list could not be read, naming the
- * command to rerun from a terminal.
+ * command to rerun from a terminal and the agent's repair.
  */
 function warnProcessListUnavailable(programName: string, verb: string): TextLine[] {
   return toStderr([
     `${programName}: could not read the process list, so the reported state is unknown rather than stopped`,
     `  Run ${programName} ${verb} from a terminal outside the sandbox.`,
+    `  ${PROCESS_LIST_AGENT_HINT}`,
   ]);
 }
 

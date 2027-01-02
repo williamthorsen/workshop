@@ -12,7 +12,7 @@ import {
 import { findBrowserPid, probeDevtools, PROXIED_PORT } from './browser-process.ts';
 import { readDevtoolsActivePort, removeDevtoolsActivePort } from './devtools-active-port.ts';
 import { composeInstanceLabel, INSTANCE_PAGE_FILE, writeInstancePage } from './instance-page.ts';
-import { type Invocation, refuse, requireCommand, runTolerantly } from './invocation.ts';
+import { type Invocation, PROCESS_LIST_RECOVERY_HINTS, refuse, requireCommand, runTolerantly } from './invocation.ts';
 import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath } from './launch-log.ts';
 import { openPages } from './open-pages.ts';
 import { assertPortAvailable, assertPortFree } from './port-availability.ts';
@@ -120,13 +120,12 @@ export async function launchProfile(
   assertProfileCreatable(invocation, { isCreate: options.isCreate, profile, profileDir });
 
   const running = assertPortAvailable(invocation, { isHeadless: options.isHeadless, port, profile, profileDir });
-  const runningPid = running?.pid;
   const isHeadless = running?.isHeadless ?? options.isHeadless;
   const label = composeInstanceLabel(profile, port);
   const commandLine = composeCommandLine(browserApp, profileDir, options);
 
   // Only a launch that starts the browser opens the instance page
-  const pageFile = runningPid === undefined ? `${profileDir}/${INSTANCE_PAGE_FILE}` : undefined;
+  const pageFile = running === undefined ? `${profileDir}/${INSTANCE_PAGE_FILE}` : undefined;
   const pages = composePages(options.urls, pageFile);
 
   // Because the endpoint alone cannot tell a slow start from a policy refusal, the browser's own output is kept for the
@@ -136,8 +135,14 @@ export async function launchProfile(
   const session = readLaunchSession(invocation);
   const isOpenLaunch = !options.isHeadless && session !== '' && session !== 'Aqua';
   const launchCommand =
-    runningPid === undefined
-      ? composeLaunchCommand(invocation, commandLine, isOpenLaunch ? session : undefined, logFile)
+    running === undefined
+      ? composeLaunchCommand(invocation, {
+          commandLine,
+          logFile,
+          openSession: isOpenLaunch ? session : undefined,
+          profile,
+          profileDir,
+        })
       : undefined;
 
   if (options.isDryRun) return { command: launchCommand, pages, port, profile, type: 'launch-plan' };
@@ -147,7 +152,7 @@ export async function launchProfile(
   // Write no record for an underived profile: The derivation that would say where it came from was lost
   fs.mkdirSync(profileDir, { recursive: true });
   if (invocation.origin !== 'underived') writeProfileRecord(invocation, profileDir, port);
-  let pid = runningPid;
+  let pid = running?.pid;
   if (launchCommand !== undefined) {
     if (pageFile !== undefined) {
       writeInstancePage(invocation, { browser, browserApp, label, launchCommand, logFile, pageFile, port, profile });
@@ -176,6 +181,20 @@ export async function launchProfile(
 interface Deadline {
   startedMilliseconds: number;
   timeout: Timeout;
+}
+
+/**
+ * Refuses a launch through `open` while the process list cannot be read: The browser that `open` starts is not this
+ * process's child, so only the process list can name the PID that the DevTools proxy watches.
+ */
+function assertOpenedBrowserFindable(invocation: Invocation, profile: string, profileDir: string): void {
+  if (findBrowserPid(invocation, profileDir).isReadable) return;
+  throw refuse(
+    invocation,
+    'process-list-unavailable',
+    `could not read the process list, so the browser that open would start for profile '${profile}' cannot be found`,
+    { hints: PROCESS_LIST_RECOVERY_HINTS },
+  );
 }
 
 /**
@@ -208,18 +227,23 @@ async function awaitBrowserEndpoint(invocation: Invocation, profileDir: string, 
 
 /**
  * Returns the PID of the browser that the launch started, which the DevTools proxy watches, refusing with
- * `launch-timeout` when the process list does not show it within the launch budget.
+ * `launch-timeout` when it is not found within the launch budget. The process list names it; while that cannot be
+ * read, the PID of the spawned browser does, once that process is found alive.
  */
 async function awaitBrowserPid(
   invocation: Invocation,
-  launched: { logFile: string; profile: string; profileDir: string },
+  launched: { logFile: string; profile: string; profileDir: string; spawnedPid: number | undefined },
   deadline: Deadline,
 ): Promise<string> {
-  const { logFile, profile, profileDir } = launched;
+  const { logFile, profile, profileDir, spawnedPid } = launched;
   let pid: string | undefined;
   const isFound = await awaitCondition(invocation, deadline, () => {
     const lookup = findBrowserPid(invocation, profileDir);
-    pid = lookup.isReadable ? lookup.pid : undefined;
+    if (lookup.isReadable) {
+      pid = lookup.pid;
+    } else if (spawnedPid !== undefined && invocation.deps.isProcessAlive(spawnedPid)) {
+      pid = String(spawnedPid);
+    }
     return pid !== undefined;
   });
   if (isFound && pid !== undefined) return pid;
@@ -256,16 +280,23 @@ function composeCommandLine(browserApp: string, profileDir: string, options: Lau
 
 /**
  * Returns the command that starts the browser: the command line itself, or, given the launchd session outside the GUI
- * login session that made it necessary, `open` with the command line as its arguments.
+ * login session that made it necessary, `open` with the command line as its arguments, which is refused while the
+ * process list cannot be read.
  */
 function composeLaunchCommand(
   invocation: Invocation,
-  commandLine: readonly string[],
-  openSession: string | undefined,
-  logFile: string,
+  launch: {
+    commandLine: readonly string[];
+    logFile: string;
+    openSession: string | undefined;
+    profile: string;
+    profileDir: string;
+  },
 ): readonly string[] {
+  const { commandLine, logFile, openSession, profile, profileDir } = launch;
   const [browserApp = '', ...args] = commandLine;
   if (openSession === undefined) return commandLine;
+  assertOpenedBrowserFindable(invocation, profile, profileDir);
   const bundle = resolveAppBundle(invocation, browserApp, openSession);
   return ['open', '-g', '-n', '-a', bundle, '--stdout', logFile, '--stderr', logFile, '--args', ...args];
 }
@@ -362,28 +393,26 @@ async function startAndAwaitBrowser(
   const { launchCommand, logFile, openSession, profile, profileDir } = launch;
   // A browser that crashed left its port behind, which would point the launch at a dead endpoint
   removeDevtoolsActivePort(profileDir);
-  startBrowser(invocation, launchCommand, logFile, openSession);
+  const spawnedPid = startBrowser(invocation, launchCommand, logFile, openSession);
   if (!(await awaitBrowserEndpoint(invocation, profileDir, deadline))) {
     throw describeLaunchFailure(invocation, profile, logFile, deadline.timeout.text);
   }
-  return awaitBrowserPid(invocation, { logFile, profile, profileDir }, deadline);
+  return awaitBrowserPid(invocation, { logFile, profile, profileDir, spawnedPid }, deadline);
 }
 
 /**
  * Starts the browser: through `open`, given the launchd session outside the GUI login session that made it necessary,
- * or detached in this session.
+ * or detached in this session. Returns the PID of a browser started detached, which is the browser process because the
+ * command line execs the browser binary, and `undefined` for one started through `open`.
  */
 function startBrowser(
   invocation: Invocation,
   launchCommand: readonly string[],
   logFile: string,
   openSession: string | undefined,
-): void {
+): number | undefined {
   const [program = '', ...args] = launchCommand;
-  if (openSession === undefined) {
-    invocation.deps.spawnDetached(program, args, { logPath: logFile });
-    return;
-  }
+  if (openSession === undefined) return invocation.deps.spawnDetached(program, args, { logPath: logFile });
   // Empty the log first, so that a policy refusal left by an earlier launch is not read back as this one's; open
   // returns once LaunchServices accepts the launch, so it runs in the foreground
   fs.writeFileSync(logFile, '');
@@ -395,5 +424,6 @@ function startBrowser(
       { hints: [SESSION_RECOVERY_HINT] },
     );
   }
+  return undefined;
 }
 // endregion | Helpers

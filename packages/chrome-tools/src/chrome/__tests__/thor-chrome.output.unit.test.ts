@@ -122,11 +122,13 @@ describe('thor-chrome output', () => {
         --- stderr
         thor-chrome: could not read the process list, so the reported state is unknown rather than stopped
           Run thor-chrome list from a terminal outside the sandbox.
+          From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.
 
         --- combined
           WARN   thrive: state unknown, last used 2026-01-02
         thor-chrome: could not read the process list, so the reported state is unknown rather than stopped
           Run thor-chrome list from a terminal outside the sandbox.
+          From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.
 
         $ list --json
         exit 0
@@ -180,11 +182,13 @@ describe('thor-chrome output', () => {
         --- stderr
         thor-chrome: could not read the process list, so the reported state is unknown rather than stopped
           Run thor-chrome status from a terminal outside the sandbox.
+          From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.
 
         --- combined
         thrive: unknown, endpoint http://127.0.0.1:48387
         thor-chrome: could not read the process list, so the reported state is unknown rather than stopped
           Run thor-chrome status from a terminal outside the sandbox.
+          From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.
 
         $ status thrive --json
         exit 0
@@ -327,10 +331,12 @@ describe('thor-chrome output', () => {
         --- stderr
         thor-chrome: could not read the process list, so the state of profile 'thrive' is unknown
           Run this command from a terminal outside the sandbox.
+          From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.
 
         --- combined
         thor-chrome: could not read the process list, so the state of profile 'thrive' is unknown
           Run this command from a terminal outside the sandbox.
+          From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.
         "
       `);
       await expect(transcribe(make(), ['quit', 'thrive', '--json'])).resolves.toMatchInlineSnapshot(`

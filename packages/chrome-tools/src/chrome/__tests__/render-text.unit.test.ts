@@ -140,6 +140,7 @@ describe(renderResultText, () => {
       'stdout: thrive: unknown, endpoint http://127.0.0.1:1',
       'stderr: thor-chrome: could not read the process list, so the reported state is unknown rather than stopped',
       'stderr:   Run thor-chrome status from a terminal outside the sandbox.',
+      'stderr:   From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.',
     ]);
   });
 });

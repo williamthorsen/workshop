@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+
+import { readDevtoolsBrowserPath } from './devtools-active-port.ts';
 import { type Invocation, runTolerantly } from './invocation.ts';
 
 /** What a search of the process list found for a profile. */
@@ -32,6 +35,32 @@ export type ProfileStateName = 'debugging' | 'running-without-port' | 'stopped' 
 
 /** The argv port of a browser that chooses its own port and is served through a DevTools proxy. */
 export const PROXIED_PORT = '0';
+
+/**
+ * The file that a running browser holds in its profile directory: a symlink to `<host>-<pid>`, whose target does not
+ * exist as a file.
+ */
+export const SINGLETON_LOCK_FILE = 'SingletonLock';
+
+/**
+ * Derives a profile's state without the process list, from its profile directory and the DevTools endpoint on the port
+ * at which the profile is expected to answer. The state does not contain a PID.
+ *
+ * The browser on the port is this profile's only when the browser path that `/json/version` reports equals the one in
+ * the profile's `DevToolsActivePort`. The profile is stopped only when nothing listens on the port and the directory
+ * does not contain `SingletonLock`. Anything else is `unknown`.
+ */
+export function deriveProfileState(invocation: Invocation, profileDir: string, port: string): ProfileState {
+  const absent = { isHeadless: undefined, pid: undefined, port: undefined, proxyPid: undefined };
+  const endpoint = readEndpoint(invocation, port);
+  if (endpoint.kind === 'closed') {
+    return { ...absent, state: hasSingletonLock(profileDir) ? 'unknown' : 'stopped' };
+  }
+  if (endpoint.kind === 'browser' && endpoint.browserPath === readDevtoolsBrowserPath(profileDir)) {
+    return { ...absent, isHeadless: endpoint.isHeadless, port, state: 'debugging' };
+  }
+  return { ...absent, state: 'unknown' };
+}
 
 /** Returns the process listening on a port, or `undefined` when the port is free. */
 export function describePortListener(invocation: Invocation, port: string): PortListener | undefined {
@@ -118,11 +147,18 @@ export function readDebuggingPort(invocation: Invocation, pid: string): string |
  * A browser started on port `0` is served through a DevTools proxy, whose argv contains the advertised port; without
  * one, the browser is unresponsive and has no advertised port. A browser started on any other port predates the proxy
  * and serves that port itself.
+ *
+ * When the process list cannot be read, a caller that passes the port at which the profile is expected to answer gets
+ * the state that `deriveProfileState` derives; any other caller gets `unknown`.
  */
-export function resolveProfileState(invocation: Invocation, profileDir: string): ProfileState {
+export function resolveProfileState(invocation: Invocation, profileDir: string, expectedPort?: string): ProfileState {
   const absent = { isHeadless: undefined, pid: undefined, port: undefined, proxyPid: undefined };
   const lookup = findBrowserPid(invocation, profileDir);
-  if (!lookup.isReadable) return { ...absent, state: 'unknown' };
+  if (!lookup.isReadable) {
+    return expectedPort === undefined
+      ? { ...absent, state: 'unknown' }
+      : deriveProfileState(invocation, profileDir, expectedPort);
+  }
   const { pid } = lookup;
   if (pid === undefined) return { ...absent, state: 'stopped' };
   const isHeadless = readIsHeadless(invocation, pid);
@@ -141,15 +177,64 @@ export function resolveProfileState(invocation: Invocation, profileDir: string):
 
 // region | Helpers
 
+/** `curl`'s exit status when it could not connect, which means that nothing listens on the port. */
+const CURL_CONNECT_FAILED_STATUS = 7;
+
+/** What the DevTools endpoint on a port reports: nothing listening, a listener that is not a browser, or a browser. */
+type EndpointReading =
+  { kind: 'closed' } | { kind: 'other' } | { browserPath: string; isHeadless: boolean; kind: 'browser' };
+
 /** Escapes the dots of a path for a `pgrep` pattern. */
 function escapeDots(path: string): string {
   return path.replaceAll('.', String.raw`\.`);
+}
+
+/**
+ * Reports whether a profile directory contains `SingletonLock`. Only a proven absence counts as none, so a directory
+ * that cannot be read reports a lock.
+ */
+function hasSingletonLock(profileDir: string): boolean {
+  try {
+    fs.lstatSync(`${profileDir}/${SINGLETON_LOCK_FILE}`);
+    return true;
+  } catch (error) {
+    return !(error instanceof Error && 'code' in error && error.code === 'ENOENT');
+  }
+}
+
+/** Returns whether a value is a non-array object. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Returns a process's command line, or an empty string when it cannot be read. */
 function readCommandLine(invocation: Invocation, pid: string): string {
   const result = runTolerantly(invocation, 'ps', ['-o', 'command=', '-p', pid]);
   return result.status === 0 ? result.stdout : '';
+}
+
+/**
+ * Reads the `/json/version` document on a port. A document without a browser `webSocketDebuggerUrl` or a `User-Agent`
+ * reads as a listener other than a browser, since neither the browser's identity nor its mode can be read from it.
+ */
+function readEndpoint(invocation: Invocation, port: string): EndpointReading {
+  const url = `http://127.0.0.1:${port}/json/version`;
+  const result = runTolerantly(invocation, 'curl', ['--silent', '--max-time', '1', url]);
+  if (result.status === CURL_CONNECT_FAILED_STATUS) return { kind: 'closed' };
+  if (result.status !== 0) return { kind: 'other' };
+  let version: unknown;
+  try {
+    version = JSON.parse(result.stdout);
+  } catch {
+    return { kind: 'other' };
+  }
+  if (!isRecord(version)) return { kind: 'other' };
+  const socketUrl = version['webSocketDebuggerUrl'];
+  const userAgent = version['User-Agent'];
+  if (typeof socketUrl !== 'string' || typeof userAgent !== 'string') return { kind: 'other' };
+  const browserPath = /^wss?:\/\/[^/]+(\/devtools\/browser\/\S+)$/.exec(socketUrl)?.[1];
+  if (browserPath === undefined) return { kind: 'other' };
+  return { browserPath, isHeadless: userAgent.includes('HeadlessChrome'), kind: 'browser' };
 }
 
 // endregion | Helpers
