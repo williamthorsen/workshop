@@ -176,6 +176,17 @@ describe('memex store fix', () => {
     expect(tree.read(EVENT)).toBe(EVENT_CONTENT);
   });
 
+  it('resolves a link in a table cell, and keeps its escaped separator when it rewrites the slug', async () => {
+    const table = `| Who |\n| --- |\n| [[jane-doe--${IDS.a}\\|Jane]] [[old-name--${IDS.a}#Bio\\|Jane]] |`;
+    using tree = createTempTree({ ...storeFiles(), [FACT]: renderRecord({ id: IDS.c, title: 'A fact' }, table) });
+
+    const { exitCode } = await fix(tree, [FACT]);
+
+    expect(exitCode).toBe(0);
+    expect(tree.read(FACT)).toContain(`| [[jane-doe--${IDS.a}\\|Jane]] [[jane-doe--${IDS.a}#Bio\\|Jane]] |`);
+    expect((await check(tree)).stdout).not.toContain(FACT);
+  });
+
   it('leaves a link without a label when the title would break it, and warns', async () => {
     using tree = createTempTree({
       ...storeFiles(),
