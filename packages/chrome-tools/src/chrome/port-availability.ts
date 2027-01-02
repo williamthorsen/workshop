@@ -1,4 +1,5 @@
 import {
+  deriveProfileState,
   describePortListener,
   findBrowserPid,
   findProcessProfile,
@@ -22,15 +23,25 @@ import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath } from './launch-log
  * browser process, whose argv contains the port that it actually owns, or `0` when its DevTools proxy's argv contains
  * the advertised one, before the DevTools endpoint is probed: A probe alone identifies some browser on the port, not
  * this profile's.
+ *
+ * When the process list cannot be read, the state is the one that `deriveProfileState` derives for the requested port:
+ * A browser that answers there is attached to without a PID, a stopped profile is launched, and any other profile is
+ * refused, because a browser running on another port or without its proxy cannot be told from a stopped one.
  */
 export function assertPortAvailable(
   invocation: Invocation,
   request: { isHeadless: boolean; port: string; profile: string; profileDir: string },
-): { isHeadless: boolean; isProxyMissing: boolean; pid: string } | undefined {
+): { isHeadless: boolean; isProxyMissing: boolean; pid: string | undefined } | undefined {
   const { isHeadless, port, profile, profileDir } = request;
   const { programName: name } = invocation;
   const lookup = findBrowserPid(invocation, profileDir);
   if (!lookup.isReadable) {
+    const derived = deriveProfileState(invocation, profileDir, port);
+    if (derived.state === 'stopped') return;
+    if (derived.state === 'debugging' && derived.isHeadless !== undefined) {
+      assertMode(invocation, { isHeadless, isRunningHeadless: derived.isHeadless, pid: undefined, profile });
+      return { isHeadless: derived.isHeadless, isProxyMissing: false, pid: undefined };
+    }
     throw refuse(
       invocation,
       'process-list-unavailable',
@@ -44,7 +55,8 @@ export function assertPortAvailable(
     const argvPort = readDebuggingPort(invocation, pid);
     const runningPort = argvPort === PROXIED_PORT ? findProxy(invocation, profileDir)?.port : argvPort;
     if (argvPort === PROXIED_PORT && runningPort === undefined) {
-      const isRunningHeadless = assertMode(invocation, { isHeadless, pid, profile });
+      const isRunningHeadless = readIsHeadless(invocation, pid);
+      assertMode(invocation, { isHeadless, isRunningHeadless, pid, profile });
       assertPortFree(invocation, port);
       return { isHeadless: isRunningHeadless, isProxyMissing: true, pid };
     }
@@ -71,7 +83,8 @@ export function assertPortAvailable(
         },
       );
     }
-    const isRunningHeadless = assertMode(invocation, { isHeadless, pid, profile });
+    const isRunningHeadless = readIsHeadless(invocation, pid);
+    assertMode(invocation, { isHeadless, isRunningHeadless, pid, profile });
     if (!probeDevtools(invocation, port)) {
       const logFile = resolveLogPath(invocation, profile);
       if (readLogFile(logFile).includes(POLICY_DENIAL_MESSAGE)) {
@@ -126,16 +139,19 @@ export function assertPortFree(invocation: Invocation, port: string): void {
 
 // region | Helpers
 
-/** Refuses a launch whose mode, headless or windowed, differs from the running browser's, and returns that mode. */
-function assertMode(invocation: Invocation, request: { isHeadless: boolean; pid: string; profile: string }): boolean {
-  const { isHeadless, pid, profile } = request;
-  const isRunningHeadless = readIsHeadless(invocation, pid);
-  if (isRunningHeadless === isHeadless) return isRunningHeadless;
+/** Refuses a launch whose mode, headless or windowed, differs from the running browser's. */
+function assertMode(
+  invocation: Invocation,
+  request: { isHeadless: boolean; isRunningHeadless: boolean; pid: string | undefined; profile: string },
+): void {
+  const { isHeadless, isRunningHeadless, pid, profile } = request;
+  if (isRunningHeadless === isHeadless) return;
   const [running, requested] = isRunningHeadless ? ['headless', 'windowed'] : ['windowed', 'headless'];
+  const pidClause = pid === undefined ? '' : ` (PID ${pid})`;
   throw refuse(
     invocation,
     'mode-mismatch',
-    `profile '${profile}' is running ${running} (PID ${pid}), so a ${requested} launch cannot use it`,
+    `profile '${profile}' is running ${running}${pidClause}, so a ${requested} launch cannot use it`,
     { hints: [`Quit it first: ${invocation.programName} quit ${profile}`] },
   );
 }

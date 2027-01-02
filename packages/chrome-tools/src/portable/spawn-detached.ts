@@ -1,8 +1,15 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
-/** Starts a program that outlives the caller, writing its output to a log. */
-export type SpawnDetached = (program: string, args: readonly string[], options: SpawnDetachedOptions) => void;
+/**
+ * Starts a program that outlives the caller, writing its output to a log, and returns its PID, or `undefined` when it
+ * could not be started.
+ */
+export type SpawnDetached = (
+  program: string,
+  args: readonly string[],
+  options: SpawnDetachedOptions,
+) => number | undefined;
 
 export interface SpawnDetachedOptions {
   env?: NodeJS.ProcessEnv;
@@ -23,6 +30,7 @@ export const spawnDetached: SpawnDetached = (program, args, options) => {
       fs.appendFileSync(options.logPath, `${program}: ${error.message}\n`);
     });
     child.unref();
+    return child.pid;
   } finally {
     fs.closeSync(fd);
   }
