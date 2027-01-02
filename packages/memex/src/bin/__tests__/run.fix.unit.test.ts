@@ -176,6 +176,40 @@ describe('memex store fix', () => {
     expect(tree.read(EVENT)).toBe(EVENT_CONTENT);
   });
 
+  it('resolves a link in a table cell, and keeps its escaped separator when it rewrites the slug', async () => {
+    const table = `| Who |\n| --- |\n| [[jane-doe--${IDS.a}\\|Jane]] [[old-name--${IDS.a}#Bio\\|Jane]] |`;
+    using tree = createTempTree({ ...storeFiles(), [FACT]: renderRecord({ id: IDS.c, title: 'A fact' }, table) });
+
+    const { exitCode } = await fix(tree, [FACT]);
+
+    expect(exitCode).toBe(0);
+    expect(tree.read(FACT)).toContain(String.raw`| [[jane-doe--${IDS.a}\|Jane]] [[jane-doe--${IDS.a}#Bio\|Jane]] |`);
+    expect((await check(tree)).stdout).not.toContain(FACT);
+  });
+
+  it('escapes the separator of a label that it adds in a table cell', async () => {
+    const table = `| Fact |\n| --- |\n| [[a-fact--${IDS.c}]] |\n\nSee [[a-fact--${IDS.c}]].`;
+    using tree = createTempTree({ ...storeFiles(), [PERSON]: renderRecord({ id: IDS.a, title: 'Jane Doe' }, table) });
+
+    await fix(tree, [PERSON]);
+
+    expect(tree.read(PERSON)).toContain(`| [[a-fact--${IDS.c}\\|A fact]] |\n\nSee [[a-fact--${IDS.c}|A fact]].`);
+  });
+
+  it('leaves a link in a table cell without a label when the title contains a `|`, and warns', async () => {
+    const table = `| Fact |\n| --- |\n| [[a-fact--${IDS.c}]] |`;
+    using tree = createTempTree({
+      ...storeFiles(),
+      [PERSON]: renderRecord({ id: IDS.a, title: 'Jane Doe' }, table),
+      [FACT]: renderRecord({ id: IDS.c, title: 'A | B' }),
+    });
+
+    const { stderr } = await fix(tree, [PERSON]);
+
+    expect(stderr).toMatch(new RegExp(`^${PERSON}: warning label-not-written: The link on line 3 `, 'm'));
+    expect(tree.read(PERSON)).toContain(`| [[a-fact--${IDS.c}]] |`);
+  });
+
   it('leaves a link without a label when the title would break it, and warns', async () => {
     using tree = createTempTree({
       ...storeFiles(),
