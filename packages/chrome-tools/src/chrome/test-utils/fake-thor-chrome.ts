@@ -71,9 +71,6 @@ export interface FakeThorChromeOptions {
  */
 export const LAUNCHED_PID = '5150';
 
-/** The PID that `spawnDetached` returns for a process other than a browser, such as a DevTools proxy. */
-const SPAWNED_PROXY_PID = 6160;
-
 /** The port that a browser started by the run records in `DevToolsActivePort`. */
 export const LAUNCHED_BROWSER_PORT = '53001';
 
@@ -190,9 +187,8 @@ export function makeFakeThorChrome(options: FakeThorChromeOptions = {}): FakeTho
     },
     spawnDetached: (program, args, spawnOptions) => {
       spawned.push({ args, options: spawnOptions, program });
-      if (program === process.execPath) return SPAWNED_PROXY_PID;
-      recordLaunch(args);
-      return Number(LAUNCHED_PID);
+      if (program !== process.execPath) recordLaunch(args);
+      return program === process.execPath ? undefined : Number(LAUNCHED_PID);
     },
     startCdpProxy: ({ listenPort, upstreamPort }) => {
       const proxy = { isClosed: false, listenPort, upstreamPort };

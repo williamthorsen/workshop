@@ -134,10 +134,15 @@ export async function launchProfile(
 
   const session = readLaunchSession(invocation);
   const isOpenLaunch = !options.isHeadless && session !== '' && session !== 'Aqua';
-  if (running === undefined && isOpenLaunch) assertOpenedBrowserFindable(invocation, profile, profileDir);
   const launchCommand =
     running === undefined
-      ? composeLaunchCommand(invocation, commandLine, isOpenLaunch ? session : undefined, logFile)
+      ? composeLaunchCommand(invocation, {
+          commandLine,
+          logFile,
+          openSession: isOpenLaunch ? session : undefined,
+          profile,
+          profileDir,
+        })
       : undefined;
 
   if (options.isDryRun) return { command: launchCommand, pages, port, profile, type: 'launch-plan' };
@@ -275,16 +280,23 @@ function composeCommandLine(browserApp: string, profileDir: string, options: Lau
 
 /**
  * Returns the command that starts the browser: the command line itself, or, given the launchd session outside the GUI
- * login session that made it necessary, `open` with the command line as its arguments.
+ * login session that made it necessary, `open` with the command line as its arguments, which is refused while the
+ * process list cannot be read.
  */
 function composeLaunchCommand(
   invocation: Invocation,
-  commandLine: readonly string[],
-  openSession: string | undefined,
-  logFile: string,
+  launch: {
+    commandLine: readonly string[];
+    logFile: string;
+    openSession: string | undefined;
+    profile: string;
+    profileDir: string;
+  },
 ): readonly string[] {
+  const { commandLine, logFile, openSession, profile, profileDir } = launch;
   const [browserApp = '', ...args] = commandLine;
   if (openSession === undefined) return commandLine;
+  assertOpenedBrowserFindable(invocation, profile, profileDir);
   const bundle = resolveAppBundle(invocation, browserApp, openSession);
   return ['open', '-g', '-n', '-a', bundle, '--stdout', logFile, '--stderr', logFile, '--args', ...args];
 }
