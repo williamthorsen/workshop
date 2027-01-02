@@ -199,8 +199,8 @@ catalogs:
       specifier: 5.1.2
       version: 5.1.2
     '@williamthorsen/nmr':
-      specifier: 2.11.0
-      version: 2.11.0
+      specifier: 2.11.1
+      version: 2.11.1
     '@williamthorsen/readout':
       specifier: 0.2.0
       version: 0.2.0
@@ -322,10 +322,10 @@ importers:
         version: 25.0.0(@typescript-eslint/parser@8.79.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(@vitest/eslint-plugin@1.6.30(@typescript-eslint/eslint-plugin@8.79.0(@typescript-eslint/parser@8.79.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)(vitest@5.1.2))(eslint@10.17.0(jiti@2.7.0))(readyup@packages+readyup)(typescript@6.0.3)
       '@williamthorsen/nmr':
         specifier: 'catalog:'
-        version: 2.11.0(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
+        version: 2.11.1(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
       '@williamthorsen/release-kit':
-        specifier: 18.9.1
-        version: 18.9.1
+        specifier: 18.9.2
+        version: 18.9.2
       '@williamthorsen/strict-lint':
         specifier: 17.1.0
         version: 17.1.0(eslint@10.17.0(jiti@2.7.0))
@@ -862,7 +862,7 @@ importers:
         version: 4.0.3
       '@williamthorsen/nmr':
         specifier: 'catalog:'
-        version: 2.11.0(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
+        version: 2.11.1(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)
       '@williamthorsen/toolbelt.filesystem':
         specifier: 'catalog:'
         version: 0.12.2
@@ -2104,8 +2104,8 @@ packages:
     resolution: {integrity: sha512-3c/MeSzHBVs9seatZ7Xf57e/618g1PD7pDCboH0dOGI6Ac0Koa1vl0CUwjpojqZLrfUepu2c7iM69fK71ZP31Q==}
     engines: {node: '>=24.16.0'}
 
-  '@williamthorsen/nmr@2.11.0':
-    resolution: {integrity: sha512-O1mDT96dLbKS5bNs97UzjFUDwWhLa69YqPCzJfXOJHvkAFpYQmHk0UXfhuG8KWKqWy0obAl6FITlMdbxhV18Qg==}
+  '@williamthorsen/nmr@2.11.1':
+    resolution: {integrity: sha512-ZOMRGOrY0MJaNiPR6AMeTInG4sRO6V4gxy4dGvRvgUQ+Yoc6OvJLf/onZVlr0mjMPSgpVgUxQgXi+padEieDyw==}
     engines: {node: '>=24.16.0', pnpm: '>=11'}
     hasBin: true
     peerDependencies:
@@ -2124,8 +2124,8 @@ packages:
     resolution: {integrity: sha512-PG6JlaT2Mnf+qCt3eQVojgGzjjEZQmZ4tK5rcMZovDb25wAYSGROdNnsHucgm0sNkOolF5/Mrv71RLgKijdb1Q==}
     engines: {node: '>=24'}
 
-  '@williamthorsen/release-kit@18.9.1':
-    resolution: {integrity: sha512-YEQZ1clRi0mNonNivjsr98Kmzt8kqY8fOpDeacIda9nQCkRnULJpJ/rUVQSbk9AHgNLRMKjI5faQe5l0yr4F4g==}
+  '@williamthorsen/release-kit@18.9.2':
+    resolution: {integrity: sha512-IO4X5ADLWPKtoX6cuovNqDzvak4dP+kll197oc3TiY1QQ81NsUgx/Tepj9zqvEaF/jKKddBvkg3V+q8+jq53KA==}
     engines: {node: '>=24.16.0'}
     hasBin: true
 
@@ -2601,8 +2601,8 @@ packages:
   domutils@3.2.2:
     resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
 
-  electron-to-chromium@1.5.517:
-    resolution: {integrity: sha512-xLabu7/GolFWpERFLb/RNIVTAsOEmMfWHcCwFnv0I5yqs9O5FMpMxrmSiceqan+qmqLP9JxM9BLVB0TCzVGAqw==}
+  electron-to-chromium@1.5.518:
+    resolution: {integrity: sha512-cxFDu0L6zmUM+dcVmAk9AbxsRN6rMIoL93bldEG6dgoSWl1SCV/VfZP0eNT49pR0me3F5VsCMak6Ilwd33FlOg==}
 
   email-reply-parser@3.0.2:
     resolution: {integrity: sha512-9KKNItG8a2REvJ15rDCMoHLDJN1B7AMtVClpJH6LfcJF6ypCcC9SfRr9UIz5WoultCEi8VzqyJl+BjN57xe9Yg==}
@@ -2976,8 +2976,8 @@ packages:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
     engines: {node: '>= 4'}
 
-  ignore@7.0.18:
-    resolution: {integrity: sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g==}
+  ignore@7.0.19:
+    resolution: {integrity: sha512-dCpERGuqnM2t8mqY1DeOi3McgAs3IgQvh/VR26Zlh6MAxw8xjhTt3P07W4jSxHltgraoTQ7cGosQpGmvB6by3A==}
     engines: {node: '>= 4'}
 
   imurmurhash@0.1.4:
@@ -3215,8 +3215,8 @@ packages:
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
-  lru-cache@11.6.8:
-    resolution: {integrity: sha512-i5hM0ZXY5JtjWdztpdosleuUR+K6aeGoSVFH/Z7lDjIqUnnBtE/2HtDUvlunLvWM1o/iGRUmjzV6mN1iDgtCyA==}
+  lru-cache@11.6.9:
+    resolution: {integrity: sha512-S9Si6keZAP3+JCmr+SK2GnQlSatozVlPCuiZfo5/afBiDKVBfn1f7m5W2VcAk5IgeztzvsfM7Qe8ndF4f5F+jQ==}
     engines: {node: 20 || >=22}
 
   magic-string@1.5.4:
@@ -4122,7 +4122,7 @@ snapshots:
     dependencies:
       escape-string-regexp: 4.0.0
       eslint: 10.17.0(jiti@2.7.0)
-      ignore: 7.0.18
+      ignore: 7.0.19
 
   '@eslint-community/eslint-utils@4.10.1(eslint@10.17.0(jiti@2.7.0))':
     dependencies:
@@ -4555,7 +4555,7 @@ snapshots:
       '@typescript-eslint/utils': 8.79.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
       '@typescript-eslint/visitor-keys': 8.79.0
       eslint: 10.17.0(jiti@2.7.0)
-      ignore: 7.0.18
+      ignore: 7.0.19
       natural-compare: 1.4.0
       ts-api-utils: 2.5.1(typescript@6.0.3)
       typescript: 6.0.3
@@ -4826,7 +4826,7 @@ snapshots:
       diff: 9.0.0
       yaml: 2.9.1
 
-  '@williamthorsen/nmr@2.11.0(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)':
+  '@williamthorsen/nmr@2.11.1(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@williamthorsen/nmr-core': 0.16.6
       '@williamthorsen/toolbelt.errors': 0.12.1
@@ -4844,11 +4844,11 @@ snapshots:
 
   '@williamthorsen/readout@0.2.0': {}
 
-  '@williamthorsen/release-kit@18.9.1':
+  '@williamthorsen/release-kit@18.9.2':
     dependencies:
       '@williamthorsen/change-grammar': 0.5.1
       '@williamthorsen/nmr-core': 0.16.6
-      '@williamthorsen/toolbelt.errors': 0.12.0
+      '@williamthorsen/toolbelt.errors': 0.12.1
       json-stringify-pretty-compact: 4.0.0
       semver: 7.8.6
       yaml: 2.9.1
@@ -5116,7 +5116,7 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.46
       caniuse-lite: 1.0.30001835
-      electron-to-chromium: 1.5.517
+      electron-to-chromium: 1.5.518
       node-releases: 2.0.72
       update-browserslist-db: 1.4.1(browserslist@4.30.0)
 
@@ -5297,7 +5297,7 @@ snapshots:
       domelementtype: 2.3.0
       domhandler: 5.0.3
 
-  electron-to-chromium@1.5.517: {}
+  electron-to-chromium@1.5.518: {}
 
   email-reply-parser@3.0.2: {}
 
@@ -5685,7 +5685,7 @@ snapshots:
 
   hosted-git-info@9.0.3:
     dependencies:
-      lru-cache: 11.6.8
+      lru-cache: 11.6.9
 
   html-to-text@10.0.1:
     dependencies:
@@ -5710,7 +5710,7 @@ snapshots:
 
   ignore@5.3.2: {}
 
-  ignore@7.0.18: {}
+  ignore@7.0.19: {}
 
   imurmurhash@0.1.4: {}
 
@@ -5893,7 +5893,7 @@ snapshots:
 
   long@5.3.2: {}
 
-  lru-cache@11.6.8: {}
+  lru-cache@11.6.9: {}
 
   magic-string@1.5.4:
     dependencies:

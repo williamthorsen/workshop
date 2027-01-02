@@ -25,7 +25,7 @@
     "@vitest/eslint-plugin": "1.6.30",
     "@williamthorsen/eslint-config-typescript": "25.0.0",
     "@williamthorsen/nmr": "catalog:",
-    "@williamthorsen/release-kit": "18.9.1",
+    "@williamthorsen/release-kit": "18.9.2",
     "@williamthorsen/strict-lint": "17.1.0",
     "@williamthorsen/toolbelt.errors": "catalog:",
     "@williamthorsen/toolbelt.vitest": "catalog:",
