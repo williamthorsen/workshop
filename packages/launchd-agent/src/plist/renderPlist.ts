@@ -22,12 +22,17 @@ export interface AgentSpec {
 /**
  * When launchd starts the agent beyond its start at load: never again, every `startIntervalSec` seconds, skipping
  * rather than queueing an interval missed during sleep, at each `startCalendarInterval` time, running a time missed
- * during sleep at the next wake, or again whenever its process exits.
+ * during sleep at the next wake, or again whenever its process exits. Only a calendar trigger can skip the start at
+ * load.
  */
 export type AgentTrigger =
   | { runAtLoad: true }
   | { startIntervalSec: number }
-  | { startCalendarInterval: AgentCalendarTime | readonly AgentCalendarTime[] }
+  | {
+      /** Skips the start at load, at each login and install, so that the agent runs only at its calendar times. */
+      runAtLoad?: false;
+      startCalendarInterval: AgentCalendarTime | readonly AgentCalendarTime[];
+    }
   | { keepAlive: true };
 
 /** What `renderPlist` takes from the machine rather than from the spec. */
@@ -66,9 +71,7 @@ ${renderKeepAlive(trigger)}  <key>Label</key>
   <array>
 ${argumentLines.join('\n')}
   </array>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>StandardErrorPath</key>
+${renderRunAtLoad(trigger)}  <key>StandardErrorPath</key>
   <string>${escapeXml(logDir)}/stderr.log</string>
   <key>StandardOutPath</key>
   <string>${escapeXml(logDir)}/stdout.log</string>
@@ -136,6 +139,12 @@ function renderInterval(trigger: AgentTrigger): string {
 /** Renders the `KeepAlive` entry, which sorts before the label, for a keep-alive trigger. */
 function renderKeepAlive(trigger: AgentTrigger): string {
   return 'keepAlive' in trigger ? '  <key>KeepAlive</key>\n  <true/>\n' : '';
+}
+
+/** Renders the `RunAtLoad` entry, which is false only for a calendar trigger that skips the start at load. */
+function renderRunAtLoad(trigger: AgentTrigger): string {
+  const runAtLoad = !('startCalendarInterval' in trigger && trigger.runAtLoad === false);
+  return `  <key>RunAtLoad</key>\n  <${runAtLoad}/>\n`;
 }
 
 // endregion | Helpers

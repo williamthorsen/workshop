@@ -124,6 +124,19 @@ describe(renderPlist, () => {
     expect(plist).not.toContain('StartInterval<');
   });
 
+  it.each([
+    ['one calendar time', { hour: 3 }],
+    ['several calendar times', [{ hour: 3 }, { weekday: 1 }]],
+  ])('does not start a calendar agent at load when its trigger opts out, for %s', (_description, times) => {
+    const plist = renderPlist(
+      { ...spec, trigger: { runAtLoad: false, startCalendarInterval: times } },
+      { homebrewBin },
+    );
+
+    expect(plist).toContain('</array>\n  <key>RunAtLoad</key>\n  <false/>\n  <key>StandardErrorPath</key>');
+    expect(plist).not.toContain('<true/>');
+  });
+
   it('renders a one-time list exactly as the bare time', () => {
     const time = { hour: 3, minute: 0 };
 
