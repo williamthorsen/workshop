@@ -10,7 +10,7 @@ export interface BodyLink {
   readonly start: number;
   /** The offset in the body just past the link's closing `]]`. */
   readonly end: number;
-  /** The text before any `#` and `|`. */
+  /** The text before any `#` and the label separator, `|` or the `\|` that a table cell requires. */
   readonly target: string;
   readonly heading?: string;
   readonly label?: string;
@@ -54,18 +54,27 @@ export function parseBodyLinks(body: string): BodyLink[] {
 
 // region | Helpers
 
+/** Finds the first label separator: a `|`, or `\|`, the form of a `|` escaped in a table cell. */
+function findLabelSeparator(raw: string): { index: number; length: number } | undefined {
+  const index = raw.indexOf('|');
+  if (index === -1) return undefined;
+  return index > 0 && raw[index - 1] === '\\' ? { index: index - 1, length: 2 } : { index, length: 1 };
+}
+
+/** Blanks each code span of a line, keeping its length so that offsets stay true. */
 function maskCodeSpans(line: string): string {
   return line.replaceAll(/(`+)(.+?)\1(?!`)/g, (span) => ' '.repeat(span.length));
 }
 
+/** Reads the text between a link's brackets into its target, heading, label, and reference. */
 function readLink(
   raw: string,
   isEmbed: boolean,
   span: { line: number; start: number; end: number },
 ): BodyLink | undefined {
-  const labelSeparator = raw.indexOf('|');
-  const destination = labelSeparator === -1 ? raw : raw.slice(0, labelSeparator);
-  const label = labelSeparator === -1 ? undefined : raw.slice(labelSeparator + 1);
+  const separator = findLabelSeparator(raw);
+  const destination = separator === undefined ? raw : raw.slice(0, separator.index);
+  const label = separator === undefined ? undefined : raw.slice(separator.index + separator.length);
   const headingSeparator = destination.indexOf('#');
   const target = (headingSeparator === -1 ? destination : destination.slice(0, headingSeparator)).trim();
   const heading = headingSeparator === -1 ? undefined : destination.slice(headingSeparator + 1).trim();

@@ -17,6 +17,23 @@ describe(parseBodyLinks, () => {
     ]);
   });
 
+  it('reads `\\|`, the separator escaped in a table cell, without its backslash', () => {
+    const body = `| [[${STEM}\\|Jane]] | [[${STEM}#Early life\\|Jane's youth]] |`;
+
+    expect(parseBodyLinks(body).map(({ target, heading, label }) => ({ target, heading, label }))).toStrictEqual([
+      { target: STEM, heading: undefined, label: 'Jane' },
+      { target: STEM, heading: 'Early life', label: "Jane's youth" },
+    ]);
+    expect(parseBodyLinks(body)[0]).toMatchObject({ raw: `${STEM}\\|Jane`, reference: { form: 'stem', ulid: ULID } });
+  });
+
+  it('splits at the first separator, so that a label may contain either form', () => {
+    const [escaped, bare] = parseBodyLinks(`[[${STEM}\\|a|b]] [[${STEM}|a\\|b]]`);
+
+    expect(escaped).toMatchObject({ target: STEM, label: 'a|b' });
+    expect(bare).toMatchObject({ target: STEM, label: 'a\\|b' });
+  });
+
   it('reads an embed whose target is a reference, and omits one whose target is not', () => {
     const links = parseBodyLinks(`![[${STEM}]] ![[diagram.png]]`);
 
