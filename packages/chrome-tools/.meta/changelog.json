@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.10.0",
+    "date": "2027-01-02",
+    "sections": [
+      {
+        "title": "🎉 Features",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Adds the `profile-lock-failed` error code to `thor-chrome`, which a launch returns as soon as the browser's log shows that it could not lock its profile directory and exited, in place of a `launch-timeout` reported at the end of the launch timeout; the error names the log in its `log` field and lists the terminal and agent repairs. (#1250)",
+            "hash": "5de359eb669f36a61a0209ce663b67f80a818cc9",
+            "entry": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.9.0",
     "date": "2027-01-02",
     "sections": [

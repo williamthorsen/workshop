@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.10.0 — 2027-01-02
+
+### 🎉 Features
+
+- Adds the `profile-lock-failed` error code to `thor-chrome`, which a launch returns as soon as the browser's log shows that it could not lock its profile directory and exited, in place of a `launch-timeout` reported at the end of the launch timeout; the error names the log in its `log` field and lists the terminal and agent repairs. (#1250)
+
 ## 0.9.0 — 2027-01-02
 
 ### 🎉 Features
