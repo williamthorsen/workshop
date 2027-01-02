@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.8.0 — 2027-01-02
+
+### 🎉 Features
+
+- Adds a `runAtLoad: false` option to the `startCalendarInterval` trigger, which stops launchd from also starting the agent at each login and install. `renderPlist` writes it to the plist, and `readAgentSpec` reads it back. (#1249)
+
 ## 0.7.0 — 2026-12-31
 
 ### 🎉 Features

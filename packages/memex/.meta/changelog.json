@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.5.1",
+    "date": "2027-01-02",
+    "sections": [
+      {
+        "title": "🐛 Bug fixes",
+        "audience": "all",
+        "items": [
+          {
+            "description": "Fixes the issue that memex read the backslash of a table-escaped link such as `[[target\\|label]]` as part of the target, which `memex store check` then reported as an unresolved reference. (#1248)",
+            "hash": "bdfb431fb7f467cb73862efe6b6bbbf274d6451c",
+            "entry": 1
+          },
+          {
+            "description": "Fixes the issue that `memex store fix` added a label to a link on a table row, including a table inside a blockquote or a callout, with a bare `|` that ended the cell, and makes it report a target title that contains a `|` there as `label-not-written`. (#1248)",
+            "hash": "bdfb431fb7f467cb73862efe6b6bbbf274d6451c",
+            "entry": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-31",
     "sections": [

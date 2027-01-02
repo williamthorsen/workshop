@@ -1,6 +1,6 @@
 {
   "name": "@williamthorsen/memex",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": false,
   "description": "Read, write, and validate stores of linked records",
   "keywords": [

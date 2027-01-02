@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.9.0 — 2027-01-02
+
+### 🎉 Features
+
+- Lets a `thor-chrome` launch start a stopped profile, or attach to the profile's own browser on the requested port, when the process list cannot be read, instead of refusing with `process-list-unavailable`; a launch outside the GUI login session, which starts the browser through `open`, still refuses. (#1247)
+- Makes `thor-chrome list` and `thor-chrome status` report a profile as `debugging`, without a PID, or as `stopped` when the process list cannot be read, instead of reporting `unknown`. (#1247)
+- Adds a hint to every `process-list-unavailable` refusal and warning that tells an agent to run `thor-chrome` as the whole shell call, which the harness can exclude from the sandbox. (#1247)
+
 ## 0.8.3 — 2026-12-31
 
 ### 📦 Dependencies

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.1 — 2027-01-02
+
+### 📦 Dependencies
+
+- Bumped `@williamthorsen/launchd-agent` to 0.8.0
+
 ## 0.5.0 — 2026-12-31
 
 ### 🎉 Features
