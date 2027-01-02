@@ -12,7 +12,7 @@ import {
 import { findBrowserPid, probeDevtools, PROXIED_PORT } from './browser-process.ts';
 import { readDevtoolsActivePort, removeDevtoolsActivePort } from './devtools-active-port.ts';
 import { composeInstanceLabel, INSTANCE_PAGE_FILE, writeInstancePage } from './instance-page.ts';
-import { type Invocation, PROCESS_LIST_RECOVERY_HINT, refuse, requireCommand, runTolerantly } from './invocation.ts';
+import { type Invocation, PROCESS_LIST_RECOVERY_HINTS, refuse, requireCommand, runTolerantly } from './invocation.ts';
 import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath } from './launch-log.ts';
 import { openPages } from './open-pages.ts';
 import { assertPortAvailable, assertPortFree } from './port-availability.ts';
@@ -188,7 +188,7 @@ function assertOpenedBrowserFindable(invocation: Invocation, profile: string, pr
     invocation,
     'process-list-unavailable',
     `could not read the process list, so the browser that open would start for profile '${profile}' cannot be found`,
-    { hints: [PROCESS_LIST_RECOVERY_HINT] },
+    { hints: PROCESS_LIST_RECOVERY_HINTS },
   );
 }
 

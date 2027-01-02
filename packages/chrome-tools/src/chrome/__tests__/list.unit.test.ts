@@ -188,7 +188,8 @@ describe('list', () => {
     expect(fake.captured.stdout()).toBe('  WARN   thrive: state unknown, last used 2026-01-02\n');
     expect(fake.captured.stderr()).toBe(
       'thor-chrome: could not read the process list, so the reported state is unknown rather than stopped\n' +
-        '  Run thor-chrome list from a terminal outside the sandbox.\n',
+        '  Run thor-chrome list from a terminal outside the sandbox.\n' +
+        '  From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.\n',
     );
   });
 

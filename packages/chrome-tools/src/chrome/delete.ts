@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 import { isDirectory } from '../shared/paths.ts';
 import { resolveProfileState } from './browser-process.ts';
-import { type Invocation, PROCESS_LIST_RECOVERY_HINT, refuse, requireCommand } from './invocation.ts';
+import { type Invocation, PROCESS_LIST_RECOVERY_HINTS, refuse, requireCommand } from './invocation.ts';
 import {
   assertProfileNotUnderived,
   assertStateKnown,
@@ -222,7 +222,7 @@ async function sweepProfiles(
         invocation,
         'process-list-unavailable',
         "could not read the process list, so no profile's state is known and the sweep deleted nothing",
-        { hints: [PROCESS_LIST_RECOVERY_HINT] },
+        { hints: PROCESS_LIST_RECOVERY_HINTS },
       );
     }
     if (pid !== undefined && timeout === undefined) {

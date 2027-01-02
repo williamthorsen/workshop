@@ -2,7 +2,7 @@ import { render, type Renderers } from '@williamthorsen/readout';
 
 import { formatLocalDate } from '../portable/date-formats.ts';
 import { type Environment, formatStatus, resolvePalette, resolveStreamOutputStyle } from '../shared/output.ts';
-import { type ThorChromeRefusal, USAGE_CODE } from './invocation.ts';
+import { PROCESS_LIST_AGENT_HINT, type ThorChromeRefusal, USAGE_CODE } from './invocation.ts';
 import { deriveRecordedPort, resolveDefaultPort } from './profiles.ts';
 import { describeProfileCount, formatCommandLine } from './render.ts';
 import type {
@@ -187,12 +187,13 @@ function toStdout(lines: readonly string[]): TextLine[] {
 
 /**
  * Returns the warning that the reported state is unknown because the process list could not be read, naming the
- * command to rerun from a terminal.
+ * command to rerun from a terminal and the agent's repair.
  */
 function warnProcessListUnavailable(programName: string, verb: string): TextLine[] {
   return toStderr([
     `${programName}: could not read the process list, so the reported state is unknown rather than stopped`,
     `  Run ${programName} ${verb} from a terminal outside the sandbox.`,
+    `  ${PROCESS_LIST_AGENT_HINT}`,
   ]);
 }
 

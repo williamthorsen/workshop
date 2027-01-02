@@ -221,9 +221,14 @@ JSON output:
   Profile states:
     debugging, deleted, running-without-port, stopped, unknown, unresponsive
 
-  A profile is unknown when the process list cannot be read, as under a
-  sandbox; list and status report it, and every command that would act on
-  the profile refuses with process-list-unavailable.
+  When the process list cannot be read, as under a sandbox, launch, list,
+  and status read the state from the profile's port and directory instead:
+  debugging, without a PID, when the browser on the port is the profile's
+  own, and stopped when nothing listens there and the profile holds no
+  SingletonLock. Any other profile is unknown; list and status report it,
+  and launch refuses it with process-list-unavailable. quit, delete, and
+  show-instance-page refuse with process-list-unavailable whenever the
+  process list cannot be read.
 
   Error codes:
     browser-not-found, devtools-port-unknown, endpoint-unresponsive,

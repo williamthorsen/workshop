@@ -98,8 +98,15 @@ export class ThorChromeRefusal extends CommandError {
 export const USAGE_CODE = 'usage';
 const USAGE_STATUS = 2;
 
-/** The recovery named by every process-list-unavailable refusal. */
-export const PROCESS_LIST_RECOVERY_HINT = 'Run this command from a terminal outside the sandbox.';
+/** The repair of an unreadable process list for an agent, whose harness runs each shell call in the sandbox. */
+export const PROCESS_LIST_AGENT_HINT =
+  'From an agent, run it as the whole shell call, which the harness can exclude from the sandbox.';
+
+/** The recoveries named by every process-list-unavailable refusal, one hint line each. */
+export const PROCESS_LIST_RECOVERY_HINTS = [
+  'Run this command from a terminal outside the sandbox.',
+  PROCESS_LIST_AGENT_HINT,
+];
 
 /** Builds the invocation state for a run, with nothing resolved yet. */
 export function createInvocation(programName: string, deps: ThorChromeDeps): Invocation {
