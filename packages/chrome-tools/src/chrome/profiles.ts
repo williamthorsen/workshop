@@ -126,14 +126,6 @@ export function deriveRecordedPort(facts: ProfileFacts): number | undefined {
 }
 
 /**
- * Returns the port at which a profile is expected to answer: the one that its recorded repository and branch derive,
- * else the one that a named profile recorded, or `undefined` for a profile whose record names neither.
- */
-export function resolveDefaultPort(facts: ProfileFacts): number | undefined {
-  return deriveRecordedPort(facts) ?? facts.port;
-}
-
-/**
  * Reports whether the branch recorded by a derived profile is gone, which makes that profile stale.
  *
  * Every verdict is proven rather than assumed, since a sweep deletes on it. A repository directory counts as gone only
@@ -158,6 +150,14 @@ export function listProfileNames(invocation: Invocation): string[] | undefined {
     .readdirSync(invocation.profilesDir)
     .filter((name) => !name.startsWith('.') && isDirectory(`${invocation.profilesDir}/${name}`))
     .toSorted();
+}
+
+/**
+ * Returns the port at which a profile is expected to answer: the one that its recorded repository and branch derive,
+ * else the one that a named profile recorded, or `undefined` for a profile whose record names neither.
+ */
+export function resolveDefaultPort(facts: ProfileFacts): number | undefined {
+  return deriveRecordedPort(facts) ?? facts.port;
 }
 
 /**

@@ -26,7 +26,8 @@ import { POLICY_DENIAL_MESSAGE, readLogFile, resolveLogPath } from './launch-log
  *
  * When the process list cannot be read, the state is the one that `deriveProfileState` derives for the requested port:
  * A browser that answers there is attached to without a PID, a stopped profile is launched, and any other profile is
- * refused, because a browser running on another port or without its proxy cannot be told from a stopped one.
+ * refused, because without the process list a browser on another port or without its proxy cannot be told from a
+ * lock that a crashed browser left behind.
  */
 export function assertPortAvailable(
   invocation: Invocation,
