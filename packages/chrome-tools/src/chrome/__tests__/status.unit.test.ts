@@ -99,6 +99,16 @@ describe('status', () => {
     expect(fake.captured.stderr()).toContain('  Run thor-chrome status from a terminal outside the sandbox.\n');
   });
 
+  it('derives a stopped state from the launch port when the process list is unreadable', async () => {
+    const fake = makeFakeThorChrome({
+      results: { pgrep: { status: 3 }, 'curl --silent --max-time 1 http://127.0.0.1:9444/json/version': { status: 7 } },
+    });
+    fake.makeProfile('thrive');
+    await expect(run(fake, ['status', 'thrive', '--port', '9444'])).resolves.toBe(0);
+    expect(fake.captured.stdout()).toBe('thrive: stopped, endpoint http://127.0.0.1:9444\n');
+    expect(fake.captured.stderr()).toBe('');
+  });
+
   it('reports an unknown state with the launch endpoint under --json, leaving stderr empty', async () => {
     const fake = makeFakeThorChrome({ results: { pgrep: { status: 3 } } });
     fake.makeProfile('thrive');

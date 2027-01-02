@@ -34,6 +34,6 @@ export function showStatus(
   const facts = resolveProfileFacts(invocation, dir);
   const launchPort = resolvePort(invocation, givenPort, facts.port);
 
-  const entry = composeProfileEntry(invocation, name, resolveProfileState(invocation, dir), facts);
+  const entry = composeProfileEntry(invocation, name, resolveProfileState(invocation, dir, launchPort), facts);
   return { endpoint: `http://127.0.0.1:${entry.port ?? launchPort}`, entry, type: 'status' };
 }

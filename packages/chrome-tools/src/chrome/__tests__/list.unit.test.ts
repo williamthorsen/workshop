@@ -192,6 +192,32 @@ describe('list', () => {
     );
   });
 
+  it('derives debugging, without a PID, and stopped from the endpoint when the process list is unreadable', async () => {
+    const fake = makeFakeThorChrome({
+      results: {
+        pgrep: { status: 3 },
+        'curl --silent --max-time 1 http://127.0.0.1:9321/json/version': {
+          stdout: JSON.stringify({
+            'User-Agent': 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0',
+            webSocketDebuggerUrl: 'ws://127.0.0.1:9321/devtools/browser/B',
+          }),
+        },
+        'curl --silent --max-time 1 http://127.0.0.1:9400/json/version': { status: 7 },
+      },
+    });
+    makeFrozenProfile(fake, 'atlas', { origin: 'named', port: '9321' }, (dir) => {
+      fs.writeFileSync(`${dir}/DevToolsActivePort`, '53001\n/devtools/browser/B\n');
+      fs.symlinkSync('host-4242', `${dir}/SingletonLock`);
+    });
+    makeFrozenProfile(fake, 'bravo', { origin: 'named', port: '9400' });
+    await expect(run(fake, ['list'])).resolves.toBe(0);
+    expect(fake.captured.stdout()).toBe(
+      '  PASS   atlas: debugging on port 9321, last used 2026-01-02\n' +
+        '  INFO   bravo: stopped, port 9400, last used 2026-01-02\n',
+    );
+    expect(fake.captured.stderr()).toBe('');
+  });
+
   it('lists a stale profile as unknown, keeping the stale mark, when the process list is unreadable', async () => {
     const fake = makeFakeWithBranches(['321'], { pgrep: { status: 3 } });
     makeFrozenProfile(fake, 'widget-9', derivedRecord(fake, '9'));
@@ -246,9 +272,18 @@ function makeFakeWithBranches(
   return fake;
 }
 
-/** Creates a profile whose mtime is the fixed last use against which the reports are written. */
-function makeFrozenProfile(fake: FakeThorChrome, name: string, record?: Record<string, string>): void {
+/**
+ * Creates a profile, with the files that `populate` writes into it, whose mtime is the fixed last use against which the
+ * reports are written.
+ */
+function makeFrozenProfile(
+  fake: FakeThorChrome,
+  name: string,
+  record?: Record<string, string>,
+  populate?: (dir: string) => void,
+): void {
   const dir = fake.makeProfile(name, record);
+  populate?.(dir);
   fs.utimesSync(dir, LAST_USED, LAST_USED);
 }
 
